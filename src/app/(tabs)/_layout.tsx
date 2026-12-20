@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -25,6 +26,8 @@ export default function TabLayout() {
           borderTopColor: colors.separator,
           backgroundColor: colors.surface,
         },
+        // Browsers draw the label a little taller; make room for it.
+        ...(Platform.OS === 'web' && { tabBarIconStyle: { height: 24 } }),
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '500',

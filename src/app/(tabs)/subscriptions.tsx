@@ -43,7 +43,7 @@ function makeStyles(colors: AppColors) {
     sortMenu: {
       position: 'absolute',
       top: 56,
-      right: 16,
+      end: 16,
       backgroundColor: colors.surfaceElevated,
       borderRadius: 12,
       shadowColor: '#000',
@@ -83,7 +83,7 @@ function makeStyles(colors: AppColors) {
     fab: {
       position: 'absolute',
       bottom: 28,
-      right: 20,
+      end: 20,
       width: 56,
       height: 56,
       borderRadius: 28,

@@ -19,6 +19,8 @@ import { shareItemsWithFamily } from '@/lib/familyItems';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { textStart } from '@/lib/textStart';
 import type { AppColors } from '@/constants/colors';
 
 function makeStyles(colors: AppColors, isRTL: boolean) {
@@ -49,7 +51,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       color: colors.textSecondary,
       marginBottom: 24,
       lineHeight: 20,
-      textAlign: 'left',
+      ...textStart,
     },
     label: {
       fontSize: 13,
@@ -155,7 +157,7 @@ export default function CreateFamilyScreen() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => exitScreen()}
             accessibilityRole="button"
             accessibilityLabel={t('common.cancel')}
             hitSlop={8}

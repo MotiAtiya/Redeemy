@@ -10,7 +10,6 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Switch,
   I18nManager,
   Keyboard,
 } from 'react-native';
@@ -35,6 +34,8 @@ import { useCreditsStore } from '@/stores/creditsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { AppSwitch } from '@/components/redeemy/AppSwitch';
 import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { DEFAULT_CATEGORY_ID, CATEGORIES } from '@/constants/categories';
@@ -136,7 +137,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     summaryPhotoBadge: {
       position: 'absolute',
       bottom: 8,
-      right: 8,
+      end: 8,
       backgroundColor: 'rgba(0,0,0,0.6)',
       borderRadius: 12,
       paddingHorizontal: 8,
@@ -385,7 +386,7 @@ function AddCreditForm() {
       if (currentStepId === 'category') setCategoryChosen(false);
       animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
     } else {
-      router.back();
+      exitScreen();
     }
   }
 
@@ -521,7 +522,7 @@ function AddCreditForm() {
         await updateCredit(existingCredit.id, changes);
         void deleteImages(removed);
         showToast(t('toasts.updated.credit'));
-        router.back();
+        exitScreen();
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         updateCreditInStore(existingCredit.id, existingCredit as Partial<Credit>);
@@ -574,7 +575,7 @@ function AddCreditForm() {
       }
       removeCredit(tempId);
       showToast(t('toasts.created.credit'));
-      router.back();
+      exitScreen();
     } catch (err) {
       console.error('Save error:', err);
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -683,12 +684,9 @@ function AddCreditForm() {
 
         <View style={styles.noExpiryRow}>
           <Text style={styles.noExpiryLabel}>{t('addCredit.noExpiry')}</Text>
-          <Switch
-            style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+          <AppSwitch
             value={noExpiry}
             onValueChange={setNoExpiry}
-            trackColor={{ false: colors.separator, true: colors.primary }}
-            thumbColor="#FFFFFF"
           />
         </View>
       </ScrollView>

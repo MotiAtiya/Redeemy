@@ -41,6 +41,8 @@ import {
 import { unshareItemsFromFamily } from '@/lib/familyItems';
 import { formatInviteCode } from '@/lib/inviteCode';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { sheetWidth } from '@/constants/layout';
 import { FamilyRole, type FamilyMember } from '@/types/familyTypes';
 import type { AppColors } from '@/constants/colors';
 
@@ -183,6 +185,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     // Bottom sheet (same pattern as account.tsx)
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
     sheet: {
+      ...sheetWidth,
       backgroundColor: colors.surface,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
@@ -444,7 +447,7 @@ export default function FamilyManageScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => exitScreen()}
           accessibilityRole="button"
           hitSlop={8}
         >

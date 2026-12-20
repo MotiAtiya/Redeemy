@@ -4,6 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useUIStore } from '@/stores/uiStore';
 
+/** Far enough above the top edge to hide the whole banner, also on two lines. */
+const HIDDEN_Y = -140;
+
 /**
  * Floating banner that slides in from the top when the device is offline.
  * Mount once at the root level inside AuthGate.
@@ -11,11 +14,11 @@ import { useUIStore } from '@/stores/uiStore';
 export function OfflineToast() {
   const { t } = useTranslation();
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const translateY = useRef(new Animated.Value(-80)).current;
+  const translateY = useRef(new Animated.Value(HIDDEN_Y)).current;
 
   useEffect(() => {
     Animated.timing(translateY, {
-      toValue: offlineMode ? 0 : -80,
+      toValue: offlineMode ? 0 : HIDDEN_Y,
       duration: 300,
       useNativeDriver: true,
     }).start();

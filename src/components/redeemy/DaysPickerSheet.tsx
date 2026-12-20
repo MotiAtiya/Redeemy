@@ -1,6 +1,7 @@
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { sheetWidth } from '@/constants/layout';
 
 export interface DaysOption {
   /** The numeric value stored in settings (e.g. 0 for "none", 7 for "1 week"). */
@@ -34,7 +35,7 @@ export function DaysPickerSheet({ visible, title, options, selected, onSelect, o
         activeOpacity={1}
         onPress={onClose}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+      <View style={[styles.sheet, sheetWidth, { backgroundColor: colors.surface }]}>
         <View style={[styles.handle, { backgroundColor: colors.separator }]} />
         <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
         {options.map((opt, index) => (

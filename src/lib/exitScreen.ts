@@ -1,0 +1,16 @@
+import { router, type Href } from 'expo-router';
+
+/**
+ * Leaves the current screen: goes back, or to `fallback` when there is nothing to go back to — a screen
+ * opened from a notification, a shared link, or after a browser refresh.
+ *
+ * Use instead of router.back(). (Not named goBack: the add screens have a local
+ * goBack that only returns to the previous step.)
+ */
+export function exitScreen(fallback: Href = '/(tabs)'): void {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace(fallback);
+  }
+}

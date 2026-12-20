@@ -17,6 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
 import { sendPasswordResetEmail, mapFirebaseAuthError } from '@/lib/auth';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { textStart } from '@/lib/textStart';
 import type { AppColors } from '@/constants/colors';
 
 const logoLight = require('../../../assets/images/logo-light.png');
@@ -32,7 +34,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     appName: { fontSize: 22, fontWeight: '700', color: colors.textPrimary, marginTop: 10 },
     form: { width: '100%' },
     title: { fontSize: 24, fontWeight: '600', color: colors.textPrimary, marginBottom: 8, alignSelf: 'flex-start' },
-    description: { fontSize: 14, color: colors.textSecondary, marginBottom: 24, alignSelf: 'flex-start', lineHeight: 20, textAlign: 'left' },
+    description: { fontSize: 14, color: colors.textSecondary, marginBottom: 24, alignSelf: 'flex-start', lineHeight: 20, ...textStart },
     input: {
       height: 52,
       borderWidth: 1,
@@ -122,7 +124,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+      <TouchableOpacity style={styles.backButton} onPress={() => exitScreen('/auth/sign-in')}>
         <Ionicons
           name={isRTL ? 'arrow-forward' : 'arrow-back'}
           size={24}
@@ -141,7 +143,7 @@ export default function ForgotPasswordScreen() {
             </View>
             <Text style={styles.successTitle}>{t('auth.forgotPassword.successTitle')}</Text>
             <Text style={styles.successDescription}>{t('auth.forgotPassword.successDescription')}</Text>
-            <TouchableOpacity style={styles.backLink} onPress={() => router.back()}>
+            <TouchableOpacity style={styles.backLink} onPress={() => exitScreen('/auth/sign-in')}>
               <Text style={styles.backLinkText}>{t('auth.forgotPassword.backToSignIn')}</Text>
             </TouchableOpacity>
           </View>

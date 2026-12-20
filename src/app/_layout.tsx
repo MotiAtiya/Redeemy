@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, I18nManager, Platform } from 'react-native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useRouter, useSegments, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthState } from '@/hooks/useAuthState';
 import { useBadgeUpdater } from '@/hooks/useBadgeUpdater';
@@ -17,6 +17,8 @@ import { useReminderSync } from '@/hooks/useReminderSync';
 import { usePushSync } from '@/hooks/usePush';
 import { useNotificationNavigation } from '@/hooks/useNotificationNavigation';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { AlertHost } from '@/components/redeemy/AlertHost';
+import { AppFrame } from '@/components/redeemy/AppFrame';
 import { OfflineToast } from '@/components/redeemy/OfflineToast';
 import { Toast } from '@/components/redeemy/Toast';
 import { useAuthStore } from '@/stores/authStore';
@@ -49,6 +51,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
   const authStatus = useAuthStore((s) => s.authStatus);
   const hasOnboarded = useSettingsStore((s) => s.hasOnboarded);
   const colors = useAppTheme();
@@ -64,19 +67,27 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     void logEvent('app_opened');
   }, [currentUser?.uid]);
 
+  // A link opened while signed out (e.g. from a reminder) is kept until after
+  // sign-in. Only the first page: after a sign-out the next person starts at home.
+  const linkedPath = useRef<string | null>(null);
+  const wasSignedIn = useRef(false);
+
   useEffect(() => {
     if (authStatus === AuthStatus.LOADING) return;
+    if (authStatus === AuthStatus.AUTHENTICATED) wasSignedIn.current = true;
     const inAuthGroup = segments[0] === 'auth';
     if (authStatus === AuthStatus.UNAUTHENTICATED && !inAuthGroup) {
+      if (!wasSignedIn.current && pathname !== '/' && pathname !== '/onboarding') linkedPath.current = pathname;
       router.replace('/auth/sign-in');
     } else if (authStatus === AuthStatus.AUTHENTICATED && inAuthGroup) {
       if (!hasOnboarded) {
         router.replace('/onboarding');
       } else {
-        router.replace('/(tabs)');
+        router.replace((linkedPath.current ?? '/(tabs)') as Href);
+        linkedPath.current = null;
       }
     }
-  }, [authStatus, segments, router, hasOnboarded]);
+  }, [authStatus, segments, pathname, router, hasOnboarded]);
 
   useNotificationNavigation(authStatus === AuthStatus.AUTHENTICATED);
 
@@ -89,12 +100,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <View style={styles.flex}>
+    <AppFrame>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {children}
       <OfflineToast />
       <Toast />
-    </View>
+      <AlertHost />
+    </AppFrame>
   );
 }
 
@@ -178,6 +190,5 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

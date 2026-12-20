@@ -38,6 +38,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: {
     bundler: 'metro',
     output: 'single',
+    // Initial language of public/index.html; rtl.web.ts corrects it before the first render.
+    lang: 'he',
     favicon: './assets/images/favicon.png',
   },
   plugins: [

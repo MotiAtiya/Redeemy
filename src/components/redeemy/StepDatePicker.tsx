@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { I18nManager, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import DateTimePicker, { type DateTimePickerEvent } from '@/components/redeemy/DateTimePicker';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { formatDate } from '@/lib/formatDate';
@@ -31,7 +31,6 @@ export function StepDatePicker({
   maximumDate,
 }: Props) {
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
   const dateFormat = useSettingsStore((s) => s.dateFormat);
   const [showPicker, setShowPicker] = useState(false);
 
@@ -46,7 +45,8 @@ export function StepDatePicker({
     if (date) onChange(date);
   }
 
-  if (Platform.OS === 'ios') {
+  // iOS and web show the picker in the step itself; Android opens a system dialog.
+  if (Platform.OS !== 'android') {
     return (
       <DateTimePicker
         value={value}
@@ -67,7 +67,6 @@ export function StepDatePicker({
         style={[
           styles.button,
           {
-            flexDirection: isRTL ? 'row-reverse' : 'row',
             borderColor: colors.separator,
             backgroundColor: colors.background,
           },
@@ -75,14 +74,11 @@ export function StepDatePicker({
         onPress={() => setShowPicker(true)}
       >
         <Ionicons name="calendar-outline" size={20} color={colors.textSecondary} />
-        <Text
-          style={[
-            styles.buttonText,
-            { color: colors.textPrimary, textAlign: isRTL ? 'right' : 'left' },
-          ]}
-        >
-          {formatDate(value, dateFormat)}
-        </Text>
+        <View style={styles.buttonLabel}>
+          <Text style={[styles.buttonText, { color: colors.textPrimary }]}>
+            {formatDate(value, dateFormat)}
+          </Text>
+        </View>
       </TouchableOpacity>
       {showPicker && (
         <DateTimePicker
@@ -101,6 +97,7 @@ export function StepDatePicker({
 
 const styles = StyleSheet.create({
   button: {
+    flexDirection: 'row',
     alignItems: 'center',
     height: 52,
     borderWidth: 1,
@@ -108,5 +105,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
-  buttonText: { flex: 1, fontSize: 16 },
+  buttonLabel: { flex: 1 },
+  buttonText: { fontSize: 16, alignSelf: 'flex-start' },
 });

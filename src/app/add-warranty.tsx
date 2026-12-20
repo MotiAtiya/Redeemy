@@ -10,7 +10,6 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Switch,
   I18nManager,
   Keyboard,
 } from 'react-native';
@@ -32,6 +31,8 @@ import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { AppSwitch } from '@/components/redeemy/AppSwitch';
 import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 import { WARRANTY_STORES } from '@/data/warrantyStores';
@@ -112,7 +113,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     summaryPhotoBadge: {
       position: 'absolute',
       bottom: 8,
-      right: 8,
+      end: 8,
       backgroundColor: 'rgba(0,0,0,0.6)',
       borderRadius: 12,
       paddingHorizontal: 8,
@@ -292,7 +293,7 @@ function AddWarrantyForm() {
     if (currentStepIndex > 0) {
       animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
     } else {
-      router.back();
+      exitScreen();
     }
   }
 
@@ -442,7 +443,7 @@ function AddWarrantyForm() {
         await updateWarranty(existingWarranty.id, changes);
         void deleteImages(removed);
         showToast(t('toasts.updated.warranty'));
-        router.back();
+        exitScreen();
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         updateWarrantyInStore(existingWarranty.id, existingWarranty as Partial<Warranty>);
@@ -499,7 +500,7 @@ function AddWarrantyForm() {
 
       removeWarranty(tempId);
       showToast(t('toasts.created.warranty'));
-      router.back();
+      exitScreen();
     } catch (err) {
       console.error('Save warranty error:', err);
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -604,12 +605,9 @@ function AddWarrantyForm() {
 
         <View style={styles.noExpiryRow}>
           <Text style={styles.noExpiryLabel}>{t('addWarranty.noExpiry')}</Text>
-          <Switch
-            style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+          <AppSwitch
             value={noExpiry}
             onValueChange={setNoExpiry}
-            trackColor={{ false: colors.separator, true: colors.primary }}
-            thumbColor="#FFFFFF"
           />
         </View>
       </ScrollView>

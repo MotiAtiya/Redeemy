@@ -10,6 +10,7 @@ import { advanceRenewalCycle } from '@/lib/subscriptionUtils';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { textStart } from '@/lib/textStart';
 import type { Subscription } from '@/types/subscriptionTypes';
 import { SubscriptionStatus } from '@/types/subscriptionTypes';
 
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '700', alignSelf: 'flex-start' },
   // Rule 6 (CLAUDE.md): wrapping text needs textAlign:'left' to get visual-right
   // alignment in RTL — alignSelf alone only works for single-line strings.
-  body: { fontSize: 14, lineHeight: 20, alignSelf: 'stretch', textAlign: 'left' },
+  body: { fontSize: 14, lineHeight: 20, alignSelf: 'stretch', ...textStart },
   actions: {
     flexDirection: 'row',
     gap: 8,

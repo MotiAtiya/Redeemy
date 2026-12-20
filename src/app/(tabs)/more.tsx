@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import {
   View,
+  Platform,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -22,6 +23,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore, type DateFormat, type CurrencyCode, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useFamilyStore } from '@/stores/familyStore';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { sheetWidth } from '@/constants/layout';
 import { openStoreReview } from '@/lib/storeReview';
 
 const logoLight = require('../../../assets/images/logo-light.png');
@@ -88,6 +90,7 @@ function makeStyles(colors: AppColors) {
     // Appearance sheet
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
     sheet: {
+      ...sheetWidth,
       backgroundColor: colors.surface,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
@@ -165,6 +168,13 @@ function makeStyles(colors: AppColors) {
       marginBottom: 14,
     },
   });
+}
+
+function openSupportMail() {
+  const url = 'mailto:a.moti96@gmail.com?subject=Redeemy%20Support';
+  // On web openURL opens a new tab, which stays behind empty
+  if (Platform.OS === 'web') window.location.href = url;
+  else void Linking.openURL(url);
 }
 
 export default function MoreScreen() {
@@ -460,7 +470,7 @@ export default function MoreScreen() {
           <View style={styles.aboutCard}>
             <TouchableOpacity
               style={styles.aboutRow}
-              onPress={() => Linking.openURL('mailto:a.moti96@gmail.com?subject=Redeemy%20Support')}
+              onPress={openSupportMail}
             >
               <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
               <View style={{ flex: 1 }}>

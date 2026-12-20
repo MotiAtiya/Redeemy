@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Switch, StyleSheet, I18nManager, Platform
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { AppSwitch } from '@/components/redeemy/AppSwitch';
 import { DaysPickerSheet, type DaysOption } from './DaysPickerSheet';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
@@ -85,13 +86,10 @@ export function ReminderSection({
             {switchLabel}
           </Text>
         </View>
-        <Switch
-          style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+        <AppSwitch
           value={switchValue}
           onValueChange={onSwitchChange}
           disabled={!enabled}
-          trackColor={{ false: colors.separator, true: colors.primary }}
-          thumbColor="#FFFFFF"
         />
       </View>
 

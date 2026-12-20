@@ -29,6 +29,7 @@ import { deleteOccasion } from '@/lib/firestoreOccasions';
 import { daysUntilOccasion, formatOccasionHebrewDate, getNextOccasionDate, getOccasionYears } from '@/lib/hebrewDate';
 import { formatDate } from '@/lib/formatDate';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { type OccasionType } from '@/types/occasionTypes';
 import type { AppColors } from '@/constants/colors';
 import { normalizeTimestampOrNow } from "@/lib/dateUtils";
@@ -128,7 +129,7 @@ export default function OccasionDetailScreen() {
           onPress: async () => {
             // Navigate away FIRST so the screen doesn't flash "not found"
             // while the firestore write resolves.
-            router.back();
+            exitScreen();
             showToast(t('toasts.deleted.occasion'));
             try {
               removeOccasion(occasion!.id);
@@ -153,7 +154,7 @@ export default function OccasionDetailScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DetailScreenHeader
         title={occasion.name}
-        onBack={() => router.back()}
+        onBack={() => exitScreen()}
         onMenu={() => setShowActionSheet(true)}
         colors={colors}
       />

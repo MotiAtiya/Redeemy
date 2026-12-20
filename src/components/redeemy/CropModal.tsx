@@ -8,17 +8,36 @@ import {
   PanResponder,
   ActivityIndicator,
   I18nManager,
+  Platform,
+  type ViewStyle,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImageManipulator from 'expo-image-manipulator';
+import {
+  calcDisplayRect,
+  dragCorner,
+  initialCropRect,
+  moveRect,
+  type Corner,
+  type Rect,
+  type Size,
+} from '@/lib/cropGeometry';
 
 const HANDLE_SIZE = 30;
-const MIN_CROP = 60;
+// On native RTL, screen coordinates and the drawn image are mirrored. Browsers
+// keep `left`, gestures and the image physical, so nothing is mirrored there.
+const IS_MIRRORED = I18nManager.isRTL && Platform.OS !== 'web';
 
-interface Rect { x: number; y: number; width: number; height: number }
-interface Size { width: number; height: number }
+// Without this a finger drag scrolls the page instead of reaching the crop box.
+const DRAG_SURFACE = (
+  Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } : {}
+) as ViewStyle;
+
+// Keeps the corner handles away from the screen edge, where iPhone browsers
+// take a drag as "go back".
+const IMAGE_AREA_INSET = Platform.OS === 'web' ? { marginHorizontal: 20 } : null;
 
 interface Props {
   uri: string;
@@ -27,28 +46,6 @@ interface Props {
   height: number;
   onCrop: (croppedUri: string) => void;
   onCancel: () => void;
-}
-
-/** Given a container and natural image size, compute the displayed image rect (contentFit="contain"). */
-function calcDisplayRect(container: Size, natural: Size): Rect {
-  const ca = container.width / container.height;
-  const ia = natural.width / natural.height;
-  const dw = ia > ca ? container.width : container.height * ia;
-  const dh = ia > ca ? container.width / ia : container.height;
-  return {
-    x: (container.width - dw) / 2,
-    y: (container.height - dh) / 2,
-    width: dw,
-    height: dh,
-  };
-}
-
-function clamp(rect: Rect, bounds: Rect): Rect {
-  const x = Math.max(bounds.x, Math.min(rect.x, bounds.x + bounds.width - MIN_CROP));
-  const y = Math.max(bounds.y, Math.min(rect.y, bounds.y + bounds.height - MIN_CROP));
-  const width = Math.max(MIN_CROP, Math.min(rect.width, bounds.x + bounds.width - x));
-  const height = Math.max(MIN_CROP, Math.min(rect.height, bounds.y + bounds.height - y));
-  return { x, y, width, height };
 }
 
 export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
@@ -77,31 +74,24 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
   }, [imageRect]);
 
   // Initialise (or re-initialise after rotation) crop rect to image bounds with padding.
-  // Triggers whenever imageRect changes — which happens both on first load and after
-  // rotation (URI change → naturalSize reset → new naturalSize → new imageRect).
+  // Triggers on first load and after every rotation. currentUri is needed because a
+  // rotated square photo gives exactly the same imageRect as before.
   useEffect(() => {
     if (!imageRect) return;
-    const pad = 24;
-    const r: Rect = {
-      x: imageRect.x + pad,
-      y: imageRect.y + pad,
-      width: imageRect.width - pad * 2,
-      height: imageRect.height - pad * 2,
-    };
+    const r = initialCropRect(imageRect);
     cropRef.current = r;
     setCropRect(r);
   // imageRect is stable-by-value but object-by-reference; key fields drive the reset
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageRect?.x, imageRect?.y, imageRect?.width, imageRect?.height]);
+  }, [currentUri, imageRect?.x, imageRect?.y, imageRect?.width, imageRect?.height]);
 
   // In RTL mode PanResponder inverts both dx and dy — negate them back to physical coords
-  const isRTL = I18nManager.isRTL;
   function fixGesture(dx: number, dy: number) {
-    return { dx: isRTL ? -dx : dx, dy };
+    return { dx: IS_MIRRORED ? -dx : dx, dy };
   }
 
   // Build PanResponder for a corner handle
-  function makePan(corner: 'tl' | 'tr' | 'bl' | 'br') {
+  function makePan(corner: Corner) {
     let start: Rect = { x: 0, y: 0, width: 0, height: 0 };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -113,21 +103,9 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
         if (!bounds) return;
         const { dx, dy } = fixGesture(gesture.dx, gesture.dy);
 
-        let r: Rect;
-        if (corner === 'tl') {
-          r = { x: start.x + dx, y: start.y + dy, width: start.width - dx, height: start.height - dy };
-        } else if (corner === 'tr') {
-          r = { x: start.x, y: start.y + dy, width: start.width + dx, height: start.height - dy };
-        } else if (corner === 'bl') {
-          r = { x: start.x + dx, y: start.y, width: start.width - dx, height: start.height + dy };
-        } else {
-          r = { x: start.x, y: start.y, width: start.width + dx, height: start.height + dy };
-        }
-
-        if (r.width < MIN_CROP || r.height < MIN_CROP) return;
-        const clamped = clamp(r, bounds);
+        const clamped = dragCorner(start, corner, dx, dy, bounds);
         cropRef.current = clamped;
-        setCropRect({ ...clamped });
+        setCropRect(clamped);
       },
     });
   }
@@ -144,18 +122,9 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
         const bounds = imageRectRef.current;
         if (!bounds) return;
         const { dx, dy } = fixGesture(gesture.dx, gesture.dy);
-        const r: Rect = {
-          x: start.x + dx,
-          y: start.y + dy,
-          width: start.width,
-          height: start.height,
-        };
-        // Clamp position so the box stays fully within the image
-        const x = Math.max(bounds.x, Math.min(r.x, bounds.x + bounds.width - r.width));
-        const y = Math.max(bounds.y, Math.min(r.y, bounds.y + bounds.height - r.height));
-        const clamped = { x, y, width: r.width, height: r.height };
+        const clamped = moveRect(start, dx, dy, bounds);
         cropRef.current = clamped;
-        setCropRect({ ...clamped });
+        setCropRect(clamped);
       },
     });
   }
@@ -197,11 +166,11 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
     const scaleX = naturalSize.width / imgRect.width;
     const scaleY = naturalSize.height / imgRect.height;
 
-    // In RTL the displayed image is mirrored relative to the physical coordinate
+    // In native RTL the displayed image is mirrored relative to the physical coordinate
     // space used by the crop rect. Convert the physical left-offset to the
     // image's natural (LTR) x origin before passing to ImageManipulator.
     const physicalOffsetX = rect.x - imgRect.x;
-    const nativeOriginX = isRTL
+    const nativeOriginX = IS_MIRRORED
       ? imgRect.width - physicalOffsetX - rect.width
       : physicalOffsetX;
 
@@ -231,7 +200,7 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
       <View style={styles.root}>
         {/* Image area */}
         <View
-          style={styles.imageArea}
+          style={[styles.imageArea, IMAGE_AREA_INSET, DRAG_SURFACE]}
           onLayout={(e) => setContainerSize(e.nativeEvent.layout)}
         >
           <Image source={{ uri: currentUri }} style={StyleSheet.absoluteFill} contentFit="contain" />
@@ -256,7 +225,7 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
 
               {/* Draggable move area (inside the crop box, above grid lines) */}
               <View
-                style={[styles.moveArea, {
+                style={[styles.moveArea, DRAG_SURFACE, {
                   left: cropRect.x,
                   top: cropRect.y,
                   width: cropRect.width,
@@ -288,10 +257,10 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
               }]} />
 
               {/* Corner handles */}
-              <View style={[styles.handle, { left: cropRect.x - h, top: cropRect.y - h }]} {...pans.tl.panHandlers} />
-              <View style={[styles.handle, { left: cropRect.x + cropRect.width - h, top: cropRect.y - h }]} {...pans.tr.panHandlers} />
-              <View style={[styles.handle, { left: cropRect.x - h, top: cropRect.y + cropRect.height - h }]} {...pans.bl.panHandlers} />
-              <View style={[styles.handle, { left: cropRect.x + cropRect.width - h, top: cropRect.y + cropRect.height - h }]} {...pans.br.panHandlers} />
+              <View style={[styles.handle, DRAG_SURFACE, { left: cropRect.x - h, top: cropRect.y - h }]} {...pans.tl.panHandlers} />
+              <View style={[styles.handle, DRAG_SURFACE, { left: cropRect.x + cropRect.width - h, top: cropRect.y - h }]} {...pans.tr.panHandlers} />
+              <View style={[styles.handle, DRAG_SURFACE, { left: cropRect.x - h, top: cropRect.y + cropRect.height - h }]} {...pans.bl.panHandlers} />
+              <View style={[styles.handle, DRAG_SURFACE, { left: cropRect.x + cropRect.width - h, top: cropRect.y + cropRect.height - h }]} {...pans.br.panHandlers} />
             </>
           )}
         </View>

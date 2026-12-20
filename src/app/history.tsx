@@ -22,6 +22,9 @@ import { useCreditsStore } from '@/stores/creditsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { sheetWidth } from '@/constants/layout';
+import { textStart } from '@/lib/textStart';
 import { sortCreditsHistory, filterHistoryCredits, dateRangeStart, type HistorySortKey, type HistoryDateRange } from '@/lib/creditUtils';
 import { normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
 import { normalizeTimestampOrNow } from '@/lib/dateUtils';
@@ -66,7 +69,7 @@ function makeStyles(colors: AppColors) {
       paddingBottom: 12,
       gap: 12,
     },
-    title: { flex: 1, fontSize: 28, fontWeight: '700', color: colors.textPrimary, textAlign: 'left' },
+    title: { flex: 1, fontSize: 28, fontWeight: '700', color: colors.textPrimary, ...textStart },
     headerActions: { flexDirection: 'row', gap: 16, alignItems: 'center' },
     activeFilters: {
       flexDirection: 'row',
@@ -100,6 +103,7 @@ function makeStyles(colors: AppColors) {
     scrollContent: { paddingBottom: 32 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
     filterSheet: {
+      ...sheetWidth,
       backgroundColor: colors.surface,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
@@ -295,7 +299,7 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity onPress={() => exitScreen()} hitSlop={8}>
           <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.title}>{t('history.title')}</Text>

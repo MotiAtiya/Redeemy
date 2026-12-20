@@ -573,6 +573,7 @@
     "missingDetails": "Some required details are missing. Fill them in and try again."
   },
   "image": {
+    "openError": "This image can't be opened. Try another one.",
     "savedTitle": "Saved",
     "savedMessage": "Image saved to your photo library.",
     "saveError": "Could not save the image. Try again.",

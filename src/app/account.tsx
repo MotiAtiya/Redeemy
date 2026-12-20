@@ -27,6 +27,8 @@ import { deleteAllUserData, removeUserItemsFromStores } from '@/lib/userDataClea
 import { cancelAllNotifications } from '@/lib/notifications';
 import { findFamilyId, leaveFamily } from '@/lib/firestoreFamilies';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { sheetWidth } from '@/constants/layout';
 import type { AppColors } from '@/constants/colors';
 
 function makeStyles(colors: AppColors, isRTL: boolean) {
@@ -83,6 +85,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     // Bottom sheet
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
     sheet: {
+      ...sheetWidth,
       backgroundColor: colors.surface,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
@@ -384,7 +387,7 @@ export default function AccountScreen() {
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} accessibilityRole="button">
+          <TouchableOpacity onPress={() => exitScreen()} accessibilityRole="button">
             <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('account.title')}</Text>

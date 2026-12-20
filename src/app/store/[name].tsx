@@ -17,6 +17,7 @@ import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { formatMultiCurrencyTotal, sumByCurrency } from '@/lib/formatCurrency';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import type { AppColors } from '@/constants/colors';
 
 function makeStyles(colors: AppColors) {
@@ -90,7 +91,7 @@ export default function StoreDetailScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity onPress={() => exitScreen()} hitSlop={8}>
           <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerText}>

@@ -35,6 +35,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { CreditStatus } from '@/types/creditTypes';
 import { CATEGORIES } from '@/constants/categories';
 import type { AppColors } from '@/constants/colors';
@@ -133,7 +134,7 @@ export default function CreditDetailScreen() {
             await updateCredit(c.id, { status: CreditStatus.REDEEMED, redeemedAt: new Date() }, { silent: true });
             void logEvent('credit_redeemed', { itemCategory: 'credit', itemId: c.id });
             showToast(t('toasts.creditRedeemed'));
-            router.back();
+            exitScreen();
           } catch {
             updateCreditInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt });
             Alert.alert(t('common.error'), t('credit.markRedeemed.error'));
@@ -161,7 +162,7 @@ export default function CreditDetailScreen() {
         onPress: async () => {
           // Navigate away FIRST so the screen doesn't flash "not found"
           // while the firestore write resolves.
-          router.back();
+          exitScreen();
           showToast(t('toasts.deleted.credit'));
           try {
             removeCredit(c.id);
@@ -209,7 +210,7 @@ export default function CreditDetailScreen() {
       await updateCredit(c.id, { status: CreditStatus.ACTIVE, redeemedAt: undefined }, { silent: true });
       void logEvent('credit_unredeemed', { itemCategory: 'credit', itemId: c.id });
       showToast(t('toasts.creditRestored'));
-      router.back();
+      exitScreen();
     } catch {
       updateCreditInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt });
       Alert.alert(t('common.error'), t('credit.restore.error'));
@@ -226,7 +227,7 @@ export default function CreditDetailScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DetailScreenHeader
         title={credit.storeName}
-        onBack={() => router.back()}
+        onBack={() => exitScreen()}
         onMenu={() => setShowActionSheet(true)}
         colors={colors}
       />

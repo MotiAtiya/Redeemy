@@ -24,6 +24,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useSettingsStore, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { DetailRow } from '@/components/redeemy/DetailRow';
 import { ActionModal } from '@/components/redeemy/ActionModal';
 import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
@@ -178,7 +179,7 @@ export default function SubscriptionDetailScreen() {
             await updateSubscription(s.id, { status: SubscriptionStatus.CANCELLED, cancelledAt: new Date() }, { silent: true });
             void logEvent('subscription_cancelled', { itemCategory: 'subscription', itemId: s.id });
             showToast(t('toasts.subscriptionCancelled'));
-            router.back();
+            exitScreen();
           } catch {
             updateSubInStore(s.id, { status: s.status, cancelledAt: s.cancelledAt });
             Alert.alert(t('common.error'), t('subscription.cancel.error'));
@@ -209,7 +210,7 @@ export default function SubscriptionDetailScreen() {
           onPress: async () => {
             // Navigate away FIRST so the screen doesn't flash "not found"
             // while the firestore write resolves.
-            router.back();
+            exitScreen();
             showToast(t('toasts.deleted.subscription'));
             try {
               removeSubFromStore(s.id);
@@ -295,7 +296,7 @@ export default function SubscriptionDetailScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DetailScreenHeader
         title={sub.serviceName}
-        onBack={() => router.back()}
+        onBack={() => exitScreen()}
         onMenu={() => setShowActionSheet(true)}
         colors={colors}
       />
@@ -313,7 +314,7 @@ export default function SubscriptionDetailScreen() {
         {awaitingRenewal && (
           <SubscriptionRenewalPrompt
             subscription={sub}
-            onResolved={() => router.back()}
+            onResolved={() => exitScreen()}
           />
         )}
 

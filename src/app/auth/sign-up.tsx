@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { registerWithEmail, mapFirebaseAuthError } from '@/lib/auth';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import type { AppColors } from '@/constants/colors';
 
 // ---------------------------------------------------------------------------
@@ -201,7 +202,7 @@ export default function SignUpScreen() {
           {/* Back */}
           <TouchableOpacity
             style={styles.back}
-            onPress={() => router.back()}
+            onPress={() => exitScreen('/auth/sign-in')}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
@@ -351,7 +352,7 @@ export default function SignUpScreen() {
           {/* Sign-in link */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>{t('auth.signUp.haveAccount')}</Text>
-            <TouchableOpacity onPress={() => router.back()}>
+            <TouchableOpacity onPress={() => exitScreen('/auth/sign-in')}>
               <Text style={styles.link}>{t('auth.signUp.signInLink')}</Text>
             </TouchableOpacity>
           </View>

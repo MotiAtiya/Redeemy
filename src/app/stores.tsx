@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { formatMultiCurrencyTotal, sumByCurrency } from '@/lib/formatCurrency';
 import { matchesSearch } from '@/lib/search';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
@@ -140,7 +141,7 @@ export default function StoresScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity onPress={() => exitScreen()} hitSlop={8}>
           <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('stores.title')}</Text>

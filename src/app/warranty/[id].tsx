@@ -34,6 +34,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
 import type { AppColors } from '@/constants/colors';
@@ -141,7 +142,7 @@ export default function WarrantyDetailScreen() {
               await updateWarranty(w.id, { status: WarrantyStatus.CLOSED, closedAt: new Date() }, { silent: true });
               void logEvent('warranty_closed', { itemCategory: 'warranty', itemId: w.id });
               showToast(t('toasts.warrantyClosed'));
-              router.back();
+              exitScreen();
             } catch {
               updateWarrantyInStore(w.id, { status: w.status, closedAt: w.closedAt });
               Alert.alert(t('common.error'), t('warranty.markClosed.error'));
@@ -174,7 +175,7 @@ export default function WarrantyDetailScreen() {
             // Navigate away FIRST — otherwise the store update flashes a
             // "not found" view on this detail screen while the firestore
             // write resolves. The snapshot listener reconciles on errors.
-            router.back();
+            exitScreen();
             showToast(t('toasts.deleted.warranty'));
             try {
               removeWarranty(w.id);
@@ -218,7 +219,7 @@ export default function WarrantyDetailScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DetailScreenHeader
         title={warranty.storeName}
-        onBack={() => router.back()}
+        onBack={() => exitScreen()}
         onMenu={() => setShowActionSheet(true)}
         colors={colors}
       />

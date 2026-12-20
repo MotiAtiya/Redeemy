@@ -30,6 +30,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
 import { formatDate } from '@/lib/formatDate';
 import { type DocumentType } from '@/types/documentTypes';
@@ -142,7 +143,7 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     summaryPhotoBadge: {
       position: 'absolute',
       bottom: 8,
-      right: 8,
+      end: 8,
       backgroundColor: 'rgba(0,0,0,0.6)',
       borderRadius: 12,
       paddingHorizontal: 8,
@@ -316,7 +317,7 @@ function AddDocumentForm() {
     if (currentStepIndex > 0) {
       animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
     } else {
-      router.back();
+      exitScreen();
     }
   }
 
@@ -413,7 +414,7 @@ function AddDocumentForm() {
         void deleteImages(removed);
 
         showToast(t('toasts.updated.document'));
-        router.back();
+        exitScreen();
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         updateDocumentInStore(existingDocument.id, existingDocument);
@@ -453,7 +454,7 @@ function AddDocumentForm() {
 
       removeDocumentFromStore(tempId);
       showToast(t('toasts.created.document'));
-      router.back();
+      exitScreen();
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       removeDocumentFromStore(tempId);

@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Switch,
   StyleSheet,
   Modal,
   ScrollView,
@@ -14,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker, { type DateTimePickerEvent } from '@/components/redeemy/DateTimePicker';
 import { requestNotificationPermission } from '@/lib/notifications';
 import { ReminderSection } from '@/components/redeemy/ReminderSection';
 import { type DaysOption } from '@/components/redeemy/DaysPickerSheet';
@@ -23,6 +22,10 @@ import { REMINDER_PRESETS } from '@/constants/reminders';
 import { SUBSCRIPTION_REMINDER_PRESETS } from '@/constants/subscriptionReminders';
 import { OCCASION_REMINDER_PRESETS } from '@/constants/occasionReminders';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { AppSwitch } from '@/components/redeemy/AppSwitch';
+import { sheetWidth } from '@/constants/layout';
+import { textStart } from '@/lib/textStart';
 import { usePushToggle } from '@/hooks/usePush';
 import i18n from '@/lib/i18n';
 import type { AppColors } from '@/constants/colors';
@@ -73,6 +76,7 @@ function makeStyles(colors: AppColors) {
     // Notif-time bottom sheet (the one non-DaysPickerSheet modal)
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
     sheet: {
+      ...sheetWidth,
       backgroundColor: colors.surface,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
@@ -238,7 +242,7 @@ export default function NotificationSettingsScreen() {
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
+          <TouchableOpacity onPress={() => exitScreen()} accessibilityRole="button" accessibilityLabel="Go back">
             <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('notificationSettings.title')}</Text>
@@ -252,13 +256,10 @@ export default function NotificationSettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>{t('notificationSettings.enable')}</Text>
             </View>
-            <Switch
-              style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+            <AppSwitch
               value={notificationsEnabled}
               onValueChange={handleMasterToggle}
               disabled={isWeb && (push.busy || (push.state !== 'on' && push.state !== 'off'))}
-              trackColor={{ false: colors.separator, true: colors.primary }}
-              thumbColor="#FFFFFF"
             />
           </View>
 
@@ -383,20 +384,17 @@ export default function NotificationSettingsScreen() {
           <View style={styles.row}>
             <View style={{ width: 22, height: 22 }}>
               <Ionicons name="notifications-outline" size={22} color={colors.textSecondary} />
-              <View style={{ position: 'absolute', top: -3, right: -5, minWidth: 13, height: 13, borderRadius: 7, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.surface, justifyContent: 'center', alignItems: 'center' }}>
+              <View style={{ position: 'absolute', top: -3, end: -5, minWidth: 13, height: 13, borderRadius: 7, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.surface, justifyContent: 'center', alignItems: 'center' }}>
                 <Text style={{ fontSize: 8, fontWeight: '700', color: '#fff' }}>3</Text>
               </View>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>{t('notificationSettings.appIconBadge.label')}</Text>
-              <Text style={[styles.rowSubtitle, { textAlign: 'left' }]}>{t('notificationSettings.appIconBadge.subtitle')}</Text>
+              <Text style={[styles.rowSubtitle, textStart]}>{t('notificationSettings.appIconBadge.subtitle')}</Text>
             </View>
-            <Switch
-              style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+            <AppSwitch
               value={appIconBadge}
               onValueChange={setAppIconBadge}
-              trackColor={{ false: colors.separator, true: colors.primary }}
-              thumbColor="#FFFFFF"
             />
           </View>
         </View>

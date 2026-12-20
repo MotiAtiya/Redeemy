@@ -9,7 +9,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  Switch,
   Pressable,
   I18nManager,
   Keyboard,
@@ -29,6 +28,8 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { AppSwitch } from '@/components/redeemy/AppSwitch';
 import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
 import { formatDate } from '@/lib/formatDate';
 import { type Occasion, type OccasionType } from '@/types/occasionTypes';
@@ -354,7 +355,7 @@ function AddOccasionForm() {
     if (currentStepIndex > 0) {
       animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
     } else {
-      router.back();
+      exitScreen();
     }
   }
 
@@ -419,7 +420,7 @@ function AddOccasionForm() {
         updateOccasionInStore(existingOccasion.id, details);
         await updateOccasion(existingOccasion.id, details);
         showToast(t('toasts.updated.occasion'));
-        router.back();
+        exitScreen();
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         updateOccasionInStore(existingOccasion.id, existingOccasion as Partial<Occasion>);
@@ -448,7 +449,7 @@ function AddOccasionForm() {
       await createOccasion(data);
       removeOccasionFromStore(tempId);
       showToast(t('toasts.created.occasion'));
-      router.back();
+      exitScreen();
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       removeOccasionFromStore(tempId);
@@ -568,12 +569,9 @@ function AddOccasionForm() {
               {t('addOccasion.useHebrewDate')}
             </Text>
           </View>
-          <Switch
-            style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+          <AppSwitch
             value={useHebrewDate}
             onValueChange={setUseHebrewDate}
-            trackColor={{ false: colors.separator, true: colors.primary }}
-            thumbColor="#FFFFFF"
           />
         </View>
 
@@ -586,12 +584,9 @@ function AddOccasionForm() {
                   {t('addOccasion.afterSunset')}
                 </Text>
               </View>
-              <Switch
-                style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+              <AppSwitch
                 value={afterSunset}
                 onValueChange={setAfterSunset}
-                trackColor={{ false: colors.separator, true: colors.primary }}
-                thumbColor="#FFFFFF"
               />
             </View>
 

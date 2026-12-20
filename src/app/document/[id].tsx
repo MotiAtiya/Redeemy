@@ -32,6 +32,7 @@ import { showToast } from '@/stores/toastStore';
 import { deleteDocument } from '@/lib/firestoreDocuments';
 import { formatDate } from '@/lib/formatDate';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
 import { type DocumentType } from '@/types/documentTypes';
 import { downloadImageToLibrary } from '@/lib/imageDownload';
 import type { AppColors } from '@/constants/colors';
@@ -99,7 +100,7 @@ export default function DocumentDetailScreen() {
           onPress: async () => {
             // Navigate away FIRST so the screen doesn't flash "not found"
             // while the firestore write resolves.
-            router.back();
+            exitScreen();
             showToast(t('toasts.deleted.document'));
             try {
               removeDocument(document!.id);
@@ -141,7 +142,7 @@ export default function DocumentDetailScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DetailScreenHeader
         title={typeLabel}
-        onBack={() => router.back()}
+        onBack={() => exitScreen()}
         onMenu={() => setShowActionSheet(true)}
         colors={colors}
       />
@@ -167,7 +168,7 @@ export default function DocumentDetailScreen() {
         </HeroCard>
 
         {documentNeedsRenewal(document) && (
-          <DocumentRenewalPrompt document={document} onResolved={() => router.back()} />
+          <DocumentRenewalPrompt document={document} onResolved={() => exitScreen()} />
         )}
 
         {/* Details */}

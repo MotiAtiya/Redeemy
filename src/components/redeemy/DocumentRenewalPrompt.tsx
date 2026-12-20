@@ -11,13 +11,15 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker, { type DateTimePickerEvent } from '@/components/redeemy/DateTimePicker';
 import { confirmDocumentRenewal, deleteDocument } from '@/lib/firestoreDocuments';
 import { useAuthStore } from '@/stores/authStore';
 import { useFamilyStore } from '@/stores/familyStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { sheetWidth } from '@/constants/layout';
+import { textStart } from '@/lib/textStart';
 import { addYears } from '@/lib/dateUtils';
 import { formatDate } from '@/lib/formatDate';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -160,7 +162,7 @@ export function DocumentRenewalPrompt({ document, onResolved }: Props) {
       </View>
 
       {/* iOS: inline spinner + confirm/cancel modal. Android: handled inline above. */}
-      {Platform.OS === 'ios' && (
+      {Platform.OS !== 'android' && (
         <Modal
           visible={showPicker}
           transparent
@@ -242,7 +244,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '700', alignSelf: 'flex-start' },
   // Rule 6 (CLAUDE.md): wrapping text needs textAlign:'left' to get visual-right
   // alignment in RTL — alignSelf alone only works for single-line strings.
-  body: { fontSize: 14, lineHeight: 20, alignSelf: 'stretch', textAlign: 'left' },
+  body: { fontSize: 14, lineHeight: 20, alignSelf: 'stretch', ...textStart },
   actions: {
     flexDirection: 'row',
     gap: 8,
@@ -265,6 +267,7 @@ const styles = StyleSheet.create({
   buttonSecondaryText: { fontSize: 15, fontWeight: '600' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   modalSheet: {
+    ...sheetWidth,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,

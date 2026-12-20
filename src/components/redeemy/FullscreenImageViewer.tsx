@@ -5,15 +5,12 @@ import {
   StyleSheet,
   Modal,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
   StatusBar,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { DocumentImage } from '@/lib/imageUpload';
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 interface Props {
   visible: boolean;
@@ -43,18 +40,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 8,
   },
-  scroll: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
-  },
   scrollContent: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  image: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
   },
 });
 
@@ -65,6 +54,8 @@ export function FullscreenImageViewer({
   onClose,
   onDownload,
 }: Props) {
+  const { width, height } = useWindowDimensions();
+
   return (
     <Modal
       visible={visible}
@@ -76,7 +67,7 @@ export function FullscreenImageViewer({
       <View style={styles.modal}>
         <StatusBar hidden />
         <ScrollView
-          style={styles.scroll}
+          style={{ width, height }}
           contentContainerStyle={styles.scrollContent}
           maximumZoomScale={5}
           minimumZoomScale={1}
@@ -88,7 +79,7 @@ export function FullscreenImageViewer({
           {image && (
             <Image
               source={{ uri: image.url }}
-              style={styles.image}
+              style={{ width, height }}
               contentFit="contain"
               transition={200}
             />

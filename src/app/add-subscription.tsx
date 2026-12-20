@@ -11,7 +11,6 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Switch,
   Pressable,
   I18nManager,
   Keyboard,
@@ -39,6 +38,10 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { exitScreen } from '@/lib/exitScreen';
+import { AppSwitch } from '@/components/redeemy/AppSwitch';
+import { MonthWheelPicker } from '@/components/redeemy/MonthWheelPicker';
+import { textStart } from '@/lib/textStart';
 import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
 import { useSettingsStore, CURRENCY_SYMBOLS, type CurrencyCode } from '@/stores/settingsStore';
 import {
@@ -50,66 +53,6 @@ import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
 import { formatDate } from '@/lib/formatDate';
 import type { AppColors } from '@/constants/colors';
 import { addYears, normalizeTimestampOrNow } from '@/lib/dateUtils';
-
-// ---------------------------------------------------------------------------
-// Month wheel picker
-// ---------------------------------------------------------------------------
-
-const DAY_ITEM_H = 52;
-const DAY_VISIBLE = 5;
-
-interface MonthWheelPickerProps {
-  value: number;
-  onChange: (month: number) => void;
-  max?: number;
-  visibleItems?: number;
-  colors: AppColors;
-  labelFn: (n: number) => string;
-}
-
-function MonthWheelPicker({ value, onChange, max = 36, visibleItems = DAY_VISIBLE, colors, labelFn }: MonthWheelPickerProps) {
-  const months = Array.from({ length: max }, (_, i) => i + 1);
-  const center = Math.floor(visibleItems / 2);
-
-  function handleScrollEnd(e: { nativeEvent: { contentOffset: { y: number } } }) {
-    const index = Math.round(e.nativeEvent.contentOffset.y / DAY_ITEM_H);
-    const clamped = Math.max(0, Math.min(max - 1, index));
-    onChange(clamped + 1);
-  }
-
-  return (
-    <View style={{ height: DAY_ITEM_H * visibleItems, overflow: 'hidden', borderRadius: 14, backgroundColor: colors.surface }}>
-      <View
-        style={{
-          position: 'absolute', left: 32, right: 32,
-          top: DAY_ITEM_H * center, height: DAY_ITEM_H,
-          backgroundColor: colors.primarySurface, borderRadius: 10,
-        }}
-        pointerEvents="none"
-      />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        snapToInterval={DAY_ITEM_H}
-        decelerationRate="fast"
-        contentOffset={{ x: 0, y: (value - 1) * DAY_ITEM_H }}
-        onMomentumScrollEnd={handleScrollEnd}
-        onScrollEndDrag={handleScrollEnd}
-        contentContainerStyle={{ paddingVertical: DAY_ITEM_H * center }}
-      >
-        {months.map((m) => {
-          const sel = m === value;
-          return (
-            <View key={m} style={{ height: DAY_ITEM_H, justifyContent: 'center', alignItems: 'center' }}>
-              <Text style={{ fontSize: sel ? 24 : 17, fontWeight: sel ? '700' : '400', color: sel ? colors.primary : colors.textTertiary }}>
-                {labelFn(m)}
-              </Text>
-            </View>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Step types
@@ -731,7 +674,7 @@ function AddSubscriptionForm() {
       if (currentStepId === 'category') setCategoryChosen(false);
       animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
     } else {
-      router.back();
+      exitScreen();
     }
   }
 
@@ -1067,7 +1010,7 @@ function AddSubscriptionForm() {
         subscriptionsStore.getState().updateSubscription(existingSubscription.id, details);
         await updateSubscription(existingSubscription.id, details);
         showToast(t('toasts.updated.subscription'));
-        router.back();
+        exitScreen();
       } catch (err) {
         console.error('[AddSubscription] updateSubscription failed:', err);
         subscriptionsStore.getState().updateSubscription(existingSubscription.id, existingSubscription);
@@ -1101,7 +1044,7 @@ function AddSubscriptionForm() {
       await createSubscription(subscriptionData);
       subscriptionsStore.getState().removeSubscription(tempId);
       showToast(t('toasts.created.subscription'));
-      router.back();
+      exitScreen();
     } catch (err) {
       console.error('[AddSubscription] createSubscription failed:', err);
       subscriptionsStore.getState().removeSubscription(tempId);
@@ -1194,7 +1137,7 @@ function AddSubscriptionForm() {
     return (
       <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.stepTitle}>{t('addSubscription.step.periodicReminderInterval')}</Text>
-        <Text style={[styles.stepSub, { textAlign: 'left' }]}>
+        <Text style={[styles.stepSub, textStart]}>
           {isFreeCtx
             ? t('addSubscription.periodicReminder.subFree')
             : t('addSubscription.periodicReminder.subPaid')}
@@ -1213,7 +1156,7 @@ function AddSubscriptionForm() {
   function renderSpecialPeriodQuestionStep() {
     return (
       <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.stepTitle, { textAlign: 'left' }]}>{t('addSubscription.specialPeriodQuestion.title')}</Text>
+        <Text style={[styles.stepTitle, textStart]}>{t('addSubscription.specialPeriodQuestion.title')}</Text>
         <View style={styles.choiceCards}>
           <Pressable
             style={[styles.choiceCard, pendingHasSpecialPeriod === true && styles.choiceCardSelected]}
@@ -1341,12 +1284,9 @@ function AddSubscriptionForm() {
               {t('addSubscription.reminder.specialPeriodToggle')}
             </Text>
           </View>
-          <Switch
-            style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
+          <AppSwitch
             value={reminderSpecialPeriod}
             onValueChange={setReminderSpecialPeriod}
-            trackColor={{ false: colors.separator, true: colors.primary }}
-            thumbColor="#FFFFFF"
           />
         </View>
       </ScrollView>
