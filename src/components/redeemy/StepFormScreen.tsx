@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import { StepProgressBar } from '@/components/redeemy/StepProgressBar';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useContentWidth } from '@/hooks/useContentWidth';
 import { useKeyboardPadding } from '@/hooks/useKeyboardPadding';
+
+const STEP_SETTLE_MS = 400;
 
 interface Props {
   title: string;
@@ -61,6 +63,14 @@ export function StepFormScreen({
   const colors = useAppTheme();
   const isRTL = I18nManager.isRTL;
   const keyboardPadding = useKeyboardPadding();
+
+  // "Save" appears exactly where "Continue" was. Ignore taps until the new step
+  // has settled, or a double tap would save without showing the summary.
+  const [settledStep, setSettledStep] = useState(currentStepIndex);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledStep(currentStepIndex), STEP_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [currentStepIndex]);
   const contentWidth = useContentWidth();
 
   const backIcon = isFirstStep
@@ -110,7 +120,7 @@ export function StepFormScreen({
         {/* Footer: progress bar + optional button */}
         <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.separator }]}>
           <StepProgressBar totalSteps={totalSteps} currentStep={currentStepIndex} />
-          {footerButton}
+          <View pointerEvents={settledStep === currentStepIndex ? 'auto' : 'none'}>{footerButton}</View>
         </View>
       </Animated.View>
 

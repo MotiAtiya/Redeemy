@@ -1,5 +1,6 @@
 /* Builds the website and the daily reminder job in Vercel's Build Output format.
-   --function-only skips the website (used for checking the job locally). */
+   --function-only skips the website (used for checking the job locally).
+   Other options are passed on to `expo export`. */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ mkdirSync(fn, { recursive: true });
 
 if (!process.argv.includes('--function-only')) {
   // --clear: Metro's cache keeps old environment values from app.config.ts
-  execFileSync('npx', ['--no-install', 'expo', 'export', '--platform', 'web', '--clear', '--output-dir', path.join(out, 'static')], { cwd: root, stdio: 'inherit' });
+  execFileSync('npx', ['--no-install', 'expo', 'export', '--platform', 'web', '--clear', '--output-dir', path.join(out, 'static'), ...process.argv.slice(2)], { cwd: root, stdio: 'inherit' });
 }
 
 await build({
