@@ -7,21 +7,29 @@ import {
   deleteUser,
   EmailAuthProvider,
   reauthenticateWithCredential,
-  GoogleAuthProvider,
   OAuthProvider,
   signOut as firebaseSignOut,
   sendPasswordResetEmail as firebaseSendPasswordResetEmail,
+  type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { auth, db } from './firebase';
 import i18n from './i18n';
 import { useAuthStore } from '@/stores/authStore';
-import { propagateDisplayNameChange } from './userProfile';
+import { ensureUserDocument, propagateDisplayNameChange } from './userProfile';
 import { logEvent } from './eventLog';
+import {
+  googleReauthenticate,
+  googleRevokeAccess,
+  googleSignIn,
+  googleSignOut,
+} from './googleAuth';
+import { settleWithin } from './withTimeout';
 import type { User } from '@/types/userTypes';
+
+export { configureGoogleSignIn } from './googleAuth';
 
 function generateNonce(length = 32): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -40,37 +48,13 @@ async function sha256(input: string): Promise<string> {
 // ---------------------------------------------------------------------------
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let _GoogleSignin: any = null;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let _statusCodes: any = null;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let _AppleAuthentication: any = null;
-
-try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const mod = require('@react-native-google-signin/google-signin');
-  _GoogleSignin = mod.GoogleSignin;
-  _statusCodes = mod.statusCodes;
-} catch {
-  // Not available in Expo Go — Google Sign-In button will show an alert
-}
 
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   _AppleAuthentication = require('expo-apple-authentication');
 } catch {
   // Not available in Expo Go
-}
-
-// ---------------------------------------------------------------------------
-// Google Sign-In — configure once at app startup
-// ---------------------------------------------------------------------------
-
-export function configureGoogleSignIn() {
-  if (!_GoogleSignin) return; // Expo Go: skip
-  _GoogleSignin.configure({
-    webClientId: Constants.expoConfig?.extra?.googleWebClientId as string,
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -94,20 +78,19 @@ export function mapFirebaseAuthError(code: string): string {
       return t('auth.errors.tooManyRequests');
     case 'auth/network-request-failed':
       return t('auth.errors.networkError');
+    case 'auth/popup-blocked':
+      return t('auth.errors.popupBlocked');
     default:
       return t('auth.errors.unexpected');
   }
 }
 
-// ---------------------------------------------------------------------------
-// Shared helper — upsert Firestore /users/{uid} document
-// ---------------------------------------------------------------------------
-
-async function upsertUserDocument(uid: string, data: Omit<User, 'uid'>): Promise<void> {
-  const ref = doc(db, 'users', uid);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    await setDoc(ref, { uid, ...data, createdAt: serverTimestamp() });
+/** The user is already signed in here; if this fails, useAuthState repairs it next time. */
+async function saveUserDocument(user: FirebaseUser, displayName?: string): Promise<void> {
+  try {
+    await ensureUserDocument(user, { displayName });
+  } catch (err) {
+    if (__DEV__) console.warn('Saving the user document failed:', err);
   }
 }
 
@@ -139,11 +122,7 @@ export async function registerWithEmail(
   useAuthStore.getState().setCurrentUser(userRecord);
 
   await updateProfile(credential.user, { displayName });
-  await upsertUserDocument(uid, {
-    email: userRecord.email,
-    displayName: userRecord.displayName,
-    photoURL: userRecord.photoURL,
-  });
+  await saveUserDocument(credential.user, displayName);
 
   // Re-sync after the awaits in case the listener fired in between with a
   // stale firebaseUser.displayName.
@@ -191,40 +170,21 @@ export async function signInWithEmail(
 // Google Sign-In
 // ---------------------------------------------------------------------------
 
-/**
- * Returns null if the user cancelled, throws for other errors.
- * Returns null with an alert in Expo Go (native module not available).
- */
+/** Returns null if the user cancelled, throws for other errors. */
 export async function signInWithGoogle(): Promise<User | null> {
-  if (!_GoogleSignin) {
-    throw new Error('Google Sign-In is not available in Expo Go. Use email/password instead.');
-  }
+  const firebaseCredential = await googleSignIn();
+  if (!firebaseCredential) return null;
 
-  await _GoogleSignin.hasPlayServices();
-  const response = await _GoogleSignin.signIn();
-
-  if (response.type === 'cancelled') return null;
-
-  const { idToken } = response.data;
-  const googleCredential = GoogleAuthProvider.credential(idToken);
-  const firebaseCredential = await signInWithCredential(auth, googleCredential);
-
-  const { uid } = firebaseCredential.user;
-  const userRecord: User = {
-    uid,
-    email: firebaseCredential.user.email ?? undefined,
-    displayName: firebaseCredential.user.displayName ?? undefined,
-    photoURL: firebaseCredential.user.photoURL ?? undefined,
-  };
-
-  await upsertUserDocument(uid, {
-    email: userRecord.email,
-    displayName: userRecord.displayName,
-    photoURL: userRecord.photoURL,
-  });
+  const { user } = firebaseCredential;
+  await saveUserDocument(user);
 
   void logEvent('sign_in', { metadata: { provider: 'google' } });
-  return userRecord;
+  return {
+    uid: user.uid,
+    email: user.email ?? undefined,
+    displayName: user.displayName ?? undefined,
+    photoURL: user.photoURL ?? undefined,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -233,10 +193,8 @@ export async function signInWithGoogle(): Promise<User | null> {
 
 export const isAppleAuthAvailable = Platform.OS === 'ios' && !!_AppleAuthentication;
 
-/**
- * Returns null if the user cancelled, throws for other errors.
- */
-export async function signInWithApple(): Promise<User | null> {
+/** Shows Apple's sign-in sheet. Returns null if the user cancelled. */
+async function pickAppleAccount() {
   if (!_AppleAuthentication) {
     throw new Error('Apple Sign-In is not available in Expo Go. Use email/password instead.');
   }
@@ -245,46 +203,53 @@ export async function signInWithApple(): Promise<User | null> {
     const rawNonce = generateNonce();
     const hashedNonce = await sha256(rawNonce);
 
-    const credential = await _AppleAuthentication.signInAsync({
+    const { identityToken, fullName } = await _AppleAuthentication.signInAsync({
       requestedScopes: [
         _AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
         _AppleAuthentication.AppleAuthenticationScope.EMAIL,
       ],
       nonce: hashedNonce,
     });
-
-    const { identityToken, fullName } = credential;
     if (!identityToken) throw new Error('Apple Sign-In: missing identity token');
 
     const provider = new OAuthProvider('apple.com');
-    const appleCredential = provider.credential({ idToken: identityToken, rawNonce });
-    const firebaseCredential = await signInWithCredential(auth, appleCredential);
-
-    const { uid } = firebaseCredential.user;
-    const displayName =
-      fullName?.givenName
-        ? `${fullName.givenName} ${fullName.familyName ?? ''}`.trim()
-        : firebaseCredential.user.displayName ?? undefined;
-
-    const userRecord: User = {
-      uid,
-      email: firebaseCredential.user.email ?? undefined,
-      displayName,
-      photoURL: firebaseCredential.user.photoURL ?? undefined,
+    return {
+      credential: provider.credential({ idToken: identityToken, rawNonce }),
+      name: [fullName?.givenName, fullName?.familyName].filter(Boolean).join(' '),
     };
-
-    await upsertUserDocument(uid, {
-      email: userRecord.email,
-      displayName: userRecord.displayName,
-      photoURL: userRecord.photoURL,
-    });
-
-    void logEvent('sign_in', { metadata: { provider: 'apple' } });
-    return userRecord;
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === 'ERR_CANCELED') return null;
     throw err;
   }
+}
+
+/**
+ * Returns null if the user cancelled, throws for other errors.
+ */
+export async function signInWithApple(): Promise<User | null> {
+  const account = await pickAppleAccount();
+  if (!account) return null;
+
+  const { user } = await signInWithCredential(auth, account.credential);
+  const displayName = account.name || user.displayName || undefined;
+  const userRecord: User = {
+    uid: user.uid,
+    email: user.email ?? undefined,
+    displayName,
+    photoURL: user.photoURL ?? undefined,
+  };
+
+  // Apple sends the name only once, on the very first sign-in, and Firebase does
+  // not keep it. Save it now; seed the store first, as in registerWithEmail.
+  useAuthStore.getState().setCurrentUser(userRecord);
+  if (account.name && !user.displayName) {
+    await updateProfile(user, { displayName: account.name });
+  }
+  await saveUserDocument(user, displayName);
+  useAuthStore.getState().setCurrentUser(userRecord);
+
+  void logEvent('sign_in', { metadata: { provider: 'apple' } });
+  return userRecord;
 }
 
 // ---------------------------------------------------------------------------
@@ -299,33 +264,48 @@ export async function sendPasswordResetEmail(email: string): Promise<void> {
 // Account deletion
 // ---------------------------------------------------------------------------
 
+// Firebase refuses to delete a user who signed in more than 5 minutes ago. Leave
+// enough of that for deleting the data first.
+const RECENT_SIGN_IN_MS = 2 * 60 * 1000;
+
+function signedInJustNow(user: FirebaseUser): boolean {
+  const lastSignIn = Date.parse(user.metadata?.lastSignInTime ?? '');
+  return Math.abs(Date.now() - lastSignIn) < RECENT_SIGN_IN_MS; // false for NaN
+}
+
 /**
- * Step 1: Reauthenticate the current user before account deletion.
- * Throws auth/wrong-password / auth/invalid-credential if the password is wrong.
- * Call this BEFORE deleting any user data.
+ * Step 1: Reauthenticate the current user before account deletion, with the
+ * method they sign in with. Call this BEFORE deleting any user data, and go on
+ * only if it returns true.
+ *
+ * Returns false if the user cancelled. Throws auth/wrong-password /
+ * auth/invalid-credential if the password is wrong, and auth/requires-recent-login
+ * if this device offers no way to confirm the identity.
  */
-export async function reauthenticateForDeletion(currentPassword?: string): Promise<void> {
+export async function reauthenticateForDeletion(currentPassword?: string): Promise<boolean> {
   const user = auth.currentUser;
   if (!user) throw new Error('Not authenticated');
+  const signsInWith = (id: string) => user.providerData.some((p) => p.providerId === id);
 
-  const emailProvider = user.providerData.find((p) => p.providerId === 'password');
-
-  if (emailProvider && currentPassword) {
-    const credential = EmailAuthProvider.credential(user.email!, currentPassword);
+  if (signsInWith('password')) {
+    const credential = EmailAuthProvider.credential(user.email!, currentPassword ?? '');
     await reauthenticateWithCredential(user, credential);
-  } else if (!emailProvider) {
-    // Google — trigger re-sign-in to get a fresh credential
-    if (_GoogleSignin) {
-      await _GoogleSignin.hasPlayServices();
-      const response = await _GoogleSignin.signIn();
-      if (response.type !== 'cancelled') {
-        const { idToken } = response.data;
-        const googleCredential = GoogleAuthProvider.credential(idToken);
-        await reauthenticateWithCredential(user, googleCredential);
-      }
-    }
-    // Apple: if session is recent enough Firebase will allow deletion without explicit reauth
+    return true;
   }
+
+  if (signsInWith('google.com')) return googleReauthenticate(user);
+
+  if (signsInWith('apple.com') && isAppleAuthAvailable) {
+    const account = await pickAppleAccount();
+    if (!account) return false;
+    await reauthenticateWithCredential(user, account.credential);
+    return true;
+  }
+
+  if (signedInJustNow(user)) return true;
+  throw Object.assign(new Error('Sign in again before deleting the account'), {
+    code: 'auth/requires-recent-login',
+  });
 }
 
 /**
@@ -341,13 +321,7 @@ export async function deleteAccount(): Promise<void> {
 
   // Revoke Google's access grant so a subsequent "Continue with Google" shows
   // the account picker instead of silently reusing the deleted account.
-  if (_GoogleSignin) {
-    try {
-      await _GoogleSignin.revokeAccess();
-    } catch {
-      // ignore — account is already deleted on Firebase side
-    }
-  }
+  await googleRevokeAccess();
 }
 
 // ---------------------------------------------------------------------------
@@ -365,18 +339,20 @@ export async function markUserOnboarded(): Promise<void> {
   await setDoc(doc(db, 'users', user.uid), { hasOnboarded: true }, { merge: true });
 }
 
+/** How long sign-out waits for the server before going ahead without it. */
+const SIGN_OUT_LOG_TIMEOUT_MS = 2000;
+
+/**
+ * Local data is cleared by useAuthState once Firebase reports the sign-out, so
+ * the same cleanup also covers a sign-out the app did not start (revoked session).
+ */
 export async function signOut(): Promise<void> {
-  // Log BEFORE the actual sign-out — the events/ rule requires auth.
-  await logEvent('sign_out');
+  // Log BEFORE the actual sign-out — the events/ rule requires auth. Offline the
+  // write never completes, so don't let it hold up the sign-out.
+  await settleWithin(logEvent('sign_out'), SIGN_OUT_LOG_TIMEOUT_MS);
 
   // Also clear Google's cached account so the next Google sign-in shows the
   // account picker instead of auto-selecting the previous account.
-  if (_GoogleSignin) {
-    try {
-      await _GoogleSignin.signOut();
-    } catch {
-      // ignore — proceed with Firebase sign-out regardless
-    }
-  }
+  await googleSignOut();
   await firebaseSignOut(auth);
 }

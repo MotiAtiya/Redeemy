@@ -25,7 +25,7 @@ export async function logEvent(type: EventType, payload?: EventMetadata): Promis
       userName: user.displayName ?? user.email ?? null,
       timestamp: serverTimestamp(),
       appVersion: Constants.expoConfig?.version ?? 'unknown',
-      platform: Platform.OS as 'ios' | 'android',
+      platform: Platform.OS as 'ios' | 'android' | 'web',
       locale: i18n.language,
       ...(payload?.itemCategory ? { itemCategory: payload.itemCategory } : {}),
       ...(payload?.itemId ? { itemId: payload.itemId } : {}),
