@@ -9,7 +9,7 @@ import {
 import type { Occasion } from '@/types/occasionTypes';
 import type { Document } from '@/types/documentTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
-import { addMonths, normalizeTimestamp } from '@/lib/dateUtils';
+import { addMonths, calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
 import { getNextOccasionDates } from '@/lib/hebrewDate';
 
@@ -20,6 +20,9 @@ import { getNextOccasionDates } from '@/lib/hebrewDate';
  * separate concern: phones reconcile their local schedule against this list, and
  * the web push job sends the ones that are due. Nothing about a schedule is
  * stored on the items, because items are shared between devices and people.
+ *
+ * `items` is everything the user sees, so family members get reminders for each
+ * other's items too, each by their own settings.
  */
 
 export interface ReminderItems {
@@ -47,8 +50,6 @@ export interface ReminderSettings {
 }
 
 export interface ReminderContext {
-  /** Reminders go to the person who owns the item. */
-  userId: string;
   now: Date;
   language: string;
   t: (key: string, params?: Record<string, unknown>) => string;
@@ -67,27 +68,34 @@ export interface Reminder {
 
 const OCCURRENCES_AHEAD = 2;
 
-/** Days before the end of a trial/discount: a week, or less for short day-based periods. */
+/** Days before the end of a trial/discount: a week, or less when the whole period is short. */
 export function specialPeriodLeadDays(
-  sub: Pick<Subscription, 'specialPeriodUnit' | 'specialPeriodDays'>,
+  sub: Pick<Subscription, 'trialEndsDate' | 'registrationDate' | 'createdAt'>,
 ): number {
-  if (sub.specialPeriodUnit === 'days' && sub.specialPeriodDays) {
-    return Math.max(1, Math.min(Math.floor(sub.specialPeriodDays / 2), 3));
-  }
-  return 7;
+  const end = normalizeTimestamp(sub.trialEndsDate);
+  const start = normalizeTimestamp(sub.registrationDate) ?? normalizeTimestamp(sub.createdAt);
+  const length = start && end ? calendarDaysUntil(end, start) : Infinity;
+  return length >= 28 ? 7 : Math.max(1, Math.min(Math.floor(length / 2), 3));
 }
 
 /**
  * The end of the current paid term: annual term end, or the end of a monthly
  * commitment. Null for open-ended subscriptions. billingDayOfMonth is display
  * only and must never drive a reminder.
+ *
+ * The app moves these dates on when it is opened. The server may run long before
+ * that, so a term that renews by itself is moved on here as well.
  */
-function termEnd(sub: Subscription): Date | null {
-  if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL) {
-    return normalizeTimestamp(sub.nextBillingDate) ?? null;
-  }
-  if (sub.hasFixedPeriod === false) return null;
-  return normalizeTimestamp(sub.commitmentEndDate) ?? null;
+function termEnd(sub: Subscription, now: Date): Date | null {
+  const isAnnual = sub.billingCycle === SubscriptionBillingCycle.ANNUAL;
+  if (!isAnnual && sub.hasFixedPeriod === false) return null;
+  const end = normalizeTimestamp(isAnnual ? sub.nextBillingDate : sub.commitmentEndDate);
+  if (!end) return null;
+  if (sub.renewalType === 'manual' || calendarDaysUntil(end, now) >= 0) return end;
+  if (!isAnnual) return null;
+  let months = 12;
+  while (calendarDaysUntil(addMonths(end, months), now) < 0) months += 12;
+  return addMonths(end, months);
 }
 
 export function computeReminders(
@@ -96,7 +104,7 @@ export function computeReminders(
   ctx: ReminderContext,
 ): Reminder[] {
   if (!settings.notificationsEnabled) return [];
-  const { t, now, userId } = ctx;
+  const { t, now } = ctx;
   const reminders: Reminder[] = [];
 
   /** The user's reminder time, `daysBefore` calendar days before `date`. */
@@ -111,10 +119,9 @@ export function computeReminders(
   const add = (key: string, date: Date, title: string, body: string, url: string) => {
     if (date > now) reminders.push({ key, date, title, body, url });
   };
-  const mine = <T extends { id: string; userId: string }>(list: T[]) =>
-    list.filter((item) => item.userId === userId && !item.id.startsWith('temp-'));
+  const saved = <T extends { id: string }>(list: T[]) => list.filter((item) => !item.id.startsWith('temp-'));
 
-  for (const c of mine(items.credits)) {
+  for (const c of saved(items.credits)) {
     const expiry = normalizeTimestamp(c.expirationDate);
     if (c.status !== CreditStatus.ACTIVE || !expiry) continue;
     const params = { storeName: c.storeName, amount: ctx.formatAmount(c.amount, c.currency) };
@@ -128,7 +135,7 @@ export function computeReminders(
     }
   }
 
-  for (const w of mine(items.warranties)) {
+  for (const w of saved(items.warranties)) {
     const expiry = normalizeTimestamp(w.expirationDate);
     if (w.status !== WarrantyStatus.ACTIVE || w.noExpiry || !expiry) continue;
     const product = w.productType
@@ -145,7 +152,7 @@ export function computeReminders(
     }
   }
 
-  for (const d of mine(items.documents)) {
+  for (const d of saved(items.documents)) {
     const expiry = normalizeTimestamp(d.expirationDate);
     if (!expiry) continue;
     const params = { name: `${getDocumentTypeLabel(d, t as TFunction)} — ${d.ownerName}` };
@@ -159,19 +166,23 @@ export function computeReminders(
     }
   }
 
-  for (const s of mine(items.subscriptions)) {
+  for (const s of saved(items.subscriptions)) {
     if (s.status !== SubscriptionStatus.ACTIVE) continue;
     const name = s.serviceName;
     const url = `/subscription/${s.id}`;
 
     const specialEnd = normalizeTimestamp(s.trialEndsDate);
     if (s.reminderSpecialPeriodEnabled && specialEnd) {
-      const lead = specialPeriodLeadDays(s);
       const kind = s.specialPeriodType === 'discounted' ? 'discount' : 'trial';
-      add(`subscription:${s.id}:special`, at(specialEnd, lead), t(`reminders.subscription.${kind}Title`), t(`reminders.subscription.${kind}Body`, { name, count: lead }), url);
+      const addSpecial = (key: string, days: number) =>
+        add(`subscription:${s.id}:${key}`, at(specialEnd, days), t(`reminders.subscription.${kind}Title`), t(`reminders.subscription.${kind}Body`, { name, count: days }), url);
+      const lead = specialPeriodLeadDays(s);
+      addSpecial('special', lead);
+      // The last chance to leave a trial before paying
+      if (kind === 'trial' && lead > 1) addSpecial('special-last', 1);
     }
 
-    const end = s.isFree ? null : termEnd(s);
+    const end = s.isFree ? null : termEnd(s, now);
     if (!end) {
       const months = Math.max(1, s.freeReviewReminderMonths ?? 6);
       const anchor = normalizeTimestamp(s.registrationDate) ?? normalizeTimestamp(s.createdAt);
@@ -183,7 +194,7 @@ export function computeReminders(
     }
 
     const manual = s.renewalType === 'manual';
-    const kind = manual ? 'ends' : 'renews';
+    const kind = manual ? 'ends' : s.billingCycle === SubscriptionBillingCycle.ANNUAL ? 'renews' : 'commitment';
     const title = t(`reminders.subscription.${kind}Title`);
     const body = (count: number) => t(`reminders.subscription.${kind}Body`, { name, count });
     const days = settings.subscriptionReminderDays;
@@ -193,7 +204,7 @@ export function computeReminders(
     }
   }
 
-  for (const o of mine(items.occasions)) {
+  for (const o of saved(items.occasions)) {
     if (!normalizeTimestamp(o.eventDate)) continue;
     const name = o.nameNote ? `${o.name} (${o.nameNote})` : o.name;
     const title = t(`occasions.notification.${o.type}`, { name, label: o.customLabel ?? '' });

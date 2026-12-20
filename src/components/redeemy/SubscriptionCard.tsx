@@ -9,7 +9,7 @@ import { useSettingsStore, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
-import type { Subscription } from '@/types/subscriptionTypes';
+import { SubscriptionBillingCycle, type Subscription } from '@/types/subscriptionTypes';
 import {
   daysUntilBilling,
   normalizeToMonthlyAgorot,
@@ -120,14 +120,16 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
   const isOnTrial = specialPeriodActive && isTrialSubscription(sub);
 
   const { urgencyText, urgencyBg } = useMemo(() => {
-    if (reminderInfo.days < 7)
+    const days = reminderInfo?.days ?? Infinity;
+    if (days < 7)
       return { urgencyText: colors.urgencyRed, urgencyBg: colors.urgencyRedSurface };
-    if (reminderInfo.days <= 30)
+    if (days <= 30)
       return { urgencyText: colors.urgencyAmber, urgencyBg: colors.urgencyAmberSurface };
     return { urgencyText: colors.urgencyGreen, urgencyBg: colors.urgencyGreenSurface };
-  }, [reminderInfo.days, colors]);
+  }, [reminderInfo, colors]);
 
   const urgencyLabel = useMemo(() => {
+    if (!reminderInfo) return null;
     const { days, type } = reminderInfo;
     const time = (() => {
       if (days === 0) return t('subscriptionCard.badgeTimeToday');
@@ -141,6 +143,7 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
       case 'trial':      return t('subscriptionCard.badgeTrialEnds', { time });
       case 'discounted': return t('subscriptionCard.badgeDiscountEnds', { time });
       case 'review':     return t('subscriptionCard.badgeReview', { time });
+      case 'commitment': return t('subscriptionCard.badgeCommitmentEnds', { time });
       case 'renews':     return t('subscriptionCard.badgeRenews', { time });
       case 'expires':    return t('subscriptionCard.badgeExpires', { time });
     }
@@ -149,10 +152,12 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
   const nextBillingLabel = useMemo(() => {
     // While waiting for "did you renew?" the billing date has passed or isn't known yet.
     if (isHistorical || needsRenewalConfirmation || sub.isFree || isOnTrial) return null;
+    // The badge already tells when a yearly subscription renews or expires
+    if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL && !specialPeriodActive) return null;
     const days = daysUntilNextBilling;
     if (days === 0) return t('subscriptionCard.renewsToday');
     return t('subscriptionCard.renewsInDays', { count: days });
-  }, [sub, daysUntilNextBilling, isOnTrial, t, isHistorical, needsRenewalConfirmation]);
+  }, [sub, daysUntilNextBilling, isOnTrial, specialPeriodActive, t, isHistorical, needsRenewalConfirmation]);
 
   const { amountLabel, periodLabel, amountStyle } = useMemo(() => {
     if (sub.isFree)
@@ -229,7 +234,7 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
               {t('subscriptionCard.needsRenewal')}
             </Text>
           </View>
-        ) : (
+        ) : urgencyLabel == null ? null : (
           <View style={[styles.urgencyBadge, { backgroundColor: urgencyBg, borderColor: urgencyText }]}>
             <Text style={[styles.urgencyBadgeText, { color: urgencyText }]}>
               {urgencyLabel}

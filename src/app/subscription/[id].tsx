@@ -266,13 +266,13 @@ export default function SubscriptionDetailScreen() {
     return t('subscription.detail.annualAmount', { amount, monthly });
   }
 
-  // Price string for discounted special period — per-month for monthly billing, bare amount for annual
+  /** The discounted price per charge: per month, or per year. */
   function getDiscountedPriceStr(): string {
     const agorot = sub!.specialPeriodPriceAgorot ?? 0;
     if (sub!.billingCycle === SubscriptionBillingCycle.MONTHLY) {
       return t('subscription.detail.monthlyAmount', { amount: formatCurrency(agorot, symbol) });
     }
-    return formatCurrency(agorot, symbol);
+    return t('subscription.detail.yearlyPrice', { amount: formatCurrency(agorot, symbol) });
   }
 
   function getNextBillingText(): string {
@@ -374,21 +374,19 @@ export default function SubscriptionDetailScreen() {
           )}
 
           {/* Commitment period */}
-          {sub.hasFixedPeriod && !!sub.commitmentMonths && !!commitmentEndDate && (
+          {sub.hasFixedPeriod && !!commitmentEndDate && (
             <DetailRow
               icon="lock-closed-outline"
-              label={t('subscription.detail.commitmentLabel')}
-              value={t('subscription.detail.commitment', {
-                count: sub.commitmentMonths,
-                months: sub.commitmentMonths,
+              label={t(sub.renewalType === 'manual' ? 'subscription.detail.endsLabel' : 'subscription.detail.commitmentLabel')}
+              value={t(sub.renewalType === 'manual' ? 'subscription.detail.endsValue' : 'subscription.detail.commitmentValue', {
                 date: formatDate(commitmentEndDate, dateFormat),
               })}
               showSeparator
             />
           )}
 
-          {/* Renewal type — only when explicitly set (not for free / noFixed periodic) */}
-          {!!sub.renewalType && (
+          {/* Renewal — yearly only: the row above says it for a monthly one */}
+          {!!sub.renewalType && sub.billingCycle === SubscriptionBillingCycle.ANNUAL && (
             <DetailRow
               icon={sub.renewalType === 'manual' ? 'hand-left-outline' : 'refresh-outline'}
               label={t('subscription.detail.renewalType')}

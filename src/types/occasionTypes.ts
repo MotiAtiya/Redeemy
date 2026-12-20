@@ -2,6 +2,8 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type OccasionType = 'birthday' | 'anniversary' | 'yahrzeit' | 'other';
 
+export type AdarCustom = 'first' | 'second' | 'both';
+
 export interface Occasion {
   id: string;
   userId: string;
@@ -25,6 +27,11 @@ export interface Occasion {
   hebrewDay?: number;
   /** Hebrew month component (1-13), stored for annual recalculation */
   hebrewMonth?: number;
+  /**
+   * For a death in Adar of a regular year: which Adar to keep in a leap year.
+   * Customs differ (Shulchan Aruch and Rema, Orach Chaim 568:7). Unset means both.
+   */
+  adarCustom?: AdarCustom;
   /** Optional clarifier to distinguish people with the same name (e.g. "של מרגלית") */
   nameNote?: string;
   /** Free-text notes */

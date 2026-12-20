@@ -18,10 +18,14 @@ function getBillingDateThisMonth(sub: Subscription): Date {
 
 /**
  * Computes the next billing date for a subscription — today, if it bills today.
+ * On a trial: the day it ends, which is when paying starts.
  * ANNUAL: returns nextBillingDate directly.
  * MONTHLY: finds the next occurrence of billingDayOfMonth.
  */
 export function getNextBillingDate(sub: Subscription): Date {
+  if (isTrialSubscription(sub) && isSpecialPeriodActive(sub)) {
+    return startOfDay(normalizeTimestampOrNow(sub.trialEndsDate));
+  }
   if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL) {
     return normalizeTimestampOrNow(sub.nextBillingDate);
   }
@@ -44,37 +48,9 @@ export function daysUntilBilling(sub: Subscription): number {
   return daysLeftUntil(getNextBillingDate(sub));
 }
 
-/**
- * Returns calendar days until the subscription itself ends.
- * - Free trial → trialEndsDate
- * - MONTHLY with a commitment → commitmentEndDate
- * - ANNUAL → nextBillingDate (end of the current annual term)
- * - Otherwise falls back to the next billing date.
- */
-export function daysUntilSubscriptionEnd(sub: Subscription): number {
-  const endDate = (() => {
-    if (sub.isFreeTrial && sub.trialEndsDate) return sub.trialEndsDate;
-    if (sub.billingCycle === SubscriptionBillingCycle.MONTHLY) return sub.commitmentEndDate;
-    return sub.nextBillingDate;
-  })();
-  return endDate ? daysLeftUntil(normalizeTimestampOrNow(endDate)) : daysUntilBilling(sub);
-}
-
 // ---------------------------------------------------------------------------
 // Special period (free trial / discounted price)
 // ---------------------------------------------------------------------------
-
-/** The day the regular price starts: registration + the special period, at local midnight. */
-export function computeSpecialPeriodEndDate(
-  registrationDate: Date,
-  duration: number,
-  unit: 'days' | 'months',
-): Date {
-  const start = startOfDay(registrationDate);
-  if (unit === 'months') return addMonths(start, duration);
-  start.setDate(start.getDate() + duration);
-  return start;
-}
 
 /** True while the trial or discounted price still applies (trialEndsDate is the first regular day). */
 export function isSpecialPeriodActive(sub: Subscription): boolean {
@@ -107,7 +83,7 @@ export function getCurrentAmountAgorot(sub: Subscription): number {
 // Badge / reminder info
 // ---------------------------------------------------------------------------
 
-export type ReminderType = 'trial' | 'discounted' | 'review' | 'renews' | 'expires';
+export type ReminderType = 'trial' | 'discounted' | 'review' | 'renews' | 'commitment' | 'expires';
 
 export interface ReminderInfo {
   days: number;
@@ -115,44 +91,39 @@ export interface ReminderInfo {
 }
 
 /**
- * Returns the relevant "next event" for the subscription badge:
+ * The next date worth knowing about, for the badge on the card:
  *
- * 1. Still in trial/discounted period → time until it ends
- * 2. Free or monthly no-fixed → time until next periodic review reminder
- * 3. Auto-renewing (fixed/annual) → time until next billing (badge says "מתחדש")
- * 4. Manual renewal → time until next billing (badge says "פג")
+ * 1. Trial or discount → when the price changes
+ * 2. Free → the next "still need it?" reminder
+ * 3. Annual → when it renews, or expires if the user has to renew it
+ * 4. Monthly with an end date → when the commitment ends, or when it expires
+ * 5. Month to month → null: the next billing date says everything
  */
-export function getNextReminderInfo(sub: Subscription): ReminderInfo {
-  // 1. In special period?
+export function getNextReminderInfo(sub: Subscription): ReminderInfo | null {
   if (sub.trialEndsDate && isSpecialPeriodActive(sub)) {
     return {
       days: daysLeftUntil(normalizeTimestampOrNow(sub.trialEndsDate)),
       type: sub.specialPeriodType === 'discounted' ? 'discounted' : 'trial',
     };
   }
+  if (sub.isFree) return { days: daysLeftUntil(getNextReviewDate(sub)), type: 'review' };
 
-  // 2. Free or monthly no-fixed → periodic review reminder
-  if (sub.isFree || sub.hasFixedPeriod === false) {
-    return { days: daysLeftUntil(getNextReviewDate(sub)), type: 'review' };
+  const isManual = sub.renewalType === 'manual';
+  if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL) {
+    return { days: daysUntilBilling(sub), type: isManual ? 'expires' : 'renews' };
   }
-
-  // 3. Manual renewal → expires at commitmentEndDate (if set), else nextBillingDate
-  if (sub.renewalType === 'manual') {
-    const expiryDate = normalizeTimestamp(sub.commitmentEndDate) ?? getNextBillingDate(sub);
-    return { days: daysLeftUntil(expiryDate), type: 'expires' };
-  }
-
-  // 4. Auto-renewing → next billing date
-  return { days: daysUntilBilling(sub), type: 'renews' };
+  const end = getCurrentCommitmentEnd(sub);
+  if (!end) return null;
+  return { days: daysLeftUntil(end), type: isManual ? 'expires' : 'commitment' };
 }
 
 /**
  * The next periodic review date (free and open-ended monthly subscriptions):
- * registration + a whole number of review intervals, today or later.
+ * registration (or the day it was added) + a whole number of review intervals, today or later.
  */
 export function getNextReviewDate(sub: Subscription): Date {
   const interval = Math.max(1, sub.freeReviewReminderMonths ?? 6);
-  const registration = normalizeTimestampOrNow(sub.registrationDate);
+  const registration = normalizeTimestampOrNow(sub.registrationDate ?? sub.createdAt);
   let months = interval;
   while (hasDayPassed(addMonths(registration, months))) months += interval;
   return addMonths(registration, months);
@@ -191,24 +162,6 @@ export function computeMonthlyTotalByCurrency(
 }
 
 /**
- * Computes the commitment end date for a monthly subscription.
- * firstBillingDate + commitmentMonths months (with day clamping).
- */
-export function computeCommitmentEndDate(firstBillingDate: Date, commitmentMonths: number): Date {
-  return addMonths(firstBillingDate, commitmentMonths);
-}
-
-/**
- * The next yearly billing date for a signup date: the first anniversary after today.
- */
-export function computeNextAnnualBillingDate(signupDate: Date): Date {
-  const signup = startOfDay(signupDate);
-  let years = 1;
-  while (calendarDaysUntil(addYears(signup, years)) <= 0) years++;
-  return addYears(signup, years);
-}
-
-/**
  * Moves the end of a term forward. An end date that was shortened to fit a short
  * month (31 Aug + 6 months → 28 Feb) goes back to the registration day.
  */
@@ -220,27 +173,44 @@ function extendTerm(sub: Subscription, termEnd: Date, months: number): Date {
 }
 
 /**
- * Advances a subscription's billing cycle by one period after the billing date has passed.
- * The billing day itself still belongs to the current cycle ("renews today").
- *
- * For ANNUAL: nextBillingDate moves +1 year.
- * For MONTHLY: the billing date is derived from billingDayOfMonth at read-time, so we
- * don't mutate any stored date — we only reset notificationIds so the caller re-schedules.
- *
- * Returns a patch suitable for `updateSubscription(sub.id, patch)`.
- * Returns null when no advance is needed (nextBillingDate not passed yet / missing data).
+ * Moves the stored end of an ANNUAL term past today. The billing day itself still
+ * belongs to the current year ("renews today"). Null when there is nothing to move;
+ * monthly billing dates are derived from billingDayOfMonth and never stored.
  */
 export function advanceBillingCycle(sub: Subscription): Partial<Subscription> | null {
-  const resetNotifications = { notificationIds: [], renewalNotificationId: undefined };
-  if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL) {
-    if (!sub.nextBillingDate) return null;
-    const current = normalizeTimestampOrNow(sub.nextBillingDate);
-    if (!hasDayPassed(current)) return null;
-    return { nextBillingDate: extendTerm(sub, current, 12), ...resetNotifications };
-  }
-  // MONTHLY — only advance if the billing day has already passed this month.
-  if (!sub.billingDayOfMonth || !hasDayPassed(getBillingDateThisMonth(sub))) return null;
-  return resetNotifications;
+  if (sub.billingCycle !== SubscriptionBillingCycle.ANNUAL || !sub.nextBillingDate) return null;
+  const current = normalizeTimestampOrNow(sub.nextBillingDate);
+  if (!hasDayPassed(current)) return null;
+  let months = 12;
+  while (hasDayPassed(extendTerm(sub, current, months))) months += 12;
+  return { nextBillingDate: extendTerm(sub, current, months), notificationIds: [], renewalNotificationId: undefined };
+}
+
+/**
+ * A monthly subscription that goes on by itself after its commitment becomes a
+ * plain month-to-month one: nobody is bound any more, and nothing new starts.
+ */
+export function endCommitmentIfDue(sub: Subscription): Partial<Subscription> | null {
+  if (sub.billingCycle !== SubscriptionBillingCycle.MONTHLY || sub.renewalType === 'manual') return null;
+  const end = getCurrentCommitmentEnd(sub);
+  if (!end || !hasDayPassed(end)) return null;
+  return {
+    hasFixedPeriod: false,
+    commitmentMonths: undefined,
+    commitmentEndDate: undefined,
+    renewalType: undefined,
+    freeReviewReminderMonths: sub.freeReviewReminderMonths ?? 6,
+  };
+}
+
+/**
+ * Everything that time alone changes in a subscription, as one patch.
+ * Null when it is up to date, or waiting for the user to answer "did you renew?".
+ */
+export function getDueUpdate(sub: Subscription): Partial<Subscription> | null {
+  if (sub.status !== SubscriptionStatus.ACTIVE || subscriptionNeedsRenewalConfirmation(sub)) return null;
+  const patches = [endFreeTrialIfDue(sub), advanceBillingCycle(sub), endCommitmentIfDue(sub)].filter((p) => p !== null);
+  return patches.length ? Object.assign({}, ...patches) : null;
 }
 
 /**
@@ -341,10 +311,10 @@ export function advanceRenewalCycle(sub: Subscription): Partial<Subscription> | 
     };
   }
   if (sub.billingCycle === SubscriptionBillingCycle.MONTHLY) {
-    if (!sub.hasFixedPeriod || !sub.commitmentMonths || !sub.commitmentEndDate) return null;
+    if (!sub.hasFixedPeriod || !sub.commitmentEndDate) return null;
     const current = normalizeTimestampOrNow(sub.commitmentEndDate);
     return {
-      commitmentEndDate: extendTerm(sub, current, sub.commitmentMonths),
+      commitmentEndDate: extendTerm(sub, current, sub.commitmentMonths ?? 12),
       notificationIds: [],
       renewalNotificationId: undefined,
     };

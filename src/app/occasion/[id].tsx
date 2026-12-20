@@ -26,7 +26,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { deleteOccasion } from '@/lib/firestoreOccasions';
-import { daysUntilOccasion, formatOccasionHebrewDate, getNextOccasionDate, getOccasionYears } from '@/lib/hebrewDate';
+import { daysUntilOccasion, dependsOnAdarCustom, formatOccasionHebrewDate, getNextOccasionDate, getOriginalHebrewDate, getOccasionYears } from '@/lib/hebrewDate';
 import { formatDate } from '@/lib/formatDate';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
@@ -79,6 +79,7 @@ export default function OccasionDetailScreen() {
   }
 
   const eventDate = normalizeTimestampOrNow(occasion.eventDate);
+  const showsAdarCustom = occasion.useHebrewDate && dependsOnAdarCustom(occasion.type, getOriginalHebrewDate(occasion));
 
   const days = daysUntilOccasion(occasion);
   const nextDate = getNextOccasionDate(occasion);
@@ -192,6 +193,14 @@ export default function OccasionDetailScreen() {
               icon="star-outline"
               label={t('occasion.detail.hebrewDate')}
               value={formatOccasionHebrewDate(occasion)}
+              showSeparator={!!occasion.notes || showsAdarCustom}
+            />
+          )}
+          {showsAdarCustom && (
+            <DetailRow
+              icon="moon-outline"
+              label={t('occasion.detail.leapYear')}
+              value={t(`occasions.adar.${occasion.adarCustom ?? 'both'}`)}
               showSeparator={!!occasion.notes}
             />
           )}

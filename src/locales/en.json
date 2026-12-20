@@ -548,7 +548,10 @@
       "trialBody_other": "Your {{name}} trial ends in {{count}} days",
       "discountTitle": "Discount ending soon",
       "discountBody_one": "Your {{name}} discount ends tomorrow",
-      "discountBody_other": "Your {{name}} discount ends in {{count}} days"
+      "discountBody_other": "Your {{name}} discount ends in {{count}} days",
+      "commitmentTitle": "Commitment ending soon",
+      "commitmentBody_one": "Your {{name}} commitment ends tomorrow. A good time to check the price or cancel",
+      "commitmentBody_other": "Your {{name}} commitment ends in {{count}} days. A good time to check the price or cancel"
     },
     "occasion": {
       "todayBody": "Today!",
@@ -806,7 +809,8 @@
     "badgeReview": "Review reminder {{time}}",
     "badgeRenews": "Renews {{time}}",
     "badgeExpires": "Expires {{time}}",
-    "needsRenewal": "Needs renewal"
+    "needsRenewal": "Needs renewal",
+    "badgeCommitmentEnds": "Commitment ends {{time}}"
   },
   "subscription": {
     "notFound": "Subscription not found",
@@ -833,8 +837,6 @@
       "free": "Free",
       "monthlyAmount": "{{amount}}/month",
       "annualAmount": "{{amount}}/year ({{monthly}}/month)",
-      "commitment": "{{months}} months · ends {{date}}",
-      "commitment_one": "1 month · ends {{date}}",
       "commitmentLabel": "Commitment",
       "billingDay": "Billing day",
       "billingDayValue": "{{day}}th of each month",
@@ -847,7 +849,11 @@
       "reviewReminderValue_other": "Every {{count}} months",
       "specialPeriodReminderLabel": "End-of-period alert",
       "specialPeriodReminderValue": "7 days before end",
-      "addedBy": "Added by"
+      "addedBy": "Added by",
+      "yearlyPrice": "{{amount}}/year",
+      "commitmentValue": "Until {{date}}, then goes on by itself",
+      "endsLabel": "Term",
+      "endsValue": "Ends {{date}} unless renewed"
     },
     "action": {
       "edit": "Edit",
@@ -868,8 +874,8 @@
     },
     "cancelledBanner": "Cancelled on {{date}}",
     "renewalPrompt": {
-      "title": "Billing date has passed",
-      "body": "Did you renew this subscription? If yes — we'll push the next billing forward. If not — we'll move it to history.",
+      "title": "Time to renew",
+      "body": "Did you renew this subscription? If yes, we'll mark it as valid until {{date}}. If not, we'll move it to history.",
       "confirm": "✓ I renewed",
       "decline": "✗ I didn't renew",
       "confirmDeclineTitle": "Move to history?",
@@ -937,148 +943,88 @@
     "step": {
       "serviceName": "Service name",
       "category": "Category",
-      "accessType": "Subscription type",
-      "freeReminderInterval": "Review reminder",
-      "periodicReminderInterval": "Review reminder",
-      "specialPeriodQuestion": "Initial period",
-      "specialPeriodDetails": "Period details",
-      "regularAmountMonthly": "Regular monthly price",
-      "regularAmountAnnual": "Regular annual price",
-      "amountMonthly": "Monthly subscription price",
-      "amountAnnual": "Annual subscription price",
-      "billingCycle": "Billing frequency",
-      "monthlyStructure": "How does the subscription work?",
-      "commitmentMonths": "Commitment period",
-      "registrationDate": "When did you sign up?",
-      "renewalType": "What happens when the period ends?",
-      "reminder": "Reminder",
-      "notesQuestion": "Notes",
-      "notesInput": "Notes",
+      "billing": "How do you pay?",
+      "price": "How much and when?",
+      "offer": "What's the price now?",
+      "term_monthly": "Until when?",
+      "term_annual": "What happens when the year ends?",
       "summary": "Looking good?"
     },
-    "accessType": {
-      "paid": "Paid",
-      "paidDesc": "A subscription that requires monthly or annual payment",
+    "billing": {
+      "monthly": "Every month",
+      "monthlyDesc": "E.g. streaming, mobile plan, gym",
+      "annual": "Once a year",
+      "annualDesc": "E.g. antivirus, cloud storage",
       "free": "Free",
-      "freeDesc": "A service provided at no cost"
+      "freeDesc": "A loyalty club or a service at no cost"
     },
-    "specialPeriodQuestion": {
-      "title": "Is there a special period at the start?",
-      "sub": "E.g. free trial, introductory discounted price",
-      "yes": "Yes, there's a special period",
-      "no": "No",
-      "noDesc": "Starts at the regular price"
+    "price": {
+      "sub": "The regular price. If there's a trial or a discount now, you'll add it on the next screen.",
+      "monthly": "Price per month",
+      "annual": "Price per year",
+      "perMonth": "({{amount}}/month)",
+      "nextCharge": "Next charge"
     },
-    "specialPeriod": {
-      "typeTrial": "Free trial",
-      "typeDiscounted": "Discounted price",
-      "durationLabel": "Period duration",
-      "unitDays": "Days",
-      "unitMonths": "Months",
-      "daysOption_one": "1 day",
-      "daysOption_other": "{{count}} days",
-      "monthsLabel": "Period duration",
-      "priceLabel": "Price during special period",
-      "monthlyBreakdown": "({{amount}}/month)"
+    "offer": {
+      "regular": "The regular price",
+      "regularDesc": "No trial or discount right now",
+      "trial": "Free trial",
+      "trialDesc": "You start paying when the trial ends",
+      "trialEnd": "The trial ends and charges start on",
+      "discount": "Discounted price",
+      "discountDesc": "Until a certain date, then the regular price",
+      "discountPrice_monthly": "Discounted price per month",
+      "discountPrice_annual": "Discounted price per year",
+      "discountEnd": "The regular price starts on"
     },
-    "registrationDate": {
-      "sub": "We'll use this to calculate your billing day and reminder dates",
-      "today": "I signed up today",
-      "orChooseDate": "Choose a different date"
+    "term": {
+      "monthly": {
+        "open": "Month to month",
+        "openDesc": "Can be cancelled at any time",
+        "commitment": "There's a commitment",
+        "commitmentDesc": "When it ends, the subscription goes on by itself",
+        "commitmentEnd": "The commitment ends on",
+        "fixed": "For a fixed period",
+        "fixedDesc": "Ends on a certain date and doesn't renew by itself",
+        "fixedEnd": "The subscription ends on"
+      },
+      "annual": {
+        "open": "Renews by itself",
+        "openDesc": "You're charged every year until you cancel",
+        "fixed": "Ends unless you renew it",
+        "fixedDesc": "We'll remind you to renew in time"
+      }
     },
-    "billingCycle": {
-      "monthly": "Monthly",
-      "monthlyDesc": "Charged every month",
-      "annual": "Annual",
-      "annualDesc": "Charged once a year"
-    },
-    "monthlyStructure": {
-      "title": "How does the subscription work?",
-      "fixed": "Fixed term",
-      "fixedDesc": "The subscription has an end date",
-      "noFixed": "Renews every month",
-      "noFixedDesc": "Can be cancelled at any time"
-    },
-    "renewalType": {
-      "title": "What happens when the period ends?",
-      "auto": "Renews automatically",
-      "autoDesc": "Billing continues automatically until I cancel",
-      "manual": "Ends at period end",
-      "manualDesc": "Won't renew — I'll need to renew it myself"
-    },
-    "freeReminder": {
-      "title": "How often should we send a review reminder?",
-      "sub": "We'll remind you to check that the free subscription still works for you, every",
+    "review": {
+      "label": "Remind me to check if it's still worth it, every",
       "option_one": "month",
       "option_other": "{{count}} months"
     },
-    "periodicReminder": {
-      "subFree": "We'll remind you to check that this free service still works for you, every",
-      "subPaid": "This subscription renews month-to-month with no end date — we'll send a periodic reminder to check if it's still worth it, every",
-      "option_one": "month",
-      "option_other": "{{count}} months"
+    "summary": {
+      "service": "Service",
+      "price": "Price",
+      "now": "Now",
+      "trial": "Free trial until {{date}}",
+      "discount": "{{price}} until {{date}}",
+      "term": "Term",
+      "term_monthly_open": "Month to month",
+      "term_monthly_commitment": "Commitment until {{date}}, then goes on",
+      "term_monthly_fixed": "Ends {{date}}",
+      "term_annual_open": "Renews every year",
+      "term_annual_fixed": "Ends {{date}} unless renewed",
+      "category": "Category",
+      "notes": "Notes"
     },
     "reminder": {
       "3days": "3 Days",
       "1week": "1 Week",
       "2weeks": "2 Weeks",
-      "1month": "1 Month",
-      "specialPeriodToggle": "Remind before special period ends",
-      "specialPeriodNote": "You'll get a reminder 7 days before the special period ends",
-      "manualNote": "You'll get two reminders — before and one day before — so you don't miss the cancellation window"
-    },
-    "amount": {
-      "monthlyBreakdown": "({{amount}}/month)"
-    },
-    "commitmentMonths": {
-      "option_one": "1 month",
-      "option_other": "{{count}} months"
-    },
-    "summary": {
-      "service": "Service",
-      "amount": "Amount",
-      "amountMonthly": "Monthly amount",
-      "amountAnnual": "Annual amount",
-      "amountAfterTrial": "Amount after trial",
-      "specialPeriod": "Special Period",
-      "specialPeriodReminderLabel": "End-of-period alert",
-      "billingDay": "Billing Day",
-      "renewalDate": "Renewal Date",
-      "renewalType": "Renewal",
-      "reviewReminderLabel": "Review reminder",
-      "category": "Category",
-      "free": "Free",
-      "trial": "Free trial — {{months}} months",
-      "trial_one": "Free trial — 1 month",
-      "trialDays_one": "Free trial — 1 day",
-      "trialDays_other": "Free trial — {{count}} days",
-      "discounted": "Discounted — {{months}} months at {{price}}",
-      "discounted_one": "Discounted — 1 month at {{price}}",
-      "discountedDays_one": "Discounted — 1 day at {{price}}",
-      "discountedDays_other": "Discounted — {{count}} days at {{price}}",
-      "dayOfMonth": "{{day}}th of each month",
-      "notes": "Notes",
-      "commitmentMonths": "Commitment",
-      "renewalAuto": "Automatic",
-      "renewalManual": "Manual",
-      "periodicReview": "Every {{months}} months",
-      "periodicReview_one": "Every month"
+      "1month": "1 Month"
     },
     "error": {
       "save": "Couldn't save",
       "saveMessage": "Check your connection and try again."
     },
-    "validation": {
-      "amountRequired": "Amount is required",
-      "amountInvalid": "Enter a valid positive amount",
-      "invalidDate": "Select a valid future date"
-    },
-    "stepSub": {
-      "notesQuestion": "Would you like to add a note to this subscription?",
-      "notesInput": "Write any info you want to remember"
-    },
-    "notesYes": "Yes, add a note",
-    "notesNo": "Skip",
     "notesPlaceholder": "Subscription details, account info…"
   },
   "occasions": {
@@ -1130,6 +1076,11 @@
       "title": "No events yet",
       "subtitle": "Add an event and get a reminder every year",
       "action": "Add Event"
+    },
+    "adar": {
+      "first": "Adar I",
+      "second": "Adar II",
+      "both": "Both"
     }
   },
   "addOccasion": {
@@ -1145,8 +1096,8 @@
       "placeholder": "e.g. brother-in-law, nephew, mom's brother"
     },
     "customLabelPlaceholder": "Event description (e.g. Aliyah Anniversary)",
-    "calendarGregorian": "Gregorian",
-    "calendarHebrew": "Hebrew",
+    "calendarGregorian": "Gregorian date",
+    "calendarHebrew": "Hebrew date",
     "useHebrewDate": "Remind on Hebrew calendar date",
     "afterSunset": "The event occurred after sunset",
     "hebrewDateConfirm": "Hebrew date of this event:",
@@ -1170,6 +1121,23 @@
     "error": {
       "save": "Couldn't save",
       "saveMessage": "Save failed. Please try again."
+    },
+    "adar": {
+      "title": "When is the yahrzeit in a leap year?",
+      "note": "Customs differ: Adar II according to the Shulchan Aruch, Adar I according to the Rema, and some keep both. If you're not sure, ask a rabbi."
+    },
+    "hebrewInput": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year",
+      "empty": "not chosen",
+      "gregorian": "Gregorian date: {{date}} (begins the evening before)",
+      "problem": {
+        "chooseAdar": "{{year}} is a leap year. Choose Adar I (אדר א׳) or Adar II (אדר ב׳) as the month.",
+        "singleAdar": "{{year}} is not a leap year and had only one Adar. Check the month or the year.",
+        "shortMonth": "{{month}} {{year}} had only 29 days. Check the day or the year.",
+        "future": "This date hasn't come yet."
+      }
     }
   },
   "occasion": {
@@ -1180,7 +1148,8 @@
       "eventDate": "Date",
       "hebrewDate": "Hebrew date",
       "notes": "Notes",
-      "added": "Added"
+      "added": "Added",
+      "leapYear": "In a leap year"
     },
     "delete": {
       "title": "Delete Event",

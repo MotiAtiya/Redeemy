@@ -19,9 +19,11 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
+import { HebrewDatePicker } from '@/components/redeemy/HebrewDatePicker';
 import { createOccasion, updateOccasion } from '@/lib/firestoreOccasions';
 import { MissingItem } from '@/components/redeemy/MissingItem';
-import { toHebrewDate, formatHebrewDate } from '@/lib/hebrewDate';
+import { dependsOnAdarCustom, toHebrewDate, formatHebrewDate } from '@/lib/hebrewDate';
+import { hebrewDateFields, resolveHebrewDate, type HebrewDateFields } from '@/lib/hebrewDateInput';
 import { useAuthStore } from '@/stores/authStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -29,10 +31,12 @@ import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
+import { textStart } from '@/lib/textStart';
+import { ChoiceChips } from '@/components/redeemy/ChoiceChips';
 import { AppSwitch } from '@/components/redeemy/AppSwitch';
 import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
 import { formatDate } from '@/lib/formatDate';
-import { type Occasion, type OccasionType } from '@/types/occasionTypes';
+import type { AdarCustom, Occasion, OccasionType } from '@/types/occasionTypes';
 import type { AppColors } from '@/constants/colors';
 import { normalizeTimestampOrNow } from "@/lib/dateUtils";
 
@@ -68,32 +72,11 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       alignSelf: 'flex-start',
       marginBottom: 2,
     },
-    hebrewPreview: {
-      fontSize: 13,
-      color: colors.textTertiary,
-      alignSelf: 'flex-start',
-      marginBottom: 12,
-    },
-    calendarChips: {
-      flexDirection: 'row',
-      gap: 10,
-      marginTop: 8,
-    },
-    calendarChip: {
-      flex: 1,
-      paddingVertical: 10,
-      borderRadius: 14,
-      borderWidth: 2,
-      borderColor: colors.separator,
-      backgroundColor: colors.surface,
-      alignItems: 'center',
-    },
-    calendarChipActive: {
-      borderColor: colors.primary,
-      backgroundColor: colors.primarySurface,
-    },
-    calendarChipText: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
-    calendarChipTextActive: { color: colors.primary },
+    adarCustom: { marginTop: 20, gap: 10 },
+    adarCustomTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, ...textStart },
+    adarCustomNote: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, ...textStart },
+    calendarChoice: { marginBottom: 20 },
+    gregorianEquivalent: { fontSize: 14, lineHeight: 20, color: colors.textSecondary, marginTop: 14, ...textStart },
     continueBtn: {
       height: 54,
       borderRadius: 14,
@@ -292,8 +275,15 @@ function AddOccasionForm() {
   const [nameNote, setNameNote] = useState('');
   const [customLabel, setCustomLabel] = useState('');
   const [eventDate, setEventDate] = useState(new Date(new Date().getFullYear() - 1, 0, 1));
+  const [dateChosen, setDateChosen] = useState(false);
   const [afterSunset, setAfterSunset] = useState(false);
-  const [useHebrewDate, setUseHebrewDate] = useState(false);
+  // Which calendar the date is entered in. The Hebrew fields are used only for 'hebrew'.
+  const [calendar, setCalendar] = useState<'gregorian' | 'hebrew'>('gregorian');
+  const [hebrewFields, setHebrewFields] = useState<HebrewDateFields>({});
+  const [remindByHebrewDate, setRemindByHebrewDate] = useState(false);
+  // A date entered in Hebrew is also kept by the Hebrew calendar.
+  const useHebrewDate = calendar === 'hebrew' || remindByHebrewDate;
+  const [adarCustom, setAdarCustom] = useState<AdarCustom>('both');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -317,8 +307,10 @@ function AddOccasionForm() {
     if (existingOccasion.customLabel) setCustomLabel(existingOccasion.customLabel);
     const d = normalizeTimestampOrNow(existingOccasion.eventDate);
     setEventDate(d);
+    setDateChosen(true);
     setAfterSunset(existingOccasion.afterSunset);
-    setUseHebrewDate(existingOccasion.useHebrewDate);
+    setRemindByHebrewDate(existingOccasion.useHebrewDate);
+    if (existingOccasion.adarCustom) setAdarCustom(existingOccasion.adarCustom);
     if (existingOccasion.notes) setNotes(existingOccasion.notes);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -329,15 +321,32 @@ function AddOccasionForm() {
     try { return toHebrewDate(eventDate, afterSunset); } catch { return null; }
   }, [eventDate, afterSunset, useHebrewDate]);
 
+  const asksAdarCustom = !!hebrewDate && dependsOnAdarCustom(occasionType, hebrewDate);
+
   const hebrewDateDisplay = useMemo(() => {
     if (!hebrewDate) return null;
     try { return formatHebrewDate(hebrewDate); } catch { return null; }
   }, [hebrewDate]);
 
-  // Always-on Hebrew date for the date picker step (no sunset shift — just for reference)
-  const hebrewDatePreview = useMemo(() => {
-    try { return formatHebrewDate(toHebrewDate(eventDate, false)); } catch { return null; }
-  }, [eventDate]);
+  function changeCalendar(next: 'gregorian' | 'hebrew') {
+    if (next === 'hebrew' && dateChosen) setHebrewFields(hebrewDateFields(toHebrewDate(eventDate, afterSunset)));
+    setCalendar(next);
+  }
+
+  function changeGregorianDate(date: Date) {
+    setEventDate(date);
+    setDateChosen(true);
+  }
+
+  function changeHebrewDate(fields: HebrewDateFields) {
+    setHebrewFields(fields);
+    const { date } = resolveHebrewDate(fields);
+    if (!date) return;
+    changeGregorianDate(date.greg());
+    setAfterSunset(false); // The Hebrew date is already exact
+  }
+
+  const dateComplete = calendar === 'gregorian' || !!resolveHebrewDate(hebrewFields).date;
 
   // ---------------------------------------------------------------------------
   // Navigation
@@ -365,7 +374,7 @@ function AddOccasionForm() {
   // Can continue
   // ---------------------------------------------------------------------------
 
-  const formComplete = name.trim().length > 0 && (occasionType !== 'other' || customLabel.trim().length > 0);
+  const formComplete = dateComplete && name.trim().length > 0 && (occasionType !== 'other' || customLabel.trim().length > 0);
 
   const canContinue = useMemo(() => {
     switch (currentStepId) {
@@ -376,11 +385,11 @@ function AddOccasionForm() {
       case 'label':
         return customLabel.trim().length > 0;
       case 'date':
-        return true;
+        return dateComplete;
       default:
         return false;
     }
-  }, [currentStepId, name, customLabel, occasionType]);
+  }, [currentStepId, name, customLabel, occasionType, dateComplete]);
 
   // ---------------------------------------------------------------------------
   // Save
@@ -411,6 +420,7 @@ function AddOccasionForm() {
       hebrewDateStr: hebrewDateDisplay || undefined,
       hebrewDay: hebrewDate?.getDate(),
       hebrewMonth: hebrewDate?.getMonth(),
+      adarCustom: asksAdarCustom ? adarCustom : undefined,
       notes: notes.trim() || undefined,
     };
 
@@ -554,49 +564,80 @@ function AddOccasionForm() {
     return (
       <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.stepTitle}>{t('addOccasion.step.date')}</Text>
-        <Text style={styles.stepSub}>{formatDate(eventDate, dateFormat)}</Text>
-
-        <StepDatePicker
-          value={eventDate}
-          onChange={setEventDate}
-          isActive={currentStepId === 'date'}
-          maximumDate={new Date()}
-        />
-
-        <View style={styles.toggleRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' }}>
-              {t('addOccasion.useHebrewDate')}
-            </Text>
-          </View>
-          <AppSwitch
-            value={useHebrewDate}
-            onValueChange={setUseHebrewDate}
+        <View style={styles.calendarChoice}>
+          <ChoiceChips<'gregorian' | 'hebrew'>
+            options={[
+              { value: 'gregorian', label: t('addOccasion.calendarGregorian') },
+              { value: 'hebrew', label: t('addOccasion.calendarHebrew') },
+            ]}
+            selected={calendar}
+            onSelect={changeCalendar}
           />
         </View>
 
-        {useHebrewDate && (
+        {calendar === 'hebrew' ? (
           <>
-            <View style={styles.separator} />
+            <HebrewDatePicker value={hebrewFields} onChange={changeHebrewDate} />
+            {dateComplete && (
+              <Text style={styles.gregorianEquivalent}>
+                {t('addOccasion.hebrewInput.gregorian', { date: formatDate(eventDate, dateFormat) })}
+              </Text>
+            )}
+          </>
+        ) : (
+          <>
+            <Text style={styles.stepSub}>{formatDate(eventDate, dateFormat)}</Text>
+            <StepDatePicker
+              value={eventDate}
+              onChange={changeGregorianDate}
+              isActive={currentStepId === 'date'}
+              // The calendar choice comes first; don't cover it with the system dialog
+              autoOpenOnAndroid={false}
+              maximumDate={new Date()}
+            />
+
             <View style={styles.toggleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' }}>
-                  {t('addOccasion.afterSunset')}
+                  {t('addOccasion.useHebrewDate')}
                 </Text>
               </View>
-              <AppSwitch
-                value={afterSunset}
-                onValueChange={setAfterSunset}
-              />
+              <AppSwitch value={remindByHebrewDate} onValueChange={setRemindByHebrewDate} />
             </View>
 
-            {hebrewDateDisplay && (
-              <View style={styles.hebrewDateBadge}>
-                <Text style={styles.hebrewDateLabel}>{t('addOccasion.hebrewDateConfirm')}</Text>
-                <Text style={styles.hebrewDateValue}>{hebrewDateDisplay}</Text>
-              </View>
+            {remindByHebrewDate && (
+              <>
+                <View style={styles.separator} />
+                <View style={styles.toggleRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' }}>
+                      {t('addOccasion.afterSunset')}
+                    </Text>
+                  </View>
+                  <AppSwitch value={afterSunset} onValueChange={setAfterSunset} />
+                </View>
+
+                {hebrewDateDisplay && (
+                  <View style={styles.hebrewDateBadge}>
+                    <Text style={styles.hebrewDateLabel}>{t('addOccasion.hebrewDateConfirm')}</Text>
+                    <Text style={styles.hebrewDateValue}>{hebrewDateDisplay}</Text>
+                  </View>
+                )}
+              </>
             )}
           </>
+        )}
+
+        {dateComplete && asksAdarCustom && (
+          <View style={styles.adarCustom}>
+            <Text style={styles.adarCustomTitle}>{t('addOccasion.adar.title')}</Text>
+            <ChoiceChips<AdarCustom>
+              options={(['first', 'second', 'both'] as const).map((value) => ({ value, label: t(`occasions.adar.${value}`) }))}
+              selected={adarCustom}
+              onSelect={setAdarCustom}
+            />
+            <Text style={styles.adarCustomNote}>{t('addOccasion.adar.note')}</Text>
+          </View>
         )}
       </ScrollView>
     );
@@ -670,7 +711,7 @@ function AddOccasionForm() {
 
     if (currentStepId === 'summary') {
       return (
-        <TouchableOpacity style={styles.continueBtn} onPress={handleSave} disabled={saving}>
+        <TouchableOpacity style={styles.continueBtn} onPress={handleSave} disabled={saving} accessibilityRole="button">
           {saving
             ? <ActivityIndicator color="#FFFFFF" />
             : <Text style={styles.continueBtnText}>{t('addOccasion.save')}</Text>}
@@ -684,6 +725,7 @@ function AddOccasionForm() {
         onPress={handleContinue}
         disabled={!canContinue}
         activeOpacity={canContinue ? 0.8 : 1}
+        accessibilityRole="button"
       >
         <Text style={styles.continueBtnText}>{t('addOccasion.continue')}</Text>
       </TouchableOpacity>

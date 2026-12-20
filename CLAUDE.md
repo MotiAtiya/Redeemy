@@ -37,7 +37,7 @@ Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settin
 - **Family sharing**: every item has optional `familyId`, `createdBy` (userId), `createdByName`. When user is in a family, all queries switch from `userId ==` to `familyId ==`.
 - **Optimistic UI**: Zustand store updated immediately, Firestore write in background.
 - **Multi-step forms**: `StepFormScreen` component + `StepProgressBar`. Each add screen has a typed `StepId` union and a `getSteps()` function. Steps animate with slide transitions. All values preserved on back navigation.
-- **Reminders**: screens never schedule or cancel anything. `useReminderSync()` (root) recomputes all reminders whenever items or settings change and reconciles the device's schedule with them. Reminders go to the item's owner only. No notification ids are stored on items (old `notificationIds` fields are ignored).
+- **Reminders**: screens never schedule or cancel anything. `useReminderSync()` (root) recomputes all reminders whenever items or settings change and reconciles the device's schedule with them. Everyone in the family gets reminders for all the family's items, each by their own settings. No notification ids are stored on items (old `notificationIds` fields are ignored).
 - **Images and items**: create the item before uploading its images, and delete the images before the item — the Storage rules look the item up.
 - **Edits** never send `userId`, `familyId` or `createdBy*` — the rules refuse an ownership change.
 - **Status enums**: each feature has its own `*Status` enum. Never use raw strings.
@@ -46,49 +46,39 @@ Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settin
 
 ## Subscription Data Model — Key Concepts
 
-The subscription model is more complex than the others. Key fields:
+The form asks for the **dates that matter** (next charge, until when the current price holds, until when the user is bound). It never derives them from a signup date plus durations. Three questions define a subscription; `src/lib/subscriptionForm.ts` maps the answers to the stored fields and back:
 
-```
-isFree: boolean                           → free vs paid
-renewalType: 'auto' | 'manual'            → auto-renews or requires user action
-billingCycle: MONTHLY | ANNUAL
-billingDayOfMonth: number (1–28)          → MONTHLY only; capped at 28
-registrationDate: Date                    → anchor for billing calculations
-nextBillingDate: Date                     → ANNUAL only; computed for MONTHLY
+| Question | Answer | Stored as |
+|---|---|---|
+| How do you pay? | monthly | `billingCycle: MONTHLY`, `billingDayOfMonth` (1–31, clamped to short months; display only) |
+| | annual | `billingCycle: ANNUAL`, `nextBillingDate` = end of the paid year |
+| | free | `isFree: true` |
+| Price now? (paid only) | regular | `amountAgorot` |
+| | trial | `isFreeTrial`, `specialPeriodType: 'trial'`, `trialEndsDate` = first charge, `priceAfterTrialAgorot`, `amountAgorot: 0`. The first paid year starts when the trial ends |
+| | discount | `specialPeriodType: 'discounted'`, `trialEndsDate`, `specialPeriodPriceAgorot` = price **per charge** (per month / per year) |
+| Until when? | open | monthly: `hasFixedPeriod: false`; annual: `renewalType: 'auto'` |
+| | commitment (monthly) | `hasFixedPeriod: true`, `commitmentEndDate`, `renewalType: 'auto'`. After that date it becomes month to month |
+| | ends (manual) | `renewalType: 'manual'`, `commitmentEndDate` (monthly) or `nextBillingDate` (annual). On that date the app asks "did you renew?" |
 
-specialPeriodType: 'trial' | 'discounted' → free trial or promotional price
-specialPeriodMonths / specialPeriodDays   → duration
-specialPeriodPriceAgorot                  → price during special period
-priceAfterTrialAgorot                     → paid price after trial ends
-trialEndsDate                             → computed from registrationDate + period
+Older records may also hold `registrationDate`, `specialPeriodUnit/Months/Days`, `freeTrialMonths`, `commitmentMonths`. They are still read where needed (`commitmentMonths` = length of a renewed term, 12 if missing). Keep writing the shared fields: family members may use an older phone app.
 
-hasFixedPeriod: boolean                   → e.g. 12-month commitment
-commitmentMonths: number
-commitmentEndDate: Date
+`subscriptionUtils.ts` has the date and price logic. `getDueUpdate()` returns everything that time alone changes (trial ended, commitment ended, new annual term) and is applied by the listener.
 
-freeReviewReminderMonths: number          → for free subs: remind every N months to review
-```
+### Subscription Reminders
 
-`subscriptionUtils.ts` has all date/billing logic: `getNextBillingDate()`, `daysUntilBilling()`, `getNextReminderInfo()` (returns `ReminderType`: `'trial' | 'discounted' | 'review' | 'renews' | 'expires'`), `normalizeToMonthlyAgorot()`, `computeMonthlyTotal()`, `advanceBillingCycle()`, `endFreeTrialIfDue()`.
+All of it is in `computeReminders.ts`:
 
-### Subscription Notification Logic
-
-All of it is in `computeReminders.ts`. The anchor date depends on the subscription type:
-
-| Type | Notification trigger |
+| Type | Reminder |
 |------|---------------------|
-| `isFree` | Review reminder every `freeReviewReminderMonths` months from `registrationDate` |
-| `MONTHLY` + `hasFixedPeriod: false` | Same as free — periodic review reminder only |
-| `MONTHLY` + `hasFixedPeriod: true` | N days before **`commitmentEndDate`** (never before intermediate billing days) |
-| `ANNUAL` | N days before **`nextBillingDate`** (end of current annual term) |
+| Free, and month to month | "Still worth it?" every `freeReviewReminderMonths` months (default 6) |
+| Monthly with `commitmentEndDate` | N days before **`commitmentEndDate`** |
+| Annual | N days before **`nextBillingDate`** |
 
-For the last two cases, N = `subscriptionReminderDays` from settings (default: 3). A second notification fires 1 day before if the user has enabled `subscriptionLastDayAlert` (auto) or always (manual).
+N = `subscriptionReminderDays` from settings (default: 3). A second reminder comes 1 day before if `subscriptionLastDayAlert` is on (always for manual renewal).
 
-**Special period** (`trial` / `discounted`): if `reminderSpecialPeriodEnabled`, fires before `trialEndsDate`:
-- Period in months → 7 days before
-- Period in days → `min(floor(duration/2), 3)` days before, minimum 1
+**Trial / discount**: a week before `trialEndsDate`; when the whole period is under 28 days, `min(floor(days/2), 3)` days before, at least 1. A trial also gets one the day before paying starts.
 
-**Critical rule:** A monthly subscription with `hasFixedPeriod: true` must NEVER fire notifications before individual billing cycles — only before `commitmentEndDate`. Use `commitmentEndDate` as the anchor, not `getNextBillingDate()`.
+**Critical rule:** a monthly subscription must NEVER remind before individual billing days. `billingDayOfMonth` never drives a reminder.
 
 ---
 
@@ -101,8 +91,11 @@ type: 'birthday' | 'anniversary' | 'yahrzeit' | 'other'
 date: Date                   → Gregorian date
 useHebrewDate: boolean        → if true, anniversary fires on Hebrew calendar date each year
 hebrewDay / hebrewMonth       → stored Hebrew date components
+adarCustom                    → 'first' | 'second' | 'both' (default): which Adar in a leap year, only for a yahrzeit from a regular-year Adar
 label: string                 → custom name (for 'other' type)
 ```
+
+The date can be entered in either calendar. A date entered in Hebrew (`HebrewDatePicker`, `src/lib/hebrewDateInput.ts`) is saved as its Gregorian day with `useHebrewDate: true`, `afterSunset: false`; the calendar it was entered in is not stored.
 
 Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion (`getNextOccasionDate(occasion)` etc.): the Adar rules depend on the type and the original year.
 

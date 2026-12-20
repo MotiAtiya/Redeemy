@@ -21,7 +21,7 @@ const run = (items: Partial<ReminderItems>, settings: Partial<ReminderSettings> 
   computeReminders(
     { credits: [], warranties: [], subscriptions: [], occasions: [], documents: [], ...items },
     { ...SETTINGS, ...settings },
-    { userId: 'me', now, language: 'he', t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), formatAmount: (a, c) => `${c ?? 'ILS'}${a / 100}` },
+    { now, language: 'he', t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), formatAmount: (a, c) => `${c ?? 'ILS'}${a / 100}` },
   );
 const summary = (r: ReturnType<typeof run>) =>
   r.map((x) => [x.key, `${x.date.getFullYear()}-${x.date.getMonth() + 1}-${x.date.getDate()} ${x.date.getHours()}:${x.date.getMinutes()}`]);
@@ -41,8 +41,11 @@ describe('credits, warranties and documents', () => {
   it('uses the currency of the credit itself', () => {
     expect(run({ credits: [credit()] })[0].body).toContain('USD20');
   });
-  it('has nothing for redeemed, undated, unsaved or other people\'s credits', () => {
-    expect(run({ credits: [credit({ status: CreditStatus.REDEEMED }), credit({ expirationDate: undefined }), credit({ id: 'temp-1' }), credit({ userId: 'relative' })] })).toEqual([]);
+  it('has nothing for redeemed, undated or unsaved credits', () => {
+    expect(run({ credits: [credit({ status: CreditStatus.REDEEMED }), credit({ expirationDate: undefined }), credit({ id: 'temp-1' })] })).toEqual([]);
+  });
+  it('reminds about a relative\'s items too', () => {
+    expect(run({ credits: [credit({ userId: 'relative' })] })).toHaveLength(2);
   });
   it('opens the warranty, with warranty texts', () => {
     const w = { id: 'w', userId: 'me', storeName: 'KSP', productName: 'TV', status: WarrantyStatus.ACTIVE, noExpiry: false, expirationDate: new Date(2026, 6, 20) } as Warranty;
@@ -67,7 +70,7 @@ describe('subscriptions', () => {
     expect(keys.map((k) => k.key)).toContain('subscription:s:review');
   });
   it('states the real number of days for a short trial', () => {
-    const [r] = run({ subscriptions: [sub({ specialPeriodType: 'trial', specialPeriodUnit: 'days', specialPeriodDays: 6, trialEndsDate: new Date(2026, 5, 20), reminderSpecialPeriodEnabled: true })] });
+    const [r] = run({ subscriptions: [sub({ specialPeriodType: 'trial', registrationDate: new Date(2026, 5, 14), trialEndsDate: new Date(2026, 5, 20), reminderSpecialPeriodEnabled: true })] });
     expect(r.date.getDate()).toBe(17);
     expect(r.body).toContain('"count":3');
   });
@@ -83,6 +86,22 @@ describe('subscriptions', () => {
     const annual = sub({ billingCycle: SubscriptionBillingCycle.ANNUAL, hasFixedPeriod: undefined, nextBillingDate: new Date(2026, 7, 10), renewalType: 'auto' });
     expect(summary(run({ subscriptions: [annual] }))).toEqual([['subscription:s:soon', '2026-8-7 9:30'], ['subscription:s:last', '2026-8-9 9:30']]);
     expect(run({ subscriptions: [annual] }, { subscriptionReminderDays: 1 })).toHaveLength(1);
+  });
+  it('a trial also gets a reminder the day before paying starts; a discount does not', () => {
+    const special = { trialEndsDate: new Date(2026, 6, 1), reminderSpecialPeriodEnabled: true };
+    const keys = (o: Partial<Subscription>) => summary(run({ subscriptions: [sub({ ...special, ...o })] })).filter(([key]) => key.includes('special'));
+    expect(keys({ specialPeriodType: 'trial' })).toEqual([['subscription:s:special', '2026-6-24 9:30'], ['subscription:s:special-last', '2026-6-30 9:30']]);
+    expect(keys({ specialPeriodType: 'discounted' })).toHaveLength(1);
+  });
+  it('before a commitment ends it suggests checking the price, and after it only reviews', () => {
+    const s = (commitmentEndDate: Date) => sub({ hasFixedPeriod: true, renewalType: 'auto', commitmentEndDate });
+    expect(run({ subscriptions: [s(new Date(2027, 4, 20))] })[0].title).toBe('reminders.subscription.commitmentTitle');
+    expect(run({ subscriptions: [s(new Date(2026, 4, 20))] }).map((r) => r.key)).toEqual(['subscription:s:review']);
+  });
+  it('reminds about the coming year even if the app was not opened since the last renewal', () => {
+    const annual = (renewalType: 'auto' | 'manual') => sub({ billingCycle: SubscriptionBillingCycle.ANNUAL, nextBillingDate: new Date(2024, 7, 10), renewalType });
+    expect(summary(run({ subscriptions: [annual('auto')] }))[0]).toEqual(['subscription:s:soon', '2026-8-7 9:30']);
+    expect(run({ subscriptions: [annual('manual')] })).toEqual([]);
   });
   it('keeps the review on its own day until the reminder time has passed', () => {
     const s = sub({ isFree: true, freeReviewReminderMonths: 1, registrationDate: new Date(2026, 4, 15) });
@@ -130,7 +149,7 @@ it('keeps both reminders when a Hebrew date falls twice in one Gregorian year', 
       jest.setSystemTime(new Date(year, 0, 1));
       const r = computeReminders(
         { credits: [], warranties: [], subscriptions: [], documents: [], occasions: [occasion] },
-        { ...getSettingsForHebrewCase() }, { userId: 'me', now: new Date(), language: 'he', t: (k) => k, formatAmount: () => '' },
+        { ...getSettingsForHebrewCase() }, { now: new Date(), language: 'he', t: (k) => k, formatAmount: () => '' },
       );
       expect(new Set(r.map((x) => x.key)).size).toBe(r.length);
       expect(r).toHaveLength(2);

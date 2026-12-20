@@ -71,7 +71,7 @@ const HEBREW_MONTHS: Record<number, string> = {
  * In @hebcal/core month 12 is the single Adar of a regular year and Adar I of a
  * leap year; month 13 (Adar II) exists in leap years only.
  */
-function hebrewMonthName(month: number, isLeap: boolean): string {
+export function hebrewMonthName(month: number, isLeap: boolean): string {
   if (month >= months.ADAR_I && !isLeap) return 'אדר';
   return HEBREW_MONTHS[month] ?? '';
 }
@@ -116,7 +116,7 @@ export function formatHebrewDate(hdate: HDate): string {
 /** The fields of an occasion that determine its yearly date. */
 export type OccasionDateFields = Pick<
   Occasion,
-  'type' | 'eventDate' | 'afterSunset' | 'useHebrewDate' | 'hebrewDay' | 'hebrewMonth'
+  'type' | 'eventDate' | 'afterSunset' | 'useHebrewDate' | 'hebrewDay' | 'hebrewMonth' | 'adarCustom'
 >;
 
 /**
@@ -146,20 +146,43 @@ export function formatOccasionHebrewDate(occasion: OccasionDateFields): string {
 }
 
 /**
- * The date of a Hebrew anniversary in the given Hebrew year, by the customary
- * rules for Adar and for a 30th that doesn't exist every year. These differ
- * between a yahrzeit and other occasions. Undefined before the first anniversary.
+ * True when the family's custom decides the date in leap years: a yahrzeit of a
+ * death in the only Adar of a regular year. Shulchan Aruch (Orach Chaim 568:7)
+ * keeps it in Adar II, the Rema in Adar I, and some keep both.
+ * Every other case has one answer: a death in Adar I or II stays in that Adar,
+ * and a birthday or anniversary from a regular Adar is in Adar II (55:10).
  */
-function getHebrewAnniversary(
-  type: Occasion['type'],
+export function dependsOnAdarCustom(type: Occasion['type'], original: HDate): boolean {
+  return type === 'yahrzeit' && original.getMonth() >= months.ADAR_I && !original.isLeapYear();
+}
+
+const ADAR_MONTHS = {
+  first: [months.ADAR_I],
+  second: [months.ADAR_II],
+  // A reminder too many is better than a missed yahrzeit, so this is also the default
+  both: [months.ADAR_I, months.ADAR_II],
+};
+
+/**
+ * The dates of a Hebrew anniversary in the given Hebrew year, by the customary
+ * rules for Adar and for a 30th that doesn't exist every year. These differ
+ * between a yahrzeit and other occasions. Empty before the first anniversary.
+ */
+function getHebrewAnniversaries(
+  { type, adarCustom }: Pick<Occasion, 'type' | 'adarCustom'>,
   original: HDate,
   hebrewYear: number,
-): HDate | undefined {
+): HDate[] {
+  if (dependsOnAdarCustom(type, original) && HDate.isLeapYear(hebrewYear)) {
+    if (hebrewYear <= original.getFullYear()) return [];
+    return ADAR_MONTHS[adarCustom ?? 'both'].map((month) => new HDate(original.getDate(), month, hebrewYear));
+  }
   // Always pass a copy: getYahrzeit modifies the HDate it is given.
   const date = new HDate(original);
-  return type === 'yahrzeit'
+  const anniversary = type === 'yahrzeit'
     ? HebrewCalendar.getYahrzeit(hebrewYear, date)
     : HebrewCalendar.getBirthdayOrAnniversary(hebrewYear, date);
+  return anniversary ? [anniversary] : [];
 }
 
 /**
@@ -168,27 +191,27 @@ function getHebrewAnniversary(
  */
 export function getNextOccasionDates(occasion: OccasionDateFields, count: number = 5): Date[] {
   const today = startOfDay(new Date());
-  let dateInYear: (yearsFromNow: number) => Date | undefined;
+  let datesInYear: (yearsFromNow: number) => Date[];
 
   if (occasion.useHebrewDate) {
     const original = getOriginalHebrewDate(occasion);
     const firstYear = Math.max(new HDate(today).getFullYear(), original.getFullYear());
-    dateInYear = (n) => getHebrewAnniversary(occasion.type, original, firstYear + n)?.greg();
+    datesInYear = (n) => getHebrewAnniversaries(occasion, original, firstYear + n).map((d) => d.greg());
   } else {
     const event = normalizeTimestampOrNow(occasion.eventDate);
     // The day of death itself is not a yahrzeit.
     const firstEventYear = event.getFullYear() + (occasion.type === 'yahrzeit' ? 1 : 0);
     const firstYear = Math.max(today.getFullYear(), firstEventYear);
-    dateInYear = (n) => new Date(firstYear + n, event.getMonth(), event.getDate());
+    // 29 February is marked on 1 March in a regular year: only then has a full year passed
+    datesInYear = (n) => [new Date(firstYear + n, event.getMonth(), event.getDate())];
   }
 
   const results: Date[] = [];
   // At most the first year has no upcoming date.
   for (let n = 0; n <= count && results.length < count; n++) {
-    const date = dateInYear(n);
-    if (date && startOfDay(date) >= today) results.push(startOfDay(date));
+    results.push(...datesInYear(n).map(startOfDay).filter((date) => date >= today));
   }
-  return results;
+  return results.slice(0, count);
 }
 
 /** The next date of an occasion — today, if it falls today. */

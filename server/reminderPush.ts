@@ -19,6 +19,7 @@ export interface PushSubscriptionDoc {
 
 export interface PushDeps {
   loadSubscriptions: () => Promise<PushSubscriptionDoc[]>;
+  /** Everything the user sees in the app: their own items, or the whole family's. */
   loadItems: (userId: string) => Promise<ReminderItems>;
   /** Resolves when the push service accepted it; rejects with { statusCode } otherwise. */
   send: (sub: PushSubscriptionDoc, payload: string) => Promise<void>;
@@ -44,7 +45,7 @@ export function dayKey(d: Date): string {
 export function remindersForToday(
   items: ReminderItems,
   settings: ReminderSettings,
-  ctx: { userId: string; now: Date; language: string; t: ReturnType<PushDeps['translate']>; formatAmount: PushDeps['formatAmount'] },
+  ctx: { now: Date; language: string; t: ReturnType<PushDeps['translate']>; formatAmount: PushDeps['formatAmount'] },
 ): Reminder[] {
   const { now } = ctx;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -70,7 +71,6 @@ export async function sendDueReminders(deps: PushDeps, now: Date): Promise<PushR
     try {
       if (!itemsByUser.has(sub.userId)) itemsByUser.set(sub.userId, deps.loadItems(sub.userId));
       const due = remindersForToday(await itemsByUser.get(sub.userId)!, sub.settings, {
-        userId: sub.userId,
         now,
         language: sub.language,
         t: deps.translate(sub.language),

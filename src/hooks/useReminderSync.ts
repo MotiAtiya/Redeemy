@@ -35,7 +35,6 @@ function syncNow(): void {
       },
       settings,
       {
-        userId: currentUser.uid,
         now: new Date(),
         language: i18n.language,
         t: (key, params) => i18n.t(key, params ?? {}) as string,

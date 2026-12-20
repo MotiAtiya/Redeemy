@@ -573,7 +573,12 @@
       "discountBody_one": "תקופת ההנחה של {{name}} מסתיימת מחר",
       "discountBody_two": "תקופת ההנחה של {{name}} מסתיימת בעוד יומיים",
       "discountBody_many": "תקופת ההנחה של {{name}} מסתיימת בעוד {{count}} ימים",
-      "discountBody_other": "תקופת ההנחה של {{name}} מסתיימת בעוד {{count}} ימים"
+      "discountBody_other": "תקופת ההנחה של {{name}} מסתיימת בעוד {{count}} ימים",
+      "commitmentTitle": "התחייבות עומדת להסתיים",
+      "commitmentBody_one": "ההתחייבות ל-{{name}} מסתיימת מחר. זה הזמן לבדוק מחיר או לבטל",
+      "commitmentBody_two": "ההתחייבות ל-{{name}} מסתיימת בעוד יומיים. זה הזמן לבדוק מחיר או לבטל",
+      "commitmentBody_many": "ההתחייבות ל-{{name}} מסתיימת בעוד {{count}} ימים. זה הזמן לבדוק מחיר או לבטל",
+      "commitmentBody_other": "ההתחייבות ל-{{name}} מסתיימת בעוד {{count}} ימים. זה הזמן לבדוק מחיר או לבטל"
     },
     "occasion": {
       "todayBody": "היום!",
@@ -845,7 +850,8 @@
     "badgeReview": "בדיקה {{time}}",
     "badgeRenews": "מתחדש {{time}}",
     "badgeExpires": "פג {{time}}",
-    "needsRenewal": "צריך חידוש"
+    "needsRenewal": "צריך חידוש",
+    "badgeCommitmentEnds": "התחייבות נגמרת {{time}}"
   },
   "subscription": {
     "notFound": "המנוי לא נמצא",
@@ -877,9 +883,6 @@
       "free": "חינמי",
       "monthlyAmount": "{{amount}}/חודש",
       "annualAmount": "{{amount}}/שנה ({{monthly}}/חודש)",
-      "commitment": "{{months}} חודשים · מסתיים {{date}}",
-      "commitment_one": "חודש אחד · מסתיים {{date}}",
-      "commitment_two": "חודשיים · מסתיים {{date}}",
       "commitmentLabel": "התחייבות",
       "billingDay": "יום חיוב",
       "billingDayValue": "ה-{{day}} לכל חודש",
@@ -894,7 +897,11 @@
       "reviewReminderValue_other": "כל {{count}} חודשים",
       "specialPeriodReminderLabel": "תזכורת לסיום",
       "specialPeriodReminderValue": "7 ימים לפני הסיום",
-      "addedBy": "נוסף ע״י"
+      "addedBy": "נוסף ע״י",
+      "yearlyPrice": "{{amount}}/שנה",
+      "commitmentValue": "עד {{date}}, ואז ממשיך לבד",
+      "endsLabel": "תוקף",
+      "endsValue": "נגמר ב-{{date}} אם לא מחדשים"
     },
     "action": {
       "edit": "עריכה",
@@ -915,8 +922,8 @@
     },
     "cancelledBanner": "בוטל ב-{{date}}",
     "renewalPrompt": {
-      "title": "תאריך החיוב עבר",
-      "body": "האם חידשת את המנוי? אם חידשת — נדחה את החיוב הבא. אם לא — נעביר את המנוי להיסטוריה.",
+      "title": "הגיע מועד החידוש",
+      "body": "האם חידשתם את המנוי? אם כן, נעדכן שהוא בתוקף עד {{date}}. אם לא, נעביר אותו להיסטוריה.",
       "confirm": "✓ חידשתי",
       "decline": "✗ לא חידשתי",
       "confirmDeclineTitle": "האם להעביר את המנוי להיסטוריה?",
@@ -984,163 +991,90 @@
     "step": {
       "serviceName": "שם השירות",
       "category": "קטגוריה",
-      "accessType": "סוג מנוי",
-      "freeReminderInterval": "תזכורת ביקורת",
-      "periodicReminderInterval": "תזכורת ביקורת",
-      "specialPeriodQuestion": "תקופה התחלתית",
-      "specialPeriodDetails": "פרטי התקופה",
-      "regularAmountMonthly": "המחיר החודשי הרגיל",
-      "regularAmountAnnual": "המחיר השנתי הרגיל",
-      "amountMonthly": "סכום המנוי החודשי",
-      "amountAnnual": "סכום המנוי השנתי",
-      "billingCycle": "תדירות חיוב",
-      "monthlyStructure": "איך המנוי עובד?",
-      "commitmentMonths": "לכמה חודשים?",
-      "registrationDate": "מתי נרשמת?",
-      "renewalType": "מה יקרה כשהתקופה תסתיים?",
-      "reminder": "תזכורת",
-      "notesQuestion": "הערות",
-      "notesInput": "הערות",
+      "billing": "איך משלמים?",
+      "price": "כמה ומתי?",
+      "offer": "מה המחיר עכשיו?",
+      "term_monthly": "עד מתי?",
+      "term_annual": "מה קורה בסוף השנה?",
       "summary": "הכל נראה טוב?"
     },
-    "accessType": {
-      "paid": "בתשלום",
-      "paidDesc": "מנוי שדורש תשלום חודשי או שנתי",
-      "free": "חינמי",
-      "freeDesc": "שירות שמסופק ללא תשלום"
+    "billing": {
+      "monthly": "כל חודש",
+      "monthlyDesc": "לדוגמה: סטרימינג, סלולר, חדר כושר",
+      "annual": "פעם בשנה",
+      "annualDesc": "לדוגמה: אנטי וירוס, אחסון בענן",
+      "free": "בחינם",
+      "freeDesc": "מועדון לקוחות או שירות ללא תשלום"
     },
-    "specialPeriodQuestion": {
-      "title": "האם יש תקופה מיוחדת בהתחלה?",
-      "sub": "לדוגמה: ניסיון חינמי, מחיר מוזל לתקופה",
-      "yes": "כן, יש תקופה מיוחדת",
-      "no": "לא",
-      "noDesc": "מתחיל מיד במחיר הרגיל"
+    "price": {
+      "sub": "המחיר הרגיל. אם יש עכשיו ניסיון או מבצע, תמלאו אותו במסך הבא.",
+      "monthly": "מחיר לחודש",
+      "annual": "מחיר לשנה",
+      "perMonth": "({{amount}}/חודש)",
+      "nextCharge": "החיוב הבא"
     },
-    "specialPeriod": {
-      "typeTrial": "ניסיון חינמי",
-      "typeDiscounted": "תשלום מוזל",
-      "durationLabel": "משך התקופה",
-      "unitDays": "ימים",
-      "unitMonths": "חודשים",
-      "daysOption_one": "יום אחד",
-      "daysOption_two": "יומיים",
-      "daysOption_many": "{{count}} ימים",
-      "daysOption_other": "{{count}} ימים",
-      "monthsLabel": "משך התקופה",
-      "priceLabel": "מחיר בתקופה המוזלת",
-      "monthlyBreakdown": "({{amount}}/חודש)"
+    "offer": {
+      "regular": "המחיר הרגיל",
+      "regularDesc": "אין כרגע ניסיון או מבצע",
+      "trial": "ניסיון חינם",
+      "trialDesc": "מתחילים לשלם כשהניסיון נגמר",
+      "trialEnd": "הניסיון נגמר והחיוב מתחיל בתאריך",
+      "discount": "מחיר מבצע",
+      "discountDesc": "עד תאריך מסוים, ואז המחיר הרגיל",
+      "discountPrice_monthly": "מחיר המבצע לחודש",
+      "discountPrice_annual": "מחיר המבצע לשנה",
+      "discountEnd": "המחיר הרגיל מתחיל בתאריך"
     },
-    "registrationDate": {
-      "sub": "נחשב מזה את יום החיוב ומועד התזכורות",
-      "today": "היום",
-      "orChooseDate": "בתאריך אחר"
+    "term": {
+      "monthly": {
+        "open": "חודש בחודשו",
+        "openDesc": "אפשר לבטל בכל רגע",
+        "commitment": "יש התחייבות",
+        "commitmentDesc": "כשהיא נגמרת המנוי ממשיך לבד",
+        "commitmentEnd": "ההתחייבות נגמרת בתאריך",
+        "fixed": "לתקופה קצובה",
+        "fixedDesc": "נגמר בתאריך מסוים ולא מתחדש לבד",
+        "fixedEnd": "המנוי נגמר בתאריך"
+      },
+      "annual": {
+        "open": "מתחדש לבד",
+        "openDesc": "החיוב חוזר כל שנה עד שמבטלים",
+        "fixed": "נגמר אם לא מחדשים",
+        "fixedDesc": "נזכיר לכם לחדש בזמן"
+      }
     },
-    "billingCycle": {
-      "monthly": "חודשי",
-      "monthlyDesc": "מחייב כל חודש",
-      "annual": "שנתי",
-      "annualDesc": "מחייב פעם בשנה"
-    },
-    "monthlyStructure": {
-      "title": "איך המנוי עובד?",
-      "fixed": "לתקופה מוגדרת",
-      "fixedDesc": "יש תאריך סיום למנוי",
-      "noFixed": "מתחדש כל חודש",
-      "noFixedDesc": "אפשר לבטל בכל רגע"
-    },
-    "renewalType": {
-      "title": "מה יקרה כשהתקופה תסתיים?",
-      "auto": "מתחדש אוטומטית",
-      "autoDesc": "החיוב ימשיך אוטומטית עד שאבטל",
-      "manual": "מסתיים בסוף התקופה",
-      "manualDesc": "לא יתחדש — אצטרך לחדש בעצמי"
-    },
-    "freeReminder": {
-      "title": "כל כמה זמן לשלוח תזכורת ביקורת?",
-      "sub": "נשלח תזכורת לבדוק שהמנוי עדיין מתאים לך כל",
-      "option_one": "חודש אחד",
-      "option_two": "חודשיים",
-      "option_many": "{{count}} חודשים",
-      "option_other": "{{count}} חודשים"
-    },
-    "periodicReminder": {
-      "subFree": "נשלח תזכורת לבדוק שהשירות החינמי עדיין מתאים לך כל",
-      "subPaid": "המנוי מתחדש חודש-חודש ואין תאריך סיום — נשלח תזכורת תקופתית לבדוק אם עדיין משתלם כל",
-      "option_one": "חודש אחד",
-      "option_two": "חודשיים",
-      "option_many": "{{count}} חודשים",
-      "option_other": "{{count}} חודשים"
-    },
-    "reminder": {
-      "3days": "3 ימים",
-      "1week": "שבוע",
-      "2weeks": "שבועיים",
-      "1month": "חודש",
-      "specialPeriodToggle": "תזכורת לפני סיום התקופה המיוחדת",
-      "specialPeriodNote": "תקבל תזכורת 7 ימים לפני שהתקופה המיוחדת מסתיימת",
-      "manualNote": "תקבל שתי תזכורות — לפני ויום לפני — כדי לא לפספס את מועד הביטול"
-    },
-    "amount": {
-      "monthlyBreakdown": "({{amount}}/חודש)"
-    },
-    "commitmentMonths": {
-      "option_one": "חודש אחד",
+    "review": {
+      "label": "להזכיר לי לבדוק אם המנוי עדיין שווה, כל",
+      "option_one": "חודש",
       "option_two": "חודשיים",
       "option_many": "{{count}} חודשים",
       "option_other": "{{count}} חודשים"
     },
     "summary": {
       "service": "שירות",
-      "amount": "סכום",
-      "amountMonthly": "סכום חודשי",
-      "amountAnnual": "סכום שנתי",
-      "amountAfterTrial": "סכום לאחר ניסיון",
-      "specialPeriod": "תקופה מיוחדת",
-      "specialPeriodReminderLabel": "תזכורת לסיום",
-      "billingDay": "יום חיוב",
-      "renewalDate": "תאריך חידוש",
-      "renewalType": "חידוש",
-      "reviewReminderLabel": "תזכורת ביקורת",
+      "price": "מחיר",
+      "now": "עכשיו",
+      "trial": "ניסיון חינם עד {{date}}",
+      "discount": "{{price}} עד {{date}}",
+      "term": "תוקף",
+      "term_monthly_open": "חודש בחודשו",
+      "term_monthly_commitment": "התחייבות עד {{date}}, ואז ממשיך לבד",
+      "term_monthly_fixed": "נגמר ב-{{date}}",
+      "term_annual_open": "מתחדש לבד כל שנה",
+      "term_annual_fixed": "נגמר ב-{{date}} אם לא מחדשים",
       "category": "קטגוריה",
-      "free": "חינמי",
-      "trial": "ניסיון חינמי — {{months}} חודשים",
-      "trial_one": "ניסיון חינמי — חודש אחד",
-      "trial_two": "ניסיון חינמי — חודשיים",
-      "trialDays_one": "ניסיון חינמי — יום אחד",
-      "trialDays_two": "ניסיון חינמי — יומיים",
-      "trialDays_many": "ניסיון חינמי — {{count}} ימים",
-      "trialDays_other": "ניסיון חינמי — {{count}} ימים",
-      "discounted": "מוזל — {{months}} חודשים ב-{{price}}",
-      "discounted_one": "מוזל — חודש אחד ב-{{price}}",
-      "discounted_two": "מוזל — חודשיים ב-{{price}}",
-      "discountedDays_one": "מוזל — יום אחד ב-{{price}}",
-      "discountedDays_two": "מוזל — יומיים ב-{{price}}",
-      "discountedDays_many": "מוזל — {{count}} ימים ב-{{price}}",
-      "discountedDays_other": "מוזל — {{count}} ימים ב-{{price}}",
-      "dayOfMonth": "{{day}} לכל חודש",
-      "notes": "הערות",
-      "commitmentMonths": "התחייבות",
-      "renewalAuto": "אוטומטי",
-      "renewalManual": "ידני",
-      "periodicReview": "כל {{months}} חודשים",
-      "periodicReview_one": "כל חודש",
-      "periodicReview_two": "כל חודשיים"
+      "notes": "הערות"
+    },
+    "reminder": {
+      "3days": "3 ימים",
+      "1week": "שבוע",
+      "2weeks": "שבועיים",
+      "1month": "חודש"
     },
     "error": {
       "save": "לא ניתן לשמור",
       "saveMessage": "בדוק את החיבור ונסה שנית."
     },
-    "validation": {
-      "amountRequired": "נדרש סכום",
-      "amountInvalid": "הכנס סכום חיובי תקין",
-      "invalidDate": "בחר תאריך עתידי תקין"
-    },
-    "stepSub": {
-      "notesQuestion": "האם ברצונך להוסיף הערה למנוי זה?",
-      "notesInput": "כתוב כל מידע שתרצה לזכור"
-    },
-    "notesYes": "כן, אוסיף הערה",
-    "notesNo": "דילוג",
     "notesPlaceholder": "פרטי המנוי, פרטי חשבון…"
   },
   "occasions": {
@@ -1196,6 +1130,11 @@
       "title": "אין אירועים עדיין",
       "subtitle": "הוסיפו אירוע ותקבלו תזכורת כל שנה",
       "action": "הוספת אירוע"
+    },
+    "adar": {
+      "first": "אדר א׳",
+      "second": "אדר ב׳",
+      "both": "בשניהם"
     }
   },
   "addOccasion": {
@@ -1211,8 +1150,8 @@
       "placeholder": "לדוגמה: גיס, אחיין, אח של אמא"
     },
     "customLabelPlaceholder": "לדוגמה: יום העלייה לארץ",
-    "calendarGregorian": "לועזי",
-    "calendarHebrew": "עברי",
+    "calendarGregorian": "תאריך לועזי",
+    "calendarHebrew": "תאריך עברי",
     "useHebrewDate": "תזכורת בתאריך העברי",
     "afterSunset": "האירוע היה אחרי השקיעה",
     "hebrewDateConfirm": "התאריך העברי של האירוע:",
@@ -1236,6 +1175,23 @@
     "error": {
       "save": "לא ניתן לשמור",
       "saveMessage": "השמירה נכשלה. נסה שוב."
+    },
+    "adar": {
+      "title": "בשנה מעוברת, מתי האזכרה?",
+      "note": "המנהגים חלוקים: לפי השולחן ערוך באדר ב׳, לפי הרמ״א באדר א׳, ויש הנוהגים בשניהם. אם אינכם בטוחים, שאלו רב."
+    },
+    "hebrewInput": {
+      "day": "יום",
+      "month": "חודש",
+      "year": "שנה",
+      "empty": "לא נבחר",
+      "gregorian": "בתאריך הלועזי: {{date}} (מתחיל בערב שלפני)",
+      "problem": {
+        "chooseAdar": "{{year}} היא שנה מעוברת. בחרו בחודש: אדר א׳ או אדר ב׳.",
+        "singleAdar": "{{year}} אינה שנה מעוברת, והיה בה רק אדר אחד. בדקו את החודש או את השנה.",
+        "shortMonth": "ב{{month}} {{year}} היו רק 29 ימים. בדקו את היום או את השנה.",
+        "future": "התאריך הזה עוד לא הגיע."
+      }
     }
   },
   "occasion": {
@@ -1246,7 +1202,8 @@
       "eventDate": "תאריך",
       "hebrewDate": "תאריך עברי",
       "notes": "הערות",
-      "added": "נוסף"
+      "added": "נוסף",
+      "leapYear": "בשנה מעוברת"
     },
     "delete": {
       "title": "מחיקת אירוע",

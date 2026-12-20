@@ -7,6 +7,8 @@ import {
   declineSubscriptionRenewal,
 } from '@/lib/firestoreSubscriptions';
 import { advanceRenewalCycle } from '@/lib/subscriptionUtils';
+import { formatDate } from '@/lib/formatDate';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -32,6 +34,9 @@ export function SubscriptionRenewalPrompt({ subscription, onResolved }: Props) {
   const colors = useAppTheme();
   const updateSubInStore = useSubscriptionsStore((s) => s.updateSubscription);
   const [busy, setBusy] = useState<'confirm' | 'decline' | null>(null);
+  const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const renewed = advanceRenewalCycle(subscription);
+  const newEnd = renewed?.commitmentEndDate ?? renewed?.nextBillingDate;
 
   async function handleConfirm() {
     // ANNUAL                → pushes nextBillingDate +12 months.
@@ -96,7 +101,7 @@ export function SubscriptionRenewalPrompt({ subscription, onResolved }: Props) {
         </Text>
       </View>
       <Text style={[styles.body, { color: colors.textPrimary }]}>
-        {t('subscription.renewalPrompt.body')}
+        {t('subscription.renewalPrompt.body', { date: newEnd ? formatDate(newEnd, dateFormat) : '' })}
       </Text>
       <View style={styles.actions}>
         <TouchableOpacity

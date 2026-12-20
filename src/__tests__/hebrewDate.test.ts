@@ -1,5 +1,6 @@
 import {
   daysUntilOccasion,
+  dependsOnAdarCustom,
   formatHebrewDate,
   formatOccasionHebrewDate,
   getNextOccasionDate,
@@ -9,6 +10,7 @@ import {
   toHebrewNumerals,
   type OccasionDateFields,
 } from '@/lib/hebrewDate';
+import type { Occasion } from '@/types/occasionTypes';
 
 // Uses the real @hebcal/core. Expected dates are published holiday dates
 // (Purim = 14 Adar / Adar II, Passover = 15 Nisan, …), not values from the library.
@@ -140,11 +142,24 @@ describe('Adar occasions', () => {
     );
   });
 
-  it('a yahrzeit from a regular Adar keeps the custom of Adar I in a leap year', () => {
-    setToday(day(2026, 12, 20));
-    expect(text(getNextOccasionDate(hebrewOccasion('yahrzeit', PURIM_5783)))).toBe(
-      text(day(2027, 2, 21)),
-    );
+  it.each([
+    ['first', [PURIM_KATAN_5784]],
+    ['second', [PURIM_5784]],
+    ['both', [PURIM_KATAN_5784, PURIM_5784]],
+    [undefined, [PURIM_KATAN_5784, PURIM_5784]],
+  ] as const)('a yahrzeit from a regular Adar follows the chosen custom in a leap year: %s', (adarCustom, expected) => {
+    setToday(day(2024, 1, 1));
+    const occasion = { ...hebrewOccasion('yahrzeit', PURIM_5783), adarCustom };
+    expect(getNextOccasionDates(occasion, 5).filter((d) => d.getFullYear() === 2024).map(text)).toEqual(expected.map(text));
+    expect(getNextOccasionDates(occasion, 5)).toHaveLength(5);
+  });
+
+  it('only a yahrzeit from a regular Adar depends on the custom', () => {
+    const asks = (type: Occasion['type'], date: Date) => dependsOnAdarCustom(type, toHebrewDate(date, false));
+    expect(asks('yahrzeit', PURIM_5783)).toBe(true);
+    expect(asks('birthday', PURIM_5783)).toBe(false);
+    expect(asks('yahrzeit', PURIM_5784)).toBe(false);
+    expect(asks('yahrzeit', PURIM_KATAN_5784)).toBe(false);
   });
 
   it('a yahrzeit from Adar II is in Adar II of a leap year', () => {

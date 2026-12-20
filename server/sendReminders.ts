@@ -72,8 +72,19 @@ async function createDeps(): Promise<PushDeps> {
   const i18n = i18next.createInstance();
   await i18n.init({ resources: { en: { translation: en }, he: { translation: he } }, fallbackLng: 'en', interpolation: { escapeValue: false } });
 
-  const loadOwn = async (name: string, userId: string) => {
-    const snapshot = await db.collection(name).where('userId', '==', userId).get();
+  const loadFamilyId = async (userId: string): Promise<string | null> => {
+    const familyId = (await db.collection('users').doc(userId).get()).data()?.familyId;
+    if (typeof familyId !== 'string' || !familyId) return null;
+    // Users can write their own document, so only the family's member list decides
+    const members = (await db.collection('families').doc(familyId).get()).data()?.members ?? {};
+    return Object.hasOwn(members, userId) ? familyId : null;
+  };
+  // The same choice as ownerQuery() in the app
+  const load = async (name: string, userId: string, familyId: string | null) => {
+    const snapshot = await (familyId
+      ? db.collection(name).where('familyId', '==', familyId)
+      : db.collection(name).where('userId', '==', userId)
+    ).get();
     return snapshot.docs.map((d) => toItem(d.id, d.data()));
   };
 
@@ -81,8 +92,9 @@ async function createDeps(): Promise<PushDeps> {
     loadSubscriptions: async () =>
       (await db.collection(SUBSCRIPTIONS).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as PushSubscriptionDoc),
     loadItems: async (userId) => {
+      const familyId = await loadFamilyId(userId);
       const [credits, warranties, subscriptions, occasions, documents] = await Promise.all(
-        ['credits', 'warranties', 'subscriptions', 'occasions', 'documents'].map((name) => loadOwn(name, userId)),
+        ['credits', 'warranties', 'subscriptions', 'occasions', 'documents'].map((name) => load(name, userId, familyId)),
       );
       return { credits, warranties, subscriptions, occasions, documents } as unknown as ReminderItems;
     },

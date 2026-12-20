@@ -1,17 +1,15 @@
 import {
   getNextBillingDate,
   daysUntilBilling,
-  daysUntilSubscriptionEnd,
   normalizeToMonthlyAgorot,
   computeMonthlyTotal,
   advanceBillingCycle,
+  endCommitmentIfDue,
   endFreeTrialIfDue,
+  getDueUpdate,
   subscriptionNeedsRenewalConfirmation,
   advanceRenewalCycle,
-  computeCommitmentEndDate,
   computeMonthlyTotalByCurrency,
-  computeNextAnnualBillingDate,
-  computeSpecialPeriodEndDate,
   getNextReminderInfo,
   getNextReviewDate,
   getRegularAmountAgorot,
@@ -189,86 +187,6 @@ describe('daysUntilBilling', () => {
 });
 
 // ---------------------------------------------------------------------------
-// daysUntilSubscriptionEnd
-// ---------------------------------------------------------------------------
-
-describe('daysUntilSubscriptionEnd', () => {
-  it('uses commitmentEndDate for MONTHLY subscriptions with a commitment', () => {
-    const endDate = new Date(Date.now() + 90 * 86_400_000); // ~90 days away
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      billingDayOfMonth: 15,
-      commitmentMonths: 3,
-      commitmentEndDate: endDate,
-    });
-    const days = daysUntilSubscriptionEnd(sub);
-    expect(days).toBeGreaterThanOrEqual(89);
-    expect(days).toBeLessThanOrEqual(91);
-    // Must differ from next-billing days (which is at most ~31 for monthly)
-    expect(days).toBeGreaterThan(daysUntilBilling(sub));
-  });
-
-  it('uses trialEndsDate for free-trial subscriptions', () => {
-    const trialEnd = new Date(Date.now() + 14 * 86_400_000);
-    const sub = makeSub({
-      isFreeTrial: true,
-      freeTrialMonths: 1,
-      trialEndsDate: trialEnd,
-      commitmentEndDate: new Date(Date.now() + 365 * 86_400_000),
-    });
-    const days = daysUntilSubscriptionEnd(sub);
-    expect(days).toBeGreaterThanOrEqual(13);
-    expect(days).toBeLessThanOrEqual(15);
-  });
-
-  it('uses nextBillingDate for ANNUAL subscriptions', () => {
-    const nextBilling = new Date(Date.now() + 200 * 86_400_000);
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.ANNUAL,
-      billingDayOfMonth: undefined,
-      nextBillingDate: nextBilling,
-    });
-    const days = daysUntilSubscriptionEnd(sub);
-    expect(days).toBeGreaterThanOrEqual(199);
-    expect(days).toBeLessThanOrEqual(201);
-  });
-
-  it('falls back to daysUntilBilling for MONTHLY subscriptions without a commitment', () => {
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      billingDayOfMonth: 15,
-      commitmentEndDate: undefined,
-    });
-    expect(daysUntilSubscriptionEnd(sub)).toBe(daysUntilBilling(sub));
-  });
-
-  it('never returns a negative value', () => {
-    const past = new Date(Date.now() - 30 * 86_400_000);
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      billingDayOfMonth: 15,
-      commitmentMonths: 1,
-      commitmentEndDate: past,
-    });
-    expect(daysUntilSubscriptionEnd(sub)).toBe(0);
-  });
-
-  it('accepts commitmentEndDate stored as an ISO string', () => {
-    const endDate = new Date(Date.now() + 60 * 86_400_000);
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      billingDayOfMonth: 15,
-      commitmentMonths: 2,
-      // Simulate Firestore serializing to string
-      commitmentEndDate: endDate.toISOString() as unknown as Date,
-    });
-    const days = daysUntilSubscriptionEnd(sub);
-    expect(days).toBeGreaterThanOrEqual(59);
-    expect(days).toBeLessThanOrEqual(61);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // normalizeToMonthlyAgorot
 // ---------------------------------------------------------------------------
 
@@ -431,26 +349,8 @@ describe('advanceBillingCycle', () => {
     expect(advanceBillingCycle(sub)).toBeNull();
   });
 
-  it('returns reset-notifications patch for MONTHLY when billing day already passed this month', () => {
-    const today = new Date();
-    const passedDay = today.getDate() > 1 ? 1 : today.getDate();
-    const sub = makeSub({ billingDayOfMonth: passedDay });
-    const patch = advanceBillingCycle(sub);
-    if (today.getDate() === 1) {
-      expect(patch).toBeDefined(); // today is day 1 → treated as reached
-    }
-    if (patch) {
-      expect(patch.notificationIds).toEqual([]);
-      expect(patch.renewalNotificationId).toBeUndefined();
-    }
-  });
-
-  it('returns null for MONTHLY when billing day not yet reached', () => {
-    const today = new Date();
-    if (today.getDate() >= 28) return; // skip on edge days
-    const futureDay = Math.min(28, today.getDate() + 1);
-    const sub = makeSub({ billingDayOfMonth: futureDay });
-    expect(advanceBillingCycle(sub)).toBeNull();
+  it('has nothing to store for a monthly subscription', () => {
+    expect(advanceBillingCycle(makeSub({ billingDayOfMonth: 1 }))).toBeNull();
   });
 });
 
@@ -698,16 +598,15 @@ describe('advanceRenewalCycle', () => {
     expect(advanceRenewalCycle(sub)).toBeNull();
   });
 
-  it('monthly + commitment but missing commitmentMonths: returns null', () => {
+  it('monthly + end date without a known length: assumes another year', () => {
     const sub = makeSub({
       billingCycle: SubscriptionBillingCycle.MONTHLY,
       renewalType: 'manual',
       hasFixedPeriod: true,
-      commitmentEndDate: new Date('2025-01-01'),
-      // commitmentMonths missing
+      commitmentEndDate: new Date(2025, 0, 1),
       commitmentMonths: undefined,
     });
-    expect(advanceRenewalCycle(sub)).toBeNull();
+    expect(advanceRenewalCycle(sub)?.commitmentEndDate).toEqual(new Date(2026, 0, 1));
   });
 
   it('accepts ISO-string nextBillingDate (post-Firestore-rehydration)', () => {
@@ -738,10 +637,8 @@ describe('calendar-day behaviour', () => {
     const sub = makeSub({ billingDayOfMonth: 15 });
     setToday(2026, 6, 15, 23);
     expect(daysUntilBilling(sub)).toBe(0);
-    expect(advanceBillingCycle(sub)).toBeNull();
     setToday(2026, 6, 16, 0);
     expect(text(getNextBillingDate(sub))).toBe(text(day(2026, 7, 15)));
-    expect(advanceBillingCycle(sub)).toEqual({ notificationIds: [], renewalNotificationId: undefined });
   });
 
   it('billing on the 31st follows the length of each month', () => {
@@ -767,7 +664,7 @@ describe('calendar-day behaviour', () => {
     setToday(2026, 6, 15);
     const sub = makeSub({ renewalType: 'manual', hasFixedPeriod: true, commitmentMonths: 12 });
     expect(getNextReminderInfo({ ...sub, commitmentEndDate: day(2026, 6, 16, 18) })).toEqual({ days: 1, type: 'expires' });
-    expect(daysUntilSubscriptionEnd({ ...sub, commitmentEndDate: day(2026, 6, 15, 18) })).toBe(0);
+    expect(getNextReminderInfo({ ...sub, commitmentEndDate: day(2026, 6, 15, 18) })).toEqual({ days: 0, type: 'expires' });
   });
 
   it('asks about a manual renewal from the commitment-end date, at any hour, and not before', () => {
@@ -781,13 +678,6 @@ describe('calendar-day behaviour', () => {
     expect(subscriptionNeedsRenewalConfirmation(sub)).toBe(true);
   });
 
-  it('keeps month ends within the month', () => {
-    expect(text(computeCommitmentEndDate(day(2026, 1, 31), 1))).toBe(text(day(2026, 2, 28)));
-    expect(text(computeCommitmentEndDate(day(2026, 8, 31), 6))).toBe(text(day(2027, 2, 28)));
-    expect(text(computeSpecialPeriodEndDate(day(2026, 1, 31, 15), 1, 'months'))).toBe(text(day(2026, 2, 28)));
-    expect(computeSpecialPeriodEndDate(day(2026, 1, 31, 15), 14, 'days')).toEqual(day(2026, 2, 14));
-  });
-
   it('a renewed commitment returns to the registration day after a short month', () => {
     const sub = makeSub({
       billingCycle: MONTHLY, hasFixedPeriod: true, commitmentMonths: 6,
@@ -796,11 +686,39 @@ describe('calendar-day behaviour', () => {
     expect(text(advanceRenewalCycle(sub)?.commitmentEndDate)).toBe(text(day(2027, 8, 31)));
   });
 
-  it('computes the next annual billing date from the signup date', () => {
-    setToday(2027, 3, 1);
-    expect(text(computeNextAnnualBillingDate(day(2024, 2, 29)))).toBe(text(day(2028, 2, 29)));
-    expect(text(computeNextAnnualBillingDate(day(2027, 3, 1)))).toBe(text(day(2028, 3, 1)));
-    expect(text(computeNextAnnualBillingDate(day(2025, 3, 2)))).toBe(text(day(2027, 3, 2)));
+  it('an annual subscription nobody opened for years moves straight to the coming term', () => {
+    setToday(2029, 1, 1);
+    const sub = makeSub({ billingCycle: ANNUAL, renewalType: 'auto', nextBillingDate: day(2026, 6, 15) });
+    expect(text(advanceBillingCycle(sub)?.nextBillingDate)).toBe(text(day(2029, 6, 15)));
+  });
+
+  it('on a trial the next charge is the day it ends, monthly or yearly', () => {
+    setToday(2026, 6, 15);
+    const trial = { isFreeTrial: true, specialPeriodType: 'trial' as const, trialEndsDate: day(2026, 8, 20) };
+    expect(text(getNextBillingDate(makeSub({ ...trial, billingDayOfMonth: 20 })))).toBe(text(day(2026, 8, 20)));
+    expect(text(getNextBillingDate(makeSub({ ...trial, billingCycle: ANNUAL, nextBillingDate: day(2027, 8, 20) })))).toBe(text(day(2026, 8, 20)));
+  });
+
+  it('a commitment that goes on by itself becomes month to month the day after it ends', () => {
+    const sub = makeSub({ renewalType: 'auto', hasFixedPeriod: true, commitmentMonths: 12, commitmentEndDate: day(2026, 6, 15) });
+    setToday(2026, 6, 15);
+    expect(getNextReminderInfo(sub)).toEqual({ days: 0, type: 'commitment' });
+    expect(endCommitmentIfDue(sub)).toBeNull();
+    setToday(2026, 6, 16);
+    const after = { ...sub, ...getDueUpdate(sub) };
+    expect(after).toMatchObject({ hasFixedPeriod: false, commitmentEndDate: undefined, renewalType: undefined });
+    expect(getNextReminderInfo(after)).toBeNull();
+    expect(endCommitmentIfDue({ ...sub, renewalType: 'manual' })).toBeNull();
+  });
+
+  it('applies everything that is due at once, but never answers "did you renew?"', () => {
+    setToday(2026, 6, 16);
+    const trial = { isFreeTrial: true, amountAgorot: 0, trialEndsDate: day(2026, 6, 1), priceAfterTrialAgorot: 900 };
+    const commitment = { hasFixedPeriod: true, commitmentEndDate: day(2026, 6, 10) };
+    expect(getDueUpdate(makeSub({ ...trial, ...commitment, renewalType: 'auto' }))).toMatchObject({ amountAgorot: 900, hasFixedPeriod: false });
+    expect(getDueUpdate(makeSub({ ...commitment, renewalType: 'manual' }))).toBeNull();
+    expect(getDueUpdate(makeSub({ ...trial, status: SubscriptionStatus.CANCELLED }))).toBeNull();
+    expect(getDueUpdate(makeSub())).toBeNull();
   });
 
   it('review dates are counted from the registration date without drifting', () => {
