@@ -1,4 +1,5 @@
-import { formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
+import { formatCurrency, parseAmountToAgot, sumByCurrency } from '@/lib/formatCurrency';
+import { parseAmountToAgot as parseFromConstants } from '@/constants/currencies';
 
 // ---------------------------------------------------------------------------
 // formatCurrency
@@ -87,5 +88,53 @@ describe('parseAmountToAgot', () => {
     const formatted = formatCurrency(original, '₪'); // '₪75.50'
     const stripped = formatted.replace('₪', '');
     expect(parseAmountToAgot(stripped)).toBe(original);
+  });
+});
+
+describe('parseAmountToAgot — separators', () => {
+  it.each([
+    ['1,500', 150000],
+    ['49,90', 4990],
+    ['49.90', 4990],
+    ['49,9', 4990],
+    ['1,234.56', 123456],
+    ['1.234,56', 123456],
+    ['1,234,567', 123456700],
+    ['1.234.567', 123456700],
+    ['1500', 150000],
+    ['.5', 50],
+    ['5.', 500],
+    [' ₪ 1,500.00 ', 150000],
+    ['\u200f49.90 ₪', 4990],
+  ])('%s', (input, expected) => {
+    expect(parseAmountToAgot(input)).toBe(expected);
+  });
+
+  it.each([
+    '0.001', '0.00', '0,00', '.', ',', '1,50,0', '12,34.5', '1.2.3', '1,23,456', '1234,500', '0,500',
+    '1.500', // 1.5 or 1500 — the user has to decide
+    '12abc', '1 2', '1e5', '+5', '5-', '₪', 'Infinity',
+  ])('rejects %s', (input) => {
+    expect(parseAmountToAgot(input)).toBeNaN();
+  });
+
+  it('reads back every price the edit screens fill in', () => {
+    for (let agot = 1; agot < 200_000; agot += 7) {
+      expect(parseAmountToAgot((agot / 100).toFixed(2))).toBe(agot);
+    }
+  });
+
+  it('is the same parser in constants/currencies', () => {
+    expect(parseFromConstants).toBe(parseAmountToAgot);
+  });
+});
+
+describe('sumByCurrency', () => {
+  it('never mixes currencies, and treats a missing one as ILS', () => {
+    expect(sumByCurrency([
+      { currency: 'USD', amount: 10000 },
+      { currency: 'ILS', amount: 5000 },
+      { amount: 100 },
+    ])).toEqual({ USD: 10000, ILS: 5100 });
   });
 });

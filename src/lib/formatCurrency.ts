@@ -19,15 +19,46 @@ export function formatCurrencyCompact(agot: number, symbol: string): string {
   return `${symbol}${amount.toFixed(2)}`;
 }
 
+/** "1500", "49.90", "49,90", ".5", "5." */
+const PLAIN_AMOUNT = /^(\d*)(?:[.,](\d{0,2}))?$/;
+/** "1,500", "1,234,567.89" */
+const COMMA_GROUPED_AMOUNT = /^([1-9]\d{0,2}(?:,\d{3})+)(?:\.(\d{0,2}))?$/;
+/** "1.234,56", "1.234.567". A single "1.500" is left out: it could be 1.5 or 1500. */
+const DOT_GROUPED_AMOUNT = /^([1-9]\d{0,2}(?:(?:\.\d{3})+(?=,)|(?:\.\d{3}){2,}))(?:,(\d{0,2}))?$/;
+
 /**
- * Parses a user-typed amount string to agot integer.
- * Returns NaN if the input is not a valid positive number.
+ * Parses a user-typed amount string to agot integer. The only amount parser in
+ * the app. A comma is a thousands separator before exactly 3 digits and a
+ * decimal separator before 1–2 digits. Returns NaN for anything that isn't a
+ * positive amount, rather than guessing from the readable part.
  */
 export function parseAmountToAgot(input: string): number {
-  if (input.trim().startsWith('-')) return NaN;
-  const value = parseFloat(input.replace(/[^0-9.]/g, ''));
-  if (isNaN(value) || value <= 0) return NaN;
-  return Math.round(value * 100);
+  const text = input
+    .replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, '') // invisible RTL/LTR marks in pasted text
+    .trim()
+    .replace(/^[₪$€£]\s*|\s*[₪$€£]$/, '');
+  const match =
+    COMMA_GROUPED_AMOUNT.exec(text) ?? DOT_GROUPED_AMOUNT.exec(text) ?? PLAIN_AMOUNT.exec(text);
+  if (!match) return NaN;
+  const whole = match[1].replace(/[.,]/g, '');
+  const decimals = (match[2] ?? '').padEnd(2, '0');
+  const agot = Number(whole) * 100 + Number(decimals);
+  return agot > 0 && Number.isSafeInteger(agot) ? agot : NaN;
+}
+
+/**
+ * Sums amounts per currency code, e.g. { ILS: 15000, USD: 1700 }.
+ * Amounts in different currencies must never be added together.
+ */
+export function sumByCurrency(
+  items: { currency?: string; amount: number }[],
+): Partial<Record<string, number>> {
+  const totals: Partial<Record<string, number>> = {};
+  for (const { currency, amount } of items) {
+    const code = currency ?? 'ILS'; // records from before multi-currency have none
+    totals[code] = (totals[code] ?? 0) + amount;
+  }
+  return totals;
 }
 
 /**
