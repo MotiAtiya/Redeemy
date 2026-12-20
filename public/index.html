@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+
+    <!-- Private family site: keep it out of search engines. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Home-screen app. iOS uses the apple-* tags, everything else the manifest. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Redeemy" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Kept in sync with the app theme by AppFrame.web.tsx. -->
+    <meta name="theme-color" content="#F0FDFA" />
+
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+        background-color: #f0fdfa;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #0d1f1e;
+        }
+      }
+      /*
+       * The app and every dialog fill the part of the screen the on-screen
+       * keyboard leaves visible. AppFrame.web.tsx updates the two variables.
+       */
+      #root {
+        display: flex;
+        position: fixed;
+        top: var(--viewport-top, 0px);
+        right: 0;
+        bottom: var(--keyboard-height, 0px);
+        left: 0;
+      }
+      [aria-modal='true'] {
+        top: var(--viewport-top, 0px) !important;
+        bottom: var(--keyboard-height, 0px) !important;
+      }
+      /* Text fields sit inside bordered boxes; the browser's ring would draw a second box inside. */
+      input:not([type='date'], [type='time'], [type='checkbox']),
+      textarea {
+        outline: none;
+      }
+      /* An empty dir="auto" field counts as left-to-right, which puts the dots of a Hebrew hint on the wrong side. */
+      html[dir='rtl'] :is(input, textarea)[dir='auto']:placeholder-shown {
+        direction: rtl;
+      }
+      /* iOS centres the text of date and time fields and ignores text-align on the input. */
+      input::-webkit-date-and-time-value {
+        text-align: start;
+        margin: 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>יש להפעיל JavaScript כדי להשתמש באפליקציה. JavaScript is required to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
