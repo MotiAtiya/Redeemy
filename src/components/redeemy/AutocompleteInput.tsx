@@ -6,11 +6,19 @@ import {
   TouchableOpacity,
   StyleSheet,
   I18nManager,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { ComponentProps } from 'react';
 import type { AppColors } from '@/constants/colors';
+
+// Browsers move focus on mouse-down, and the blur would close the list before a
+// slow click ends. Native keeps the input focused while an item is pressed.
+const KEEP_INPUT_FOCUSED =
+  Platform.OS === 'web'
+    ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() }
+    : {};
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
@@ -151,7 +159,7 @@ export function AutocompleteInput({
       </View>
 
       {showDropdown && (
-        <View style={styles.dropdown}>
+        <View style={styles.dropdown} {...KEEP_INPUT_FOCUSED}>
           {suggestions.map((item, index) => {
             const parts = getHighlightParts(item.label, value);
             const isLast = index === suggestions.length - 1;

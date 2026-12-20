@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import NetInfo from '@react-native-community/netinfo';
+import { subscribeToConnectivity } from '@/lib/connectivity';
 import { useUIStore } from '@/stores/uiStore';
 
 /**
@@ -14,10 +14,9 @@ import { useUIStore } from '@/stores/uiStore';
  */
 export function useNetworkMonitor() {
   useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((state) => {
+    const unsubscribe = subscribeToConnectivity((isOnline) => {
       const { setOfflineMode, setIsSyncing } = useUIStore.getState();
       const wasOffline = useUIStore.getState().offlineMode;
-      const isOnline = state.isConnected === true && state.isInternetReachable !== false;
 
       if (!isOnline) {
         setOfflineMode(true);
