@@ -1,5 +1,6 @@
 import { useRef, useCallback } from 'react';
 import { Animated, Dimensions, I18nManager } from 'react-native';
+import { MAX_CONTENT_WIDTH } from '@/constants/layout';
 
 export function useStepAnimation() {
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -7,7 +8,7 @@ export function useStepAnimation() {
 
   const animateTransition = useCallback(
     (direction: 'forward' | 'back', callback: () => void) => {
-      const { width } = Dimensions.get('window');
+      const width = Math.min(Dimensions.get('window').width, MAX_CONTENT_WIDTH);
       // In RTL (Hebrew), "forward" = moving left visually, so directions are mirrored
       const rtl = I18nManager.isRTL;
       const exitX = direction === 'forward' ? (rtl ? width * 0.25 : -width * 0.25) : (rtl ? -width * 0.25 : width * 0.25);

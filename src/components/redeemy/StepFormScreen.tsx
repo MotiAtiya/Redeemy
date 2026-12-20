@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   StyleSheet,
   Platform,
-  Dimensions,
   Animated,
   I18nManager,
 } from 'react-native';
@@ -14,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StepProgressBar } from '@/components/redeemy/StepProgressBar';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useContentWidth } from '@/hooks/useContentWidth';
 import { useKeyboardPadding } from '@/hooks/useKeyboardPadding';
 
 interface Props {
@@ -61,7 +61,7 @@ export function StepFormScreen({
   const colors = useAppTheme();
   const isRTL = I18nManager.isRTL;
   const keyboardPadding = useKeyboardPadding();
-  const { width: screenWidth } = Dimensions.get('window');
+  const contentWidth = useContentWidth();
 
   const backIcon = isFirstStep
     ? 'close'
@@ -100,7 +100,7 @@ export function StepFormScreen({
         {/* Animated step content */}
         <Animated.View
           style={[
-            { flex: 1, width: screenWidth },
+            { flex: 1, width: contentWidth },
             { opacity: fadeAnim, transform: [{ translateX: slideAnim }] },
           ]}
         >

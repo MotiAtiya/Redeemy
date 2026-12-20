@@ -6,14 +6,16 @@ import {
   TouchableOpacity,
   Animated,
   I18nManager,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { Linking } from 'react-native';
-import { registerNotificationCategories } from '@/lib/notifications';
+import { registerNotificationCategories, requestNotificationPermission } from '@/lib/notifications';
 import { markUserOnboarded } from '@/lib/auth';
+import { exitScreen } from '@/lib/exitScreen';
 import { useTranslation } from 'react-i18next';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -119,7 +121,7 @@ export default function OnboardingScreen() {
   }
 
   function goToPrev() {
-    animateTransition(() => setCurrentIndex((prev) => prev - 1));
+    animateTransition(() => setCurrentIndex((prev) => Math.max(0, prev - 1)));
   }
 
   function goToNext() {
@@ -127,10 +129,18 @@ export default function OnboardingScreen() {
       animateTransition(() => setIsComplete(true));
       return;
     }
-    animateTransition(() => setCurrentIndex((prev) => prev + 1));
+    // Limited because a fast double tap runs this twice during the fade.
+    animateTransition(() => setCurrentIndex((prev) => Math.min(SLIDES.length - 1, prev + 1)));
   }
 
   async function handleAllowNotifications() {
+    if (Platform.OS === 'web') {
+      // Browsers have neither notification categories nor a settings page to
+      // open, so carry on whatever the answer is.
+      await requestNotificationPermission().catch(() => false);
+      animateTransition(() => setIsComplete(true));
+      return;
+    }
     const { status, canAskAgain } = await Notifications.getPermissionsAsync();
     if (status === 'granted') {
       await registerNotificationCategories();
@@ -178,7 +188,9 @@ export default function OnboardingScreen() {
   if (isComplete) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-        <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+        {/* Same key as on the slides: if this view were replaced, the fade-in that
+            is already running would stop and leave the screen blank. */}
+        <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
           <View style={styles.slideContent}>
             <View style={[styles.emojiCircle, { backgroundColor: colors.primarySurface }]}>
               <Text style={styles.emoji}>✅</Text>
@@ -225,7 +237,7 @@ export default function OnboardingScreen() {
       {/* Back arrow — visible from slide 2 onwards */}
       {currentIndex > 0 && (
         <TouchableOpacity
-          style={[styles.topAction, { left: 16 }]}
+          style={[styles.topAction, { start: 16 }]}
           onPress={goToPrev}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
@@ -240,15 +252,15 @@ export default function OnboardingScreen() {
       {/* Close (viewing again) or Skip (first time) */}
       {isViewingAgain ? (
         <TouchableOpacity
-          style={[styles.topAction, { right: 16 }]}
-          onPress={() => router.back()}
+          style={[styles.topAction, { end: 16 }]}
+          onPress={() => exitScreen('/(tabs)/more')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons name="close" size={22} color={colors.textTertiary} />
         </TouchableOpacity>
       ) : (
         <TouchableOpacity
-          style={[styles.topAction, { right: 16 }]}
+          style={[styles.topAction, { end: 16 }]}
           onPress={skipAll}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
@@ -258,7 +270,7 @@ export default function OnboardingScreen() {
         </TouchableOpacity>
       )}
 
-      <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+      <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
         {/* Illustration */}
         <View style={styles.slideContent}>
           <View style={[styles.emojiCircle, { backgroundColor: colors.primarySurface }]}>
