@@ -82,9 +82,10 @@ describe('the chip filter resets when its last item leaves the list', () => {
     ['occasions', OccasionsTab, () => t('occasions.types.birthday'),
       () => useOccasionsStore.setState({ occasions: [occasion('A', {}), occasion('B', { type: 'yahrzeit' })] }),
       () => useOccasionsStore.setState({ occasions: [occasion('B', { type: 'yahrzeit' })] })],
-    ['documents', DocumentsTab, () => t('documents.types.passport'),
-      () => useDocumentsStore.setState({ documents: [document('A', {}), document('B', { type: 'license' })] }),
-      () => useDocumentsStore.setState({ documents: [document('B', { type: 'license' })] })],
+    // Documents are filtered by category: a passport is "identity", a driving licence "vehicle"
+    ['documents', DocumentsTab, () => t('documents.categories.identity'),
+      () => useDocumentsStore.setState({ documents: [document('A', {}), document('B', { type: 'driving_license' })] }),
+      () => useDocumentsStore.setState({ documents: [document('B', { type: 'driving_license' })] })],
   ];
 
   it.each(cases)('%s', (_name, Screen, chip, seed, removeLast) => {

@@ -8,6 +8,7 @@ import {
 } from '@/types/subscriptionTypes';
 import type { Occasion } from '@/types/occasionTypes';
 import type { Document } from '@/types/documentTypes';
+import { documentTypeInfo } from '@/constants/documentTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
 import { addMonths, calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
@@ -166,6 +167,11 @@ export function computeReminders(
     const params = { name: `${getDocumentTypeLabel(d, t as TFunction)} — ${d.ownerName}` };
     const url = `/document/${d.id}`;
     const days = leadDays(expiry, settings.documentReminderDays, d);
+    // Some documents need acting on long before they end (a passport for travel, a lease)
+    const early = documentTypeInfo(d.type).earlyReminderDays;
+    if (early && settings.documentReminderDays > 0 && early > settings.documentReminderDays) {
+      add(`document:${d.id}:early`, at(expiry, early), t('reminders.document.title'), t(`reminders.document.early.${d.type}`, params), url);
+    }
     if (days > 0) {
       add(`document:${d.id}:soon`, at(expiry, days), t('reminders.document.title'), t('reminders.document.body', { ...params, count: days }), url);
     }

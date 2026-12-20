@@ -1,27 +1,40 @@
 import { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
 import { ChoiceCards } from '@/components/redeemy/ChoiceCards';
 import { ExpiryField } from '@/components/redeemy/ExpiryField';
+import { FilePickerSection } from '@/components/redeemy/FilePickerSection';
 import { FormField } from '@/components/redeemy/FormField';
 import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
+import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { SummaryStep } from '@/components/redeemy/SummaryStep';
-import { DOCUMENT_TYPE_OPTIONS } from '@/constants/documentTypeIcons';
+import {
+  DOCUMENT_CATEGORIES,
+  documentTypeInfo,
+  documentTypesIn,
+  type DocumentCategory,
+} from '@/constants/documentTypes';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useExpiryText } from '@/hooks/useExpiryText';
+import { useFormFiles } from '@/hooks/useFormFiles';
 import { itemImages, useFormPhotos } from '@/hooks/useFormPhotos';
 import { useItemSave } from '@/hooks/useItemSave';
 import { useStepForm } from '@/hooks/useStepForm';
-import { NO_EXPIRY_DATE, getDocumentExpirationDate } from '@/lib/documentUtils';
+import { NO_EXPIRY_DATE, getDocumentDate, getDocumentExpirationDate } from '@/lib/documentUtils';
 import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
 import { createDocument, updateDocument } from '@/lib/firestoreDocuments';
+import { formatDate } from '@/lib/formatDate';
+import { canPickPdf } from '@/lib/pickPdf';
 import { saveItem } from '@/lib/saveItem';
 import { useDocumentsStore } from '@/stores/documentsStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import type { Document, DocumentType } from '@/types/documentTypes';
 
-type StepId = 'type' | 'customType' | 'owner' | 'expiration' | 'photo' | 'summary';
+type StepId = 'category' | 'type' | 'customType' | 'owner' | 'date' | 'expiration' | 'photo' | 'summary';
 
 const FALLBACK = '/(tabs)/documents';
 
@@ -36,38 +49,77 @@ export default function AddDocumentScreen() {
 
 function AddDocumentForm({ documentId }: { documentId?: string }) {
   const { t } = useTranslation();
+  const colors = useAppTheme();
   const expiryText = useExpiryText();
+  const dateFormat = useSettingsStore((s) => s.dateFormat);
   const [existing] = useState(() => useDocumentsStore.getState().documents.find((d) => d.id === documentId));
   // An expired document stays in the list, so its date may stay as it is in an edit
   const [storedDate] = useState(() => existing && getDocumentExpirationDate(existing));
 
   const [type, setType] = useState<DocumentType>(existing?.type ?? 'id_card');
+  const [category, setCategory] = useState<DocumentCategory>(() => documentTypeInfo(type).category);
   const [customTypeName, setCustomTypeName] = useState(existing?.customTypeName ?? '');
   const [ownerName, setOwnerName] = useState(existing?.ownerName ?? '');
   const [typeDetail, setTypeDetail] = useState(existing?.typeDetail ?? '');
+  const [documentDate, setDocumentDate] = useState<Date | null>(() => (existing && getDocumentDate(existing)) ?? null);
   const [expiry, setExpiry] = useState(() =>
     initialExpiry(existing && { date: storedDate, noExpiry: !!existing.noExpiry }, { keepPast: true }),
   );
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const photos = useFormPhotos(itemImages(existing));
+  const files = useFormFiles(existing?.files ?? []);
+
+  const info = documentTypeInfo(type);
+  const ownerKind = info.owner ?? 'person';
+  // An old type stays offered to the item that has it
+  const typesInCategory = documentTypesIn(category, existing?.type);
   const isOther = type === 'other';
+  const asksExpiry = info.expiry === 'ask';
+  const dateKind = info.date;
+  const expiryKind = dateKind === 'start' ? 'contract' : 'document';
+
+  function chooseCategory(next: DocumentCategory) {
+    setCategory(next);
+    if (documentTypeInfo(type).category !== next) setType(documentTypesIn(next)[0]);
+  }
 
   const { saving, save } = useItemSave('document', !!existing, FALLBACK);
   const form = useStepForm<StepId>({
-    steps: ['type', ...(isOther ? (['customType'] as const) : []), 'owner', 'expiration', 'photo', 'summary'],
+    steps: [
+      'category',
+      ...(typesInCategory.length > 1 ? (['type'] as const) : []),
+      ...(isOther ? (['customType'] as const) : []),
+      'owner',
+      ...(dateKind ? (['date'] as const) : []),
+      ...(asksExpiry ? (['expiration'] as const) : []),
+      'photo',
+      'summary',
+    ],
     isEditing: !!existing,
-    values: [type, customTypeName, ownerName, typeDetail, expiry, notes, photos.items],
+    values: [type, customTypeName, ownerName, typeDetail, documentDate, expiry, notes, photos.items, files.items],
     saving,
     fallback: FALLBACK,
   });
 
+  // Changing the type from the summary goes through the category, then on to what it needs
+  const flow = {
+    ...form,
+    goNext() {
+      const next = isOther ? 'customType' : typesInCategory.length > 1 ? 'type' : null;
+      if (form.step === 'category' && form.isVisit && next) form.continueTo(next);
+      else form.goNext();
+    },
+  };
+
   const hasTypeName = !isOther || customTypeName.trim().length > 0;
   const hasOwner = ownerName.trim().length > 0;
-  const hasExpiry = isExpiryAnswered(expiry, storedDate);
+  const hasExpiry = !asksExpiry || isExpiryAnswered(expiry, storedDate);
   const answered: Record<StepId, boolean> = {
+    category: true,
     type: true,
     customType: hasTypeName,
     owner: hasOwner,
+    date: true,
     expiration: hasExpiry,
     photo: true,
     summary: hasTypeName && hasOwner && hasExpiry,
@@ -75,6 +127,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
 
   function handleSave() {
     const store = useDocumentsStore.getState();
+    const noExpiry = !asksExpiry || expiry.noExpiry || !expiry.date;
     void save(() =>
       saveItem<Document>({
         existing,
@@ -83,11 +136,13 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
           customTypeName: isOther ? customTypeName.trim() : undefined,
           typeDetail: typeDetail.trim() || undefined,
           ownerName: ownerName.trim(),
-          expirationDate: expiry.noExpiry || !expiry.date ? NO_EXPIRY_DATE : expiry.date,
-          noExpiry: expiry.noExpiry || undefined,
+          documentDate: (dateKind && documentDate) || undefined,
+          expirationDate: noExpiry ? NO_EXPIRY_DATE : expiry.date!,
+          noExpiry: noExpiry || undefined,
           notes: notes.trim() || undefined,
         },
         photos: { folder: 'documents', before: photos.before, items: photos.items },
+        files: { before: files.before, items: files.items },
         store: { add: store.addDocument, update: store.updateDocument, remove: store.removeDocument },
         create: createDocument,
         update: updateDocument,
@@ -96,18 +151,36 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
   }
 
   const detailLabel = t('common.optional', { label: t('addDocument.typeDetail.label') });
+  const typeTitle = isOther ? customTypeName.trim() || t('documents.types.other') : t(`documents.types.${type}`);
+  const attachmentCount = photos.items.length + files.items.length;
 
   function renderStep() {
     switch (form.step) {
+      case 'category':
+        return (
+          <FormStep title={t('addDocument.step.category')}>
+            <ChoiceCards
+              label={t('addDocument.step.category')}
+              options={DOCUMENT_CATEGORIES.map((option) => ({
+                value: option.category,
+                title: t(`documents.categories.${option.category}`),
+                description: t(`documents.categoryExamples.${option.category}`),
+                icon: option.icon,
+              }))}
+              selected={category}
+              onSelect={chooseCategory}
+            />
+          </FormStep>
+        );
       case 'type':
         return (
-          <FormStep title={t('addDocument.step.type')}>
+          <FormStep title={t('addDocument.step.type')} subtitle={t(`documents.categories.${category}`)}>
             <ChoiceCards
               label={t('addDocument.step.type')}
-              options={DOCUMENT_TYPE_OPTIONS.map((option) => ({
-                value: option.type,
-                title: t(`documents.types.${option.type}`),
-                icon: option.icon,
+              options={typesInCategory.map((option) => ({
+                value: option,
+                title: t(`documents.typeChoices.${option}`, { defaultValue: t(`documents.types.${option}`) }),
+                icon: documentTypeInfo(option).icon,
               }))}
               selected={type}
               onSelect={setType}
@@ -125,41 +198,67 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
               autoFocus
               autoCapitalize="sentences"
               returnKeyType="next"
-              onSubmitEditing={hasTypeName ? form.goNext : undefined}
+              onSubmitEditing={hasTypeName ? flow.goNext : undefined}
             />
           </FormStep>
         );
       case 'owner':
         return (
-          <FormStep title={t('addDocument.step.owner')}>
+          <FormStep title={t(`addDocument.owner.${ownerKind}.title`)}>
             <FormField
               value={ownerName}
               onChangeText={setOwnerName}
-              label={t('addDocument.step.owner')}
-              placeholder={t('addDocument.ownerPlaceholder')}
+              label={t(`addDocument.owner.${ownerKind}.title`)}
+              placeholder={t(`addDocument.owner.${ownerKind}.placeholder`)}
               autoFocus
+              autoCapitalize={ownerKind === 'person' ? 'words' : 'sentences'}
               returnKeyType="next"
-              onSubmitEditing={hasOwner ? form.goNext : undefined}
+              onSubmitEditing={hasOwner ? flow.goNext : undefined}
             />
             <FieldLabel>{detailLabel}</FieldLabel>
             <FormField
               value={typeDetail}
               onChangeText={setTypeDetail}
               label={detailLabel}
-              placeholder={t(`addDocument.typeDetail.placeholder.${type}`)}
+              placeholder={t(`addDocument.typeDetail.placeholder.${type}`, { defaultValue: t('addDocument.typeDetail.placeholder.other') })}
               autoCapitalize="sentences"
               returnKeyType="done"
             />
           </FormStep>
         );
+      case 'date':
+        return (
+          <FormStep title={t(`addDocument.date.${dateKind}.title`)} subtitle={t('addDocument.date.optional')}>
+            <StepDatePicker
+              value={documentDate}
+              onChange={setDocumentDate}
+              label={t(`addDocument.date.${dateKind}.title`)}
+              maximumDate={dateKind === 'issued' ? new Date() : undefined}
+            />
+            {documentDate && (
+              <TouchableOpacity style={styles.clear} onPress={() => setDocumentDate(null)} accessibilityRole="button">
+                <Text style={[styles.clearText, { color: colors.primary }]}>{t('addDocument.date.clear')}</Text>
+              </TouchableOpacity>
+            )}
+          </FormStep>
+        );
       case 'expiration':
         return (
-          <FormStep title={t('addDocument.step.expiration')}>
-            <ExpiryField value={expiry} onChange={setExpiry} label={t('addDocument.step.expiration')} quickMonths={[12, 60, 120]} />
+          <FormStep title={t(`addDocument.expiration.${expiryKind}`)}>
+            <ExpiryField
+              value={expiry}
+              onChange={setExpiry}
+              label={t(`addDocument.expiration.${expiryKind}`)}
+              quickMonths={info.quickMonths ?? []}
+            />
           </FormStep>
         );
       case 'photo':
-        return <PhotoPickerStep title={t('addDocument.step.photo')} photos={photos} />;
+        return (
+          <PhotoPickerStep title={t(canPickPdf || files.items.length > 0 ? 'addDocument.step.files' : 'addDocument.step.photo')} photos={photos}>
+            <FilePickerSection files={files} />
+          </PhotoPickerStep>
+        );
       case 'summary':
         return (
           <SummaryStep
@@ -168,24 +267,34 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
             rows={[
               {
                 label: t('addDocument.summary.type'),
-                value: t(`documents.types.${type}`),
-                icon: DOCUMENT_TYPE_OPTIONS.find((option) => option.type === type)?.icon,
-                onEdit: () => form.openStep('type'),
+                value: typeTitle,
+                icon: info.icon,
+                onEdit: () => form.openStep('category'),
               },
-              isOther
-                ? { label: t('addDocument.customTypePlaceholder'), value: customTypeName.trim(), onEdit: () => form.openStep('customType') }
-                : null,
               {
-                label: t('addDocument.summary.owner'),
+                label: t(`addDocument.owner.${ownerKind}.summary`),
                 value: hasOwner && typeDetail.trim() ? `${ownerName.trim()} (${typeDetail.trim()})` : ownerName.trim(),
                 onEdit: () => form.openStep('owner'),
               },
+              dateKind
+                ? {
+                    label: t(`addDocument.date.${dateKind}.summary`),
+                    value: documentDate ? formatDate(documentDate, dateFormat) : t('common.none'),
+                    onEdit: () => form.openStep('date'),
+                  }
+                : null,
+              asksExpiry
+                ? {
+                    label: t(`addDocument.summary.${expiryKind === 'contract' ? 'contractEnd' : 'expiration'}`),
+                    value: expiryText(expiry, storedDate),
+                    onEdit: () => form.openStep('expiration'),
+                  }
+                : null,
               {
-                label: t('addDocument.summary.expiration'),
-                value: expiryText(expiry, storedDate),
-                onEdit: () => form.openStep('expiration'),
+                label: t(canPickPdf || files.items.length > 0 ? 'addDocument.summary.attachments' : 'common.photos'),
+                value: String(attachmentCount || t('common.none')),
+                onEdit: () => form.openStep('photo'),
               },
-              { label: t('common.photos'), value: String(photos.items.length || t('common.none')), onEdit: () => form.openStep('photo') },
             ]}
             notes={{ placeholder: t('addDocument.notesPlaceholder'), value: notes, onChange: setNotes }}
           />
@@ -196,9 +305,15 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
   return (
     <StepFormScreen
       title={t(existing ? 'addDocument.titleEdit' : 'addDocument.title')}
-      form={form}
+      form={flow}
       canContinue={answered[form.step]}
-      continueLabel={form.step === 'photo' && photos.items.length === 0 ? t('common.continueWithoutPhoto') : undefined}
+      continueLabel={
+        form.step === 'photo' && attachmentCount === 0
+          ? t(canPickPdf ? 'addDocument.continueWithoutFile' : 'common.continueWithoutPhoto')
+          : form.step === 'date' && !documentDate
+            ? t('addDocument.date.skip')
+            : undefined
+      }
       saveLabel={t('common.save')}
       onSave={handleSave}
       saving={saving}
@@ -208,3 +323,8 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
     </StepFormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  clear: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  clearText: { fontSize: 15, fontWeight: '600' },
+});

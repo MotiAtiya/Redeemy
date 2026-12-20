@@ -433,6 +433,34 @@ for (const type of IMAGE_TYPES) {
   });
 }
 
+test('documents PDFs: only for documents, only PDFs, up to 10 MB', async () => {
+  const { id: familyId } = await makeFamily();
+  const id = await makeItem('documents', { userId: 'carol', familyId });
+  const PDF = { contentType: 'application/pdf' };
+  const pdf = (who, name = 'a.pdf') => ref(who.st, `documents/${id}/${name}`);
+
+  await allow(uploadBytes(pdf(owner), BYTES, PDF));
+  await allow(uploadBytes(pdf(member, 'b.pdf'), BYTES, PDF)); // a relative attaches one
+  await allow(uploadBytes(pdf(owner, 'c.pdf'), new Uint8Array(10 * 1024 * 1024), PDF));
+  await allow(getBytes(pdf(member)));
+  for (const who of [stranger, exMember, signedOut]) {
+    await deny(getBytes(pdf(who)));
+    await deny(uploadBytes(pdf(who, 'd.pdf'), BYTES, PDF));
+  }
+  await deny(uploadBytes(pdf(owner, 'big.pdf'), new Uint8Array(10 * 1024 * 1024 + 1), PDF));
+  await deny(uploadBytes(pdf(owner, 'e.html'), BYTES, PDF)); // the name must say PDF
+  await deny(uploadBytes(pdf(owner, 'f.pdf'), BYTES, { contentType: 'text/html' }));
+  // A PDF-sized JPEG is still refused
+  await deny(uploadBytes(pdf(owner, 'g.jpg'), new Uint8Array(6 * 1024 * 1024), JPEG));
+
+  for (const type of ['credits', 'warranties']) {
+    const other = await makeItem(type, { userId: 'carol' });
+    await deny(uploadBytes(ref(owner.st, `${type}/${other}/a.pdf`), BYTES, PDF));
+  }
+  await deny(deleteObject(pdf(member)));
+  await allow(deleteObject(pdf(owner)));
+});
+
 test('storage: no other folders', async () => {
   const id = await makeItem('subscriptions', { userId: 'carol' });
   await deny(uploadBytes(ref(owner.st, `subscriptions/${id}/0_full.jpg`), BYTES, JPEG));

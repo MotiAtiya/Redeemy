@@ -10,7 +10,7 @@ Redeemy is a Hebrew-first (RTL) iOS/Android app for managing personal financial 
 | Warranties | אחריויות | `(tabs)/warranties.tsx` | `add-warranty.tsx` | `warranty/[id].tsx` |
 | Subscriptions | מנויים | `(tabs)/subscriptions.tsx` | `add-subscription.tsx` | `subscription/[id].tsx` |
 | Occasions (birthdays, anniversaries, yahrzeit) | אירועים | `(tabs)/occasions.tsx` | `add-occasion.tsx` | `occasion/[id].tsx` |
-| Documents (ID, license, passport, insurance) | מסמכים | `(tabs)/documents.tsx` | `add-document.tsx` | `document/[id].tsx` |
+| Documents (identity, car, home, money, insurance, health, work — see below) | מסמכים | `(tabs)/documents.tsx` | `add-document.tsx` | `document/[id].tsx` |
 
 Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settings, family, account), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx`, `family/create|join|[id].tsx`, `account.tsx`.
 
@@ -103,6 +103,16 @@ The date can be entered in either calendar. A date entered in Hebrew (`HebrewDat
 Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion (`getNextOccasionDate(occasion)` etc.): the Adar rules depend on the type and the original year.
 
 ---
+
+## Documents — Key Concepts
+
+A document vault, not only things that expire. `src/constants/documentTypes.ts` is the catalog: 33 types in 8 categories (identity, vehicle, home, finance, insurance, health, career, other). Each type says whether expiry is asked (`expiry: 'ask' | 'none'`; `none` stores `noExpiry: true`), what the name is (`owner`: person / vehicle / property), whether it has its own date (`date`: contract `start` or `issued`, stored as `documentDate`), and an optional `earlyReminderDays` (passport 180, rental contract 90) that `computeReminders` adds as `document:{id}:early`.
+
+- The form asks category → type (skipped when the category has one) → name → date → expiry → photos and PDFs → summary. From the summary, the type row goes through the category and on to the type (`useStepForm.continueTo`).
+- The list filters by category. `license` is the old "licence of any kind": kept for stored items, offered only to an item that has it. A type the app doesn't know reads as "other" (`documentTypeInfo`, `getDocumentTypeLabel`).
+- New type → add it to the catalog and to `documents.types` + `addDocument.typeDetail.placeholder` in both locales (a test checks), and to `documentTypes` in the admin app's messages.
+
+**PDFs (documents only):** `files: DocumentFile[]` (url, name, size, pages, thumbnailUrl, encrypted), up to 3, 10 MB each, at `documents/{id}/{uuid}.pdf` with `{uuid}_pdfthumb.jpg`. Picked in the browser only for now (`pickPdf.web.ts`); `pdfPreview.web.ts` loads pdf.js on first use to count pages and draw page 1, and recognises password-locked files. Phones show and open PDFs (`openFile.ts`, in-app browser) but can't pick one yet: that needs `expo-document-picker`, so a new store build. Saved through `saveItem`'s `files` option; deleting the item deletes the whole folder.
 
 ## Browser Version and Push
 

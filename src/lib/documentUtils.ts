@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import { hasDayPassed, normalizeTimestampOrNow } from './dateUtils';
+import { hasDayPassed, normalizeTimestamp, normalizeTimestampOrNow } from './dateUtils';
+import { DOCUMENT_TYPES } from '@/constants/documentTypes';
 import type { Document } from '@/types/documentTypes';
 
 /** Stored as the expiry of a document that has none (see Document.noExpiry). */
@@ -16,13 +17,20 @@ export function documentNeedsRenewal(doc: Document): boolean {
   return !!expirationDate && hasDayPassed(expirationDate);
 }
 
-/** Localized document type, e.g. "ביטוח (רכב)". A custom type uses the name the user typed. */
+/** When the contract started or the certificate was issued, if it was given. */
+export function getDocumentDate(doc: Pick<Document, 'documentDate'>): Date | undefined {
+  return normalizeTimestamp(doc.documentDate);
+}
+
+/**
+ * Localized document type, e.g. "ביטוח (רכב)". A custom type uses the name the user typed.
+ * A type this version doesn't know (from a newer one) reads as "other".
+ */
 export function getDocumentTypeLabel(
   doc: Pick<Document, 'type' | 'customTypeName' | 'typeDetail'>,
   t: TFunction,
 ): string {
-  const base = doc.type === 'other' && doc.customTypeName
-    ? doc.customTypeName
-    : t(`documents.types.${doc.type}`);
+  const known = doc.type in DOCUMENT_TYPES && doc.type !== 'other';
+  const base = known ? t(`documents.types.${doc.type}`) : doc.customTypeName || t('documents.types.other');
   return doc.typeDetail ? `${base} (${doc.typeDetail})` : base;
 }

@@ -453,7 +453,11 @@
       "body_many": "{{name}}: התוקף פג בעוד {{count}} ימים",
       "body_other": "{{name}}: התוקף פג בעוד {{count}} ימים",
       "lastDayTitle": "תוקף המסמך פג היום",
-      "lastDayBody": "{{name}}: התוקף פג היום"
+      "lastDayBody": "{{name}}: התוקף פג היום",
+      "early": {
+        "passport": "{{name}}: התוקף פג בעוד חצי שנה. מדינות רבות מכניסות רק עם דרכון בתוקף לחצי שנה לפחות, אז כדאי לחדש לפני הטיסה הבאה.",
+        "rental_contract": "{{name}}: החוזה מסתיים בעוד 3 חודשים. זה הזמן להחליט אם להאריך, ולהודיע לצד השני בזמן."
+      }
     },
     "subscription": {
       "renewsTitle": "מנוי עומד להתחדש",
@@ -1132,32 +1136,113 @@
     "noResults": "לא נמצאו מסמכים",
     "types": {
       "id_card": "תעודת זהות",
-      "license": "רישיון",
       "passport": "דרכון",
+      "visa": "ויזה / אשרת כניסה",
+      "birth_certificate": "תעודת לידה",
+      "marriage_certificate": "תעודת נישואין",
+      "population_registry": "תמצית רישום",
+      "firearm_license": "רישיון נשק",
+      "driving_license": "רישיון נהיגה",
+      "vehicle_license": "רישיון רכב",
+      "car_insurance": "ביטוח רכב",
+      "license": "רישיון",
+      "rental_contract": "חוזה שכירות",
+      "property_deed": "נסח טאבו / חוזה רכישה",
+      "mortgage": "משכנתא",
+      "bank_account_letter": "אישור ניהול חשבון",
+      "payslip": "תלוש שכר",
+      "form_106": "טופס 106",
+      "pension_report": "דוח פנסיה / קרן השתלמות",
+      "tax_assessment": "שומת מס / החזר מס",
+      "health_insurance": "ביטוח בריאות",
+      "life_insurance": "ביטוח חיים",
+      "home_insurance": "ביטוח דירה",
+      "travel_insurance": "ביטוח נסיעות",
       "insurance": "ביטוח",
+      "vaccination_record": "פנקס חיסונים",
+      "medical_summary": "סיכום רפואי",
+      "prescription": "מרשם",
+      "disability_card": "תעודת נכה / תג נכה",
+      "diploma": "תעודת בגרות",
+      "degree": "תואר / תעודת סיום",
+      "professional_license": "רישיון מקצועי",
+      "employment_contract": "חוזה עבודה",
+      "military_discharge": "תעודת שחרור",
       "other": "אחר"
+    },
+    "typeChoices": {
+      "insurance": "ביטוח אחר",
+      "license": "רישיון (אחר)"
+    },
+    "categories": {
+      "identity": "זהות ומשפחה",
+      "vehicle": "רכב",
+      "home": "בית",
+      "finance": "כספים ומסים",
+      "insurance": "ביטוחים",
+      "health": "בריאות",
+      "career": "לימודים ועבודה",
+      "other": "אחר"
+    },
+    "categoryExamples": {
+      "identity": "תעודת זהות, דרכון, ויזה, תעודת לידה, רישיון נשק",
+      "vehicle": "רישיון נהיגה, רישיון רכב, ביטוח רכב",
+      "home": "חוזה שכירות, נסח טאבו, משכנתא",
+      "finance": "אישור ניהול חשבון, תלושי שכר, טופס 106, פנסיה",
+      "insurance": "בריאות, חיים, דירה, נסיעות",
+      "health": "פנקס חיסונים, סיכומים רפואיים, מרשמים",
+      "career": "בגרות, תואר, רישיון מקצועי, חוזה עבודה, תעודת שחרור",
+      "other": "כל מסמך אחר, בשם שתבחרו"
     }
   },
   "addDocument": {
     "title": "הוספת מסמך",
     "titleEdit": "עריכת מסמך",
     "step": {
+      "category": "איזה סוג מסמך?",
       "type": "איזה מסמך?",
       "customType": "איך לקרוא למסמך?",
-      "owner": "של מי?",
-      "expiration": "מתי פג התוקף?",
       "photo": "צלמו את המסמך",
+      "files": "צלמו את המסמך או צרפו PDF",
       "summary": "הכל נראה טוב?"
     },
     "customTypePlaceholder": "שם המסמך",
-    "ownerPlaceholder": "השם שמופיע במסמך",
     "typeDetail": {
       "label": "פירוט",
       "placeholder": {
         "id_card": "לדוגמה: ביומטרית",
-        "license": "לדוגמה: נהיגה, נשק",
         "passport": "לדוגמה: ישראלי, אמריקאי",
-        "insurance": "לדוגמה: רכב, חיים, דירה",
+        "visa": "לדוגמה: ESTA לארה״ב",
+        "birth_certificate": "לדוגמה: עותק נוטריוני",
+        "marriage_certificate": "לדוגמה: רבנות, נישואין אזרחיים",
+        "population_registry": "לדוגמה: כולל היסטוריית כתובות",
+        "firearm_license": "לדוגמה: אקדח פרטי",
+        "driving_license": "לדוגמה: דרגה B, אופנוע",
+        "vehicle_license": "לדוגמה: טסט שנתי",
+        "car_insurance": "לדוגמה: חובה, מקיף, צד ג׳",
+        "license": "לדוגמה: נהיגה, נשק",
+        "rental_contract": "לדוגמה: כולל אופציה לשנה נוספת",
+        "property_deed": "לדוגמה: נסח טאבו מרוכז",
+        "mortgage": "לדוגמה: שם הבנק",
+        "bank_account_letter": "לדוגמה: שם הבנק ומספר החשבון",
+        "payslip": "לדוגמה: מרץ 2026",
+        "form_106": "לדוגמה: 2025, שם המעסיק",
+        "pension_report": "לדוגמה: דוח שנתי 2025",
+        "tax_assessment": "לדוגמה: 2025",
+        "health_insurance": "לדוגמה: שב״ן, פרטי",
+        "life_insurance": "לדוגמה: ריסק, משכנתא",
+        "home_insurance": "לדוגמה: מבנה ותכולה",
+        "travel_insurance": "לדוגמה: טיול לתאילנד",
+        "insurance": "לדוגמה: חיית מחמד, טלפון",
+        "vaccination_record": "לדוגמה: פנקס ילדים",
+        "medical_summary": "לדוגמה: מכתב שחרור, בדיקות דם",
+        "prescription": "לדוגמה: מרשם קבוע, משקפיים",
+        "disability_card": "לדוגמה: תג חניה",
+        "diploma": "לדוגמה: תעודה וגיליון ציונים",
+        "degree": "לדוגמה: תואר ראשון, קורס",
+        "professional_license": "לדוגמה: עריכת דין, חשמלאי",
+        "employment_contract": "לדוגמה: שם המעסיק",
+        "military_discharge": "לדוגמה: צה״ל, שירות לאומי",
         "other": "לדוגמה: פרטים נוספים"
       }
     },
@@ -1165,8 +1250,45 @@
     "summary": {
       "type": "סוג",
       "owner": "על שם",
-      "expiration": "תפוגה"
-    }
+      "expiration": "תפוגה",
+      "contractEnd": "סיום החוזה",
+      "attachments": "תמונות וקבצים"
+    },
+    "owner": {
+      "person": {
+        "title": "של מי?",
+        "placeholder": "השם שמופיע במסמך",
+        "summary": "על שם"
+      },
+      "vehicle": {
+        "title": "איזה רכב?",
+        "placeholder": "לדוגמה: מאזדה 3 או מספר הרכב",
+        "summary": "רכב"
+      },
+      "property": {
+        "title": "איזה נכס?",
+        "placeholder": "לדוגמה: הרצל 5, תל אביב",
+        "summary": "נכס"
+      }
+    },
+    "date": {
+      "start": {
+        "title": "מתי החוזה התחיל?",
+        "summary": "תחילת החוזה"
+      },
+      "issued": {
+        "title": "מתי הונפק?",
+        "summary": "תאריך הנפקה"
+      },
+      "optional": "לא חובה",
+      "clear": "הסרת התאריך",
+      "skip": "המשך בלי תאריך"
+    },
+    "expiration": {
+      "document": "מתי פג התוקף?",
+      "contract": "מתי החוזה מסתיים?"
+    },
+    "continueWithoutFile": "המשך בלי קובץ"
   },
   "document": {
     "notFound": "המסמך לא נמצא",
@@ -1235,5 +1357,21 @@
     "hint": "צביטה או הקשה כפולה להגדלה",
     "validUntil": "בתוקף עד {{date}}",
     "open": "פתיחה במסך מלא"
+  },
+  "files": {
+    "title": "קובצי PDF",
+    "add": "צירוף PDF",
+    "hint": "עד 3 קבצים, עד 10MB כל אחד",
+    "pages_one": "עמוד אחד",
+    "pages_two": "שני עמודים",
+    "pages_many": "{{count}} עמודים",
+    "pages_other": "{{count}} עמודים",
+    "encrypted": "מוגן בסיסמה",
+    "open": "פתיחת {{name}}",
+    "remove": "הסרת {{name}}",
+    "cannotAdd": "לא כל הקבצים צורפו",
+    "tooLarge": "קובץ גדול מ-10MB. נסו לכווץ אותו או לצרף רק את העמודים הנחוצים.",
+    "notPdf": "אפשר לצרף רק קובצי PDF. תמונה מוסיפים בכפתור התמונות.",
+    "uploadFailed": "המסמך נשמר, אבל העלאת קובץ ה-PDF נכשלה. אפשר להוסיף אותו דרך עריכה."
   }
 }

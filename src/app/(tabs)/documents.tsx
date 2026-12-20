@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { DocumentCard } from '@/components/redeemy/DocumentCard';
 import { ListScreen } from '@/components/redeemy/ListScreen';
-import { DOCUMENT_TYPE_OPTIONS } from '@/constants/documentTypeIcons';
+import { DOCUMENT_CATEGORIES, documentTypeInfo, documentTypeOrder } from '@/constants/documentTypes';
 import { useListFilter } from '@/hooks/useListFilter';
 import { getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
 import { matchesSearch } from '@/lib/search';
@@ -17,7 +17,7 @@ const expiryTime = (doc: Document) => getDocumentExpirationDate(doc)?.getTime() 
 const COMPARE: Record<SortKey, (a: Document, b: Document) => number> = {
   expiration: (a, b) => expiryTime(a) - expiryTime(b),
   name: (a, b) => a.ownerName.localeCompare(b.ownerName, 'he'),
-  type: (a, b) => a.type.localeCompare(b.type),
+  type: (a, b) => documentTypeOrder(a.type) - documentTypeOrder(b.type),
 };
 
 export default function DocumentsScreen() {
@@ -28,18 +28,20 @@ export default function DocumentsScreen() {
   const [sortKey, setSortKey] = useState<SortKey>('expiration');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const types = useMemo(
-    () => DOCUMENT_TYPE_OPTIONS.map((option) => option.type).filter((type) => documents.some((d) => d.type === type)),
+  // Filter by category: with this many types, a chip per type would be too many
+  const categories = useMemo(
+    () => DOCUMENT_CATEGORIES.map((option) => option.category)
+      .filter((category) => documents.some((d) => documentTypeInfo(d.type).category === category)),
     [documents],
   );
-  const [type, toggleType] = useListFilter(types);
+  const [category, toggleCategory] = useListFilter(categories);
   const items = useMemo(
     () => documents
       .filter((d) =>
-        (!type || d.type === type) &&
-        matchesSearch(searchQuery, [d.ownerName, getDocumentTypeLabel(d, t), d.notes]))
+        (!category || documentTypeInfo(d.type).category === category) &&
+        matchesSearch(searchQuery, [d.ownerName, getDocumentTypeLabel(d, t), d.typeDetail, d.notes, ...(d.files ?? []).map((f) => f.name)]))
       .sort(COMPARE[sortKey]),
-    [documents, searchQuery, type, sortKey, t],
+    [documents, searchQuery, category, sortKey, t],
   );
 
   return (
@@ -56,10 +58,10 @@ export default function DocumentsScreen() {
       }}
       search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t('documents.search') }}
       filter={{
-        values: types,
-        selected: type,
-        toggle: toggleType,
-        labelFor: (value) => t(`documents.types.${value}`),
+        values: categories,
+        selected: category,
+        toggle: toggleCategory,
+        labelFor: (value) => t(`documents.categories.${value}`),
         allLabel: t('documents.filter.all'),
       }}
       items={items}

@@ -1,6 +1,8 @@
 import { Alert } from 'react-native';
 import i18n from '@/lib/i18n';
+import { deleteFiles, removedFiles, uploadFormFiles, type FormFile } from '@/lib/fileUpload';
 import { deleteImages, removedImages, uploadFormPhotos, type DocumentImage, type FormPhoto } from '@/lib/imageUpload';
+import type { DocumentFile } from '@/types/documentTypes';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
@@ -20,6 +22,8 @@ interface Options<T extends Item> {
   /** Optional fields that were cleared must be undefined, so that an edit removes them. */
   details: ItemDetails<T>;
   photos?: { folder: 'credits' | 'warranties' | 'documents'; before: DocumentImage[]; items: FormPhoto[] };
+  /** Attached PDFs (documents only). */
+  files?: { before: DocumentFile[]; items: FormFile[] };
   store: {
     add: (item: T) => void;
     update: (id: string, changes: Partial<T>) => void;
@@ -34,12 +38,32 @@ export async function saveItem<T extends Item>(options: Options<T>): Promise<voi
   await (options.existing ? saveChanges(options, options.existing) : saveNew(options));
 }
 
-async function saveChanges<T extends Item>({ details, photos, store, update }: Options<T>, existing: T) {
+async function saveChanges<T extends Item>({ details, photos, files, store, update }: Options<T>, existing: T) {
   const removed = photos ? removedImages(photos.before, photos.items) : [];
   const photosChanged = removed.length > 0 || !!photos?.items.some((photo) => photo.type === 'local');
+  const removedPdfs = files ? removedFiles(files.before, files.items) : [];
+  const filesChanged = removedPdfs.length > 0 || !!files?.items.some((file) => file.type === 'local');
+  const [photoUpload, fileUpload] = await Promise.allSettled([
+    photos && photosChanged ? uploadFormPhotos(photos.items, photos.folder, existing.id) : undefined,
+    files && filesChanged ? uploadFormFiles(files.items, existing.id) : undefined,
+  ]);
+  if (photoUpload.status === 'rejected' || fileUpload.status === 'rejected') {
+    // Take back what the other one uploaded: the item won't point to it
+    if (photoUpload.status === 'fulfilled' && photoUpload.value && photos) {
+      void deleteImages(removedImages(photoUpload.value, photos.items));
+    }
+    if (fileUpload.status === 'fulfilled' && fileUpload.value && files) {
+      void deleteFiles(removedFiles(fileUpload.value, files.items));
+    }
+    throw photoUpload.status === 'rejected' ? photoUpload.reason : (fileUpload as PromiseRejectedResult).reason;
+  }
+  const images = photoUpload.value;
+  const uploadedFiles = fileUpload.value;
   const changes = {
     ...details,
-    ...(photos && photosChanged ? { images: await uploadFormPhotos(photos.items, photos.folder, existing.id) } : {}),
+    ...(images ? { images } : {}),
+    // An empty list is removed, so an item without PDFs looks like one that never had any
+    ...(uploadedFiles ? { files: uploadedFiles.length ? uploadedFiles : undefined } : {}),
   } as unknown as Partial<T>;
   try {
     store.update(existing.id, changes);
@@ -49,9 +73,10 @@ async function saveChanges<T extends Item>({ details, photos, store, update }: O
     throw error;
   }
   void deleteImages(removed);
+  void deleteFiles(removedPdfs);
 }
 
-async function saveNew<T extends Item>({ details, photos, store, create, update }: Options<T>) {
+async function saveNew<T extends Item>({ details, photos, files, store, create, update }: Options<T>) {
   const { currentUser } = useAuthStore.getState();
   if (!currentUser) throw new Error('Not signed in');
   const { familyId } = useSettingsStore.getState();
@@ -68,15 +93,25 @@ async function saveNew<T extends Item>({ details, photos, store, create, update 
   store.add({ ...data, id: tempId, createdAt: now, updatedAt: now } as unknown as T);
   try {
     const id = await create(data);
-    if (photos?.items.length) {
-      // The item already exists, so a failed upload must not look like a failed save
+    // The item already exists, so a failed upload must not look like a failed save
+    const [images, uploadedFiles] = await Promise.allSettled([
+      photos?.items.length ? uploadFormPhotos(photos.items, photos.folder, id) : Promise.resolve(undefined),
+      files?.items.length ? uploadFormFiles(files.items, id) : Promise.resolve(undefined),
+    ]);
+    const attached = {
+      ...(images.status === 'fulfilled' && images.value ? { images: images.value } : {}),
+      ...(uploadedFiles.status === 'fulfilled' && uploadedFiles.value ? { files: uploadedFiles.value } : {}),
+    };
+    if (Object.keys(attached).length > 0) {
       try {
-        const images = await uploadFormPhotos(photos.items, photos.folder, id);
-        await update(id, { images } as unknown as Partial<T>, { silent: true });
+        await update(id, attached as unknown as Partial<T>, { silent: true });
       } catch {
         Alert.alert(i18n.t('common.error'), i18n.t('common.photoUploadFailed'));
+        return;
       }
     }
+    if (images.status === 'rejected') Alert.alert(i18n.t('common.error'), i18n.t('common.photoUploadFailed'));
+    else if (uploadedFiles.status === 'rejected') Alert.alert(i18n.t('common.error'), i18n.t('files.uploadFailed'));
   } finally {
     store.remove(tempId);
   }

@@ -1,5 +1,6 @@
 import { Alert } from 'react-native';
 import { initialExpiry, isExpiryAnswered, matchingMonths } from '@/lib/expiryAnswer';
+import { deleteFiles, uploadFormFiles } from '@/lib/fileUpload';
 import { deleteImages, uploadFormPhotos, type DocumentImage } from '@/lib/imageUpload';
 import { saveItem } from '@/lib/saveItem';
 import { useAuthStore } from '@/stores/authStore';
@@ -11,6 +12,12 @@ jest.mock('@/lib/imageUpload', () => ({
   uploadFormPhotos: jest.fn(),
   removedImages: (before: { url: string }[], photos: { type: string; image?: { url: string } }[]) =>
     before.filter((image) => !photos.some((photo) => photo.image?.url === image.url)),
+}));
+jest.mock('@/lib/fileUpload', () => ({
+  deleteFiles: jest.fn(),
+  uploadFormFiles: jest.fn(),
+  removedFiles: (before: { url: string }[], files: { type: string; file?: { url: string } }[]) =>
+    before.filter((file) => !files.some((f) => f.file?.url === file.url)),
 }));
 jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: jest.fn() } }));
 jest.mock('@/stores/settingsStore', () => ({ useSettingsStore: { getState: jest.fn() } }));
@@ -53,8 +60,12 @@ describe('saving a form', () => {
   const store = { add: jest.fn(), update: jest.fn(), remove: jest.fn() };
   const create = jest.fn();
   const update = jest.fn();
-  const save = (existing: Item | undefined, photos?: Parameters<typeof saveItem<Item>>[0]['photos']) =>
-    saveItem<Item>({ existing, details: { name: 'New', note: undefined }, photos, store, create, update });
+  type Options = Parameters<typeof saveItem<Item>>[0];
+  const save = (existing: Item | undefined, photos?: Options['photos'], files?: Options['files']) =>
+    saveItem<Item>({ existing, details: { name: 'New', note: undefined }, photos, files, store, create, update });
+  const pdf = { url: 'pdf', name: 'חוזה.pdf', size: 1000, pages: 2, thumbnailUrl: 'pdf-t' };
+  const oldPdf = { url: 'old-pdf', name: 'old.pdf', size: 10 };
+  const picked = { type: 'local' as const, uri: 'blob:x', name: 'חוזה.pdf', size: 1000, pages: 2, encrypted: false };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -63,6 +74,7 @@ describe('saving a form', () => {
     create.mockResolvedValue('new-id');
     update.mockResolvedValue(undefined);
     jest.mocked(uploadFormPhotos).mockResolvedValue([kept]);
+    jest.mocked(uploadFormFiles).mockResolvedValue([pdf]);
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   });
 
@@ -105,5 +117,41 @@ describe('saving a form', () => {
     await save(undefined, { folder: 'credits', before: [], items: [{ type: 'local', uri: 'file:///x' }] });
     expect(create).toHaveBeenCalledTimes(1);
     expect(Alert.alert).toHaveBeenCalledWith('common.error', 'common.photoUploadFailed');
+  });
+
+  it('an edit uploads new PDFs, and deletes removed ones only after it was saved', async () => {
+    await save(stored, undefined, { before: [oldPdf], items: [picked] });
+    expect(uploadFormFiles).toHaveBeenCalledWith([picked], 'a');
+    expect(update).toHaveBeenLastCalledWith('a', { name: 'New', note: undefined, files: [pdf] });
+    expect(deleteFiles).toHaveBeenCalledWith([oldPdf]);
+  });
+
+  it('removing the last PDF removes the field', async () => {
+    jest.mocked(uploadFormFiles).mockResolvedValueOnce([]);
+    await save(stored, undefined, { before: [oldPdf], items: [] });
+    expect(update).toHaveBeenLastCalledWith('a', { name: 'New', note: undefined, files: undefined });
+  });
+
+  it('an edit whose PDF fails takes back the photos it uploaded, and saves nothing', async () => {
+    jest.mocked(uploadFormPhotos).mockResolvedValueOnce([kept, gone]);
+    jest.mocked(uploadFormFiles).mockRejectedValueOnce(new Error('upload'));
+    const photos = { folder: 'documents' as const, before: [kept], items: [{ type: 'existing' as const, image: kept }, { type: 'local' as const, uri: 'file:///y' }] };
+    await expect(save(stored, photos, { before: [], items: [picked] })).rejects.toThrow('upload');
+    expect(update).not.toHaveBeenCalled();
+    expect(deleteImages).toHaveBeenCalledWith([gone]);
+  });
+
+  it('a new item with a failed PDF keeps its photos, and says what failed', async () => {
+    jest.mocked(uploadFormFiles).mockRejectedValueOnce(new Error('upload'));
+    await save(undefined, { folder: 'documents', before: [], items: [{ type: 'local', uri: 'file:///x' }] }, { before: [], items: [picked] });
+    expect(update).toHaveBeenCalledWith('new-id', { images: [kept] }, { silent: true });
+    expect(Alert.alert).toHaveBeenCalledWith('common.error', 'files.uploadFailed');
+  });
+
+  it('a new item stores its photos and PDFs in one write', async () => {
+    await save(undefined, { folder: 'documents', before: [], items: [{ type: 'local', uri: 'file:///x' }] }, { before: [], items: [picked] });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith('new-id', { images: [kept], files: [pdf] }, { silent: true });
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 });

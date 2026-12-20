@@ -1,12 +1,23 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { auth, storage } from './firebase';
 
+export interface UploadOptions {
+  /** Default: image/jpeg. The storage rules accept JPEG, and PDF for documents. */
+  contentType?: string;
+  /** Sent back when the file is downloaded, e.g. its name. Browser only. */
+  contentDisposition?: string;
+}
+
 /**
  * Uploads a local file URI to Firebase Storage natively.
  * Uses expo-file-system's uploadAsync (native HTTP, no JS Blob/XHR) so it works
  * on both iOS and Android, including file:// URIs.
  */
-export async function uploadFile(localUri: string, storagePath: string): Promise<void> {
+export async function uploadFile(
+  localUri: string,
+  storagePath: string,
+  { contentType = 'image/jpeg' }: UploadOptions = {},
+): Promise<void> {
   const idToken = await auth.currentUser?.getIdToken();
   if (!idToken) throw new Error('Not authenticated');
 
@@ -18,7 +29,7 @@ export async function uploadFile(localUri: string, storagePath: string): Promise
     httpMethod: 'POST',
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
     headers: {
-      'Content-Type': 'image/jpeg',
+      'Content-Type': contentType,
       Authorization: `Firebase ${idToken}`,
     },
   });

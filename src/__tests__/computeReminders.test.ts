@@ -54,6 +54,23 @@ describe('credits, warranties and documents', () => {
     expect(first.title).toBe('reminders.warranty.title');
     expect(run({ warranties: [{ ...w, noExpiry: true }] })).toEqual([]);
   });
+  it('reminds half a year before a passport expires, and three months before a lease ends', () => {
+    const passport = { id: 'p', userId: 'me', type: 'passport', ownerName: 'Dana', expirationDate: new Date(2027, 2, 1) } as Document;
+    const lease = { id: 'l', userId: 'me', type: 'rental_contract', ownerName: 'Herzl 5', expirationDate: new Date(2026, 11, 31) } as Document;
+    const reminders = run({ documents: [passport, lease] });
+    expect(summary(reminders).filter(([key]) => key.endsWith(':early'))).toEqual([
+      ['document:p:early', '2026-9-2 9:30'],
+      ['document:l:early', '2026-10-2 9:30'],
+    ]);
+    expect(reminders.find((r) => r.key === 'document:l:early')?.body).toContain('reminders.document.early.rental_contract');
+    // Turned off with the user's own document reminders
+    expect(run({ documents: [passport] }, { documentReminderDays: 0 }).some((r) => r.key.endsWith(':early'))).toBe(false);
+  });
+  it('has no early reminder for other documents, or one whose day passed', () => {
+    const id = { id: 'i', userId: 'me', type: 'id_card', ownerName: 'Dana', expirationDate: new Date(2027, 2, 1) } as Document;
+    const soonPassport = { id: 'p', userId: 'me', type: 'passport', ownerName: 'Dana', expirationDate: new Date(2026, 9, 1) } as Document;
+    expect(run({ documents: [id, soonPassport] }).some((r) => r.key.endsWith(':early'))).toBe(false);
+  });
   it('reminds about documents', () => {
     const d = { id: 'd', userId: 'me', type: 'passport', ownerName: 'Dana', expirationDate: new Date(2026, 8, 1) } as Document;
     expect(summary(run({ documents: [d] }))).toEqual([['document:d:soon', '2026-8-2 9:30'], ['document:d:last', '2026-9-1 9:30']]);

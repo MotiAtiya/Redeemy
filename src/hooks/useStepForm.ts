@@ -67,9 +67,11 @@ export function useStepForm<S extends string>({ steps, isEditing, values, saving
     goBack,
     goNext,
     openStep: (target: S) => show('forward', target, [...returnPath, step]),
+    /** On a visit: goes on to another step that the answer turned out to need, then back as before. */
+    continueTo: (target: S) => show('forward', target, returnPath),
     fadeAnim,
     slideAnim,
   };
 }
 
-export type StepForm = Omit<ReturnType<typeof useStepForm>, 'openStep' | 'step'> & { step: string };
+export type StepForm = Omit<ReturnType<typeof useStepForm>, 'openStep' | 'continueTo' | 'step'> & { step: string };

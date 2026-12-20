@@ -7,14 +7,14 @@ import { FieldLabel } from './FormStep';
 import { FormSwitch } from './FormSwitch';
 import { StepDatePicker } from './StepDatePicker';
 
-type QuickMonths = 3 | 6 | 12 | 24 | 36 | 60 | 120;
+export type QuickMonths = 3 | 6 | 12 | 24 | 36 | 60 | 120;
 
 interface Props {
   value: ExpiryAnswer;
   onChange: (value: ExpiryAnswer) => void;
   /** What a screen reader says for the date field. */
   label: string;
-  /** Common periods for this kind of item, in months from today. */
+  /** Common periods for this kind of item, in months from today. None: no quick choices. */
   quickMonths: QuickMonths[];
 }
 
@@ -32,14 +32,18 @@ export function ExpiryField({ value, onChange, label, quickMonths }: Props) {
             label={label}
             minimumDate={new Date()}
           />
-          <FieldLabel>{t('expiryField.quick')}</FieldLabel>
-          <ChoiceChips
-            label={t('expiryField.quick')}
-            options={quickMonths.map((months) => ({ value: months, label: t(`expiryField.m${months}`) }))}
-            selected={matchingMonths(value.date, quickMonths) as QuickMonths | null}
-            onSelect={(months) => onChange({ date: addMonths(new Date(), months), noExpiry: false })}
-            wrap
-          />
+          {quickMonths.length > 0 && (
+            <>
+              <FieldLabel>{t('expiryField.quick')}</FieldLabel>
+              <ChoiceChips
+                label={t('expiryField.quick')}
+                options={quickMonths.map((months) => ({ value: months, label: t(`expiryField.m${months}`) }))}
+                selected={matchingMonths(value.date, quickMonths) as QuickMonths | null}
+                onSelect={(months) => onChange({ date: addMonths(new Date(), months), noExpiry: false })}
+                wrap
+              />
+            </>
+          )}
         </>
       )}
       <FormSwitch label={t('expiryField.noExpiry')} value={value.noExpiry} onChange={setNoExpiry} />

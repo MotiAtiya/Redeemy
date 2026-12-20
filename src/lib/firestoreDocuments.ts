@@ -40,6 +40,8 @@ export function subscribeToDocuments(userId: string, familyId?: string | null): 
           ...(data as Omit<Document, 'id' | 'expirationDate' | 'createdAt' | 'updatedAt'>),
           id: d.id,
           images: normalizeImages(data.images, data.imageUrl, data.thumbnailUrl),
+          files: Array.isArray(data.files) ? data.files : undefined,
+          documentDate: normalizeTimestamp(data.documentDate),
           expirationDate: normalizeTimestamp(data.expirationDate) ?? new Date(),
           createdAt: normalizeTimestamp(data.createdAt) ?? new Date(),
           updatedAt: normalizeTimestamp(data.updatedAt) ?? new Date(),
@@ -108,7 +110,7 @@ export async function confirmDocumentRenewal(
 }
 
 export async function deleteDocument(id: string): Promise<void> {
-  // Images first: the storage rules look the item up to decide who may delete.
+  // Photos and PDFs first: the storage rules look the item up to decide who may delete.
   await deleteEntityImages('documents', id);
   await deleteDoc(doc(db, DOCUMENTS_COLLECTION, id));
   void logEvent('item_deleted', { itemCategory: 'document', itemId: id });

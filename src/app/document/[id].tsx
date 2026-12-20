@@ -3,14 +3,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { DocumentRenewalPrompt } from '@/components/redeemy/DocumentRenewalPrompt';
+import { FileList } from '@/components/redeemy/FileList';
 import { HeroCard } from '@/components/redeemy/HeroCard';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
-import { documentNeedsRenewal, getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
+import { documentTypeInfo } from '@/constants/documentTypes';
+import { documentNeedsRenewal, getDocumentDate, getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
 import { exitScreen } from '@/lib/exitScreen';
 import { expiryBadge } from '@/lib/expiryBadge';
 import { deleteDocument } from '@/lib/firestoreDocuments';
 import { formatDate } from '@/lib/formatDate';
+import { openFile } from '@/lib/openFile';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
@@ -24,6 +27,9 @@ export default function DocumentDetailScreen() {
   if (!document) return <MissingItem feature="documents" message={t('document.notFound')} />;
   const typeLabel = getDocumentTypeLabel(document, t);
   const expirationDate = getDocumentExpirationDate(document);
+  const documentDate = getDocumentDate(document);
+  const { date: dateKind } = documentTypeInfo(document.type);
+  const files = document.files ?? [];
 
   return (
     <DetailScreen
@@ -47,10 +53,22 @@ export default function DocumentDetailScreen() {
       {documentNeedsRenewal(document) && (
         <DocumentRenewalPrompt document={document} onResolved={() => exitScreen('/(tabs)/documents')} />
       )}
+      <FileList files={files.map((file) => ({ type: 'existing', file }))} onOpen={(index) => void openFile(files[index].url)} />
       <DetailCard>
+        {documentDate && (
+          <DetailRow
+            icon="calendar-clear-outline"
+            label={t(`addDocument.date.${dateKind ?? 'issued'}.summary`)}
+            value={formatDate(documentDate, dateFormat)}
+          />
+        )}
         {/* Without an expiry the badge above already says so */}
         {expirationDate && (
-          <DetailRow icon="calendar-outline" label={t('document.detail.expiration')} value={formatDate(expirationDate, dateFormat)} />
+          <DetailRow
+            icon="calendar-outline"
+            label={t(dateKind === 'start' ? 'addDocument.summary.contractEnd' : 'document.detail.expiration')}
+            value={formatDate(expirationDate, dateFormat)}
+          />
         )}
         {!!document.notes && <NotesRow label={t('document.detail.notes')} notes={document.notes} />}
       </DetailCard>

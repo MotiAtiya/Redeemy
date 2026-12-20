@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { DOCUMENT_TYPE_ICONS } from '@/constants/documentTypeIcons';
+import { documentTypeInfo } from '@/constants/documentTypes';
 import { getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
 import { expiryBadge } from '@/lib/expiryBadge';
 import type { Document } from '@/types/documentTypes';
@@ -15,8 +15,8 @@ export function DocumentCard({ document, onPress }: Props) {
   return (
     <ItemCard
       item={document}
-      icon={DOCUMENT_TYPE_ICONS[document.type]}
-      photoUrl={document.images?.[0]?.thumbnailUrl ?? document.thumbnailUrl}
+      icon={documentTypeInfo(document.type).icon}
+      photoUrl={document.images?.[0]?.thumbnailUrl ?? document.thumbnailUrl ?? document.files?.find((f) => f.thumbnailUrl)?.thumbnailUrl}
       title={getDocumentTypeLabel(document, t)}
       subtitle={document.ownerName}
       badge={expiryBadge(getDocumentExpirationDate(document), t)}

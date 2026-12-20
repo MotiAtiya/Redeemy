@@ -437,7 +437,11 @@
       "body_one": "{{name}}: expires tomorrow",
       "body_other": "{{name}}: expires in {{count}} days",
       "lastDayTitle": "Document expires today",
-      "lastDayBody": "{{name}}: expires today"
+      "lastDayBody": "{{name}}: expires today",
+      "early": {
+        "passport": "{{name}}: expires in six months. Many countries only let in passports valid for six more months, so renew it before your next flight.",
+        "rental_contract": "{{name}}: the lease ends in 3 months. Time to decide whether to extend, and to give notice in time."
+      }
     },
     "subscription": {
       "renewsTitle": "Subscription renewing soon",
@@ -1083,33 +1087,114 @@
     },
     "noResults": "No documents found",
     "types": {
-      "id_card": "ID Card",
-      "license": "License",
+      "id_card": "ID card",
       "passport": "Passport",
+      "visa": "Visa / entry permit",
+      "birth_certificate": "Birth certificate",
+      "marriage_certificate": "Marriage certificate",
+      "population_registry": "Population registry extract",
+      "firearm_license": "Firearm licence",
+      "driving_license": "Driver's licence",
+      "vehicle_license": "Vehicle registration",
+      "car_insurance": "Car insurance",
+      "license": "Licence",
+      "rental_contract": "Rental contract",
+      "property_deed": "Property deed / purchase contract",
+      "mortgage": "Mortgage",
+      "bank_account_letter": "Bank account confirmation",
+      "payslip": "Payslip",
+      "form_106": "Form 106 (annual salary statement)",
+      "pension_report": "Pension / savings fund report",
+      "tax_assessment": "Tax assessment / refund",
+      "health_insurance": "Health insurance",
+      "life_insurance": "Life insurance",
+      "home_insurance": "Home insurance",
+      "travel_insurance": "Travel insurance",
       "insurance": "Insurance",
+      "vaccination_record": "Vaccination record",
+      "medical_summary": "Medical summary",
+      "prescription": "Prescription",
+      "disability_card": "Disability card / parking permit",
+      "diploma": "High-school diploma",
+      "degree": "Degree / certificate",
+      "professional_license": "Professional licence",
+      "employment_contract": "Employment contract",
+      "military_discharge": "Military discharge certificate",
       "other": "Other"
+    },
+    "typeChoices": {
+      "insurance": "Other insurance",
+      "license": "Licence (other)"
+    },
+    "categories": {
+      "identity": "Identity & family",
+      "vehicle": "Vehicle",
+      "home": "Home",
+      "finance": "Money & taxes",
+      "insurance": "Insurance",
+      "health": "Health",
+      "career": "Education & work",
+      "other": "Other"
+    },
+    "categoryExamples": {
+      "identity": "ID card, passport, visa, birth certificate, firearm licence",
+      "vehicle": "Driver's licence, registration, car insurance",
+      "home": "Rental contract, property deed, mortgage",
+      "finance": "Bank confirmation, payslips, Form 106, pension",
+      "insurance": "Health, life, home, travel",
+      "health": "Vaccinations, medical summaries, prescriptions",
+      "career": "Diploma, degree, professional licence, employment contract, discharge",
+      "other": "Any other document, named by you"
     }
   },
   "addDocument": {
     "title": "Add Document",
     "titleEdit": "Edit Document",
     "step": {
-      "type": "What type of document?",
+      "category": "What kind of document?",
+      "type": "Which document?",
       "customType": "What would you like to call it?",
-      "owner": "Whose document?",
-      "expiration": "When does it expire?",
       "photo": "Photograph the document",
+      "files": "Photograph the document or attach a PDF",
       "summary": "Everything look good?"
     },
     "customTypePlaceholder": "Document name",
-    "ownerPlaceholder": "The name on the document",
     "typeDetail": {
       "label": "Detail",
       "placeholder": {
         "id_card": "e.g. Biometric",
-        "license": "e.g. Driver's, Firearm",
         "passport": "e.g. Israeli, American",
-        "insurance": "e.g. Car, Life, Home",
+        "visa": "e.g. US ESTA",
+        "birth_certificate": "e.g. notarized copy",
+        "marriage_certificate": "e.g. civil marriage",
+        "population_registry": "e.g. with address history",
+        "firearm_license": "e.g. private handgun",
+        "driving_license": "e.g. class B, motorcycle",
+        "vehicle_license": "e.g. annual inspection",
+        "car_insurance": "e.g. compulsory, comprehensive",
+        "license": "e.g. Driver's, Firearm",
+        "rental_contract": "e.g. with an option for another year",
+        "property_deed": "e.g. land registry extract",
+        "mortgage": "e.g. the bank",
+        "bank_account_letter": "e.g. bank and account number",
+        "payslip": "e.g. March 2026",
+        "form_106": "e.g. 2025, employer",
+        "pension_report": "e.g. 2025 annual report",
+        "tax_assessment": "e.g. 2025",
+        "health_insurance": "e.g. supplementary, private",
+        "life_insurance": "e.g. term, mortgage",
+        "home_insurance": "e.g. building and contents",
+        "travel_insurance": "e.g. trip to Thailand",
+        "insurance": "e.g. pet, phone",
+        "vaccination_record": "e.g. child's record",
+        "medical_summary": "e.g. discharge letter, blood test",
+        "prescription": "e.g. repeat prescription, glasses",
+        "disability_card": "e.g. parking permit",
+        "diploma": "e.g. certificate and grades",
+        "degree": "e.g. bachelor's, course",
+        "professional_license": "e.g. lawyer, electrician",
+        "employment_contract": "e.g. employer",
+        "military_discharge": "e.g. IDF, national service",
         "other": "e.g. additional details"
       }
     },
@@ -1117,8 +1202,45 @@
     "summary": {
       "type": "Type",
       "owner": "Owner",
-      "expiration": "Expires"
-    }
+      "expiration": "Expires",
+      "contractEnd": "Ends",
+      "attachments": "Photos and files"
+    },
+    "owner": {
+      "person": {
+        "title": "Whose document?",
+        "placeholder": "The name on the document",
+        "summary": "Owner"
+      },
+      "vehicle": {
+        "title": "Which car?",
+        "placeholder": "e.g. Mazda 3 or the plate number",
+        "summary": "Car"
+      },
+      "property": {
+        "title": "Which property?",
+        "placeholder": "e.g. 5 Herzl St, Tel Aviv",
+        "summary": "Property"
+      }
+    },
+    "date": {
+      "start": {
+        "title": "When did it start?",
+        "summary": "Start"
+      },
+      "issued": {
+        "title": "When was it issued?",
+        "summary": "Issued"
+      },
+      "optional": "Optional",
+      "clear": "Remove the date",
+      "skip": "Continue without a date"
+    },
+    "expiration": {
+      "document": "When does it expire?",
+      "contract": "When does it end?"
+    },
+    "continueWithoutFile": "Continue without a file"
   },
   "document": {
     "notFound": "Document not found",
@@ -1187,5 +1309,19 @@
     "hint": "Pinch or double-tap to zoom",
     "validUntil": "Valid until {{date}}",
     "open": "open full screen"
+  },
+  "files": {
+    "title": "PDF files",
+    "add": "Attach a PDF",
+    "hint": "Up to 3 files, 10MB each",
+    "pages_one": "1 page",
+    "pages_other": "{{count}} pages",
+    "encrypted": "Password protected",
+    "open": "Open {{name}}",
+    "remove": "Remove {{name}}",
+    "cannotAdd": "Some files were not attached",
+    "tooLarge": "A file is larger than 10MB. Try compressing it, or attach only the pages you need.",
+    "notPdf": "Only PDF files can be attached. Add a picture with the photo button.",
+    "uploadFailed": "The document was saved, but the PDF upload failed. You can add it by editing."
   }
 }

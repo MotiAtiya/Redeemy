@@ -9,7 +9,7 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // {collection}/{itemId}/{fileName}, e.g. credits/abc/0_full.jpg
+    // {collection}/{itemId}/{fileName}, e.g. credits/abc/0_full.jpg or documents/abc/x.pdf
     match /{itemType}/{itemId}/{fileName} {
       function isImageFolder() {
         return itemType in ['credits', 'warranties', 'documents'];
@@ -37,10 +37,22 @@ service firebase.storage {
 
       allow read: if isOwner() || isRelative();
 
-      // Relatives can edit each other's items, photos included
-      allow create, update: if (isOwner() || isRelative())
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType == 'image/jpeg';
+      // A photo (or the picture of a PDF's first page): a JPEG under 5 MB
+      function isPhoto() {
+        return request.resource.size < 5 * 1024 * 1024
+          && request.resource.contentType == 'image/jpeg';
+      }
+
+      // A document may also have PDFs, up to 10 MB each
+      function isDocumentPdf() {
+        return itemType == 'documents'
+          && fileName.matches('.*[.]pdf')
+          && request.resource.size <= 10 * 1024 * 1024
+          && request.resource.contentType == 'application/pdf';
+      }
+
+      // Relatives can edit each other's items, photos and PDFs included
+      allow create, update: if (isOwner() || isRelative()) && (isPhoto() || isDocumentPdf());
 
       // Same people who can delete the item itself
       allow delete: if isOwner() || isFamilyAdmin();
