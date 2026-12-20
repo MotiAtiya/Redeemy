@@ -105,6 +105,7 @@ Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion 
 
 - `npm run build:web` (`scripts/build-vercel.mjs`) builds the site and the daily job into `.vercel/output`.
 - `server/sendReminders.ts` runs once a day, reuses `computeReminders` in Israel time, and sends through `web-push` to the browsers in `pushSubscriptions`. `public/sw.js` shows the notification; it caches nothing.
+- The site is https://redeemy.vercel.app (Vercel project `redeemy`). Every push to its production branch, `web-version`, deploys it. After merging to `main`, change the production branch in Vercel.
 - On iPhone, push works only after the site was added to the home screen. The hour setting applies to phones only.
 - Server settings: `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `CRON_SECRET`, `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` (the site's own URL).
 
