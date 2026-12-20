@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,12 +15,10 @@ import { useTranslation } from 'react-i18next';
 import { CreditCard } from '@/components/redeemy/CreditCard';
 import { SearchBar } from '@/components/redeemy/SearchBar';
 import { EmptyState } from '@/components/redeemy/EmptyState';
-import { subscribeToCredits } from '@/lib/firestoreCredits';
 import { sortCreditsHome, filterActiveCredits, type HomeSortKey } from '@/lib/creditUtils';
-import { useAuthStore } from '@/stores/authStore';
 import { useCreditsStore } from '@/stores/creditsStore';
-import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useListFilter } from '@/hooks/useListFilter';
 import { CreditStatus } from '@/types/creditTypes';
 import type { AppColors } from '@/constants/colors';
 
@@ -113,34 +111,23 @@ export default function CreditsScreen() {
     { key: 'createdAt',  label: t('credits.sort.recent')     },
   ];
 
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const familyId = useSettingsStore((s) => s.familyId);
   const credits = useCreditsStore((s) => s.credits);
   const isLoading = useCreditsStore((s) => s.isLoading);
   const searchQuery = useCreditsStore((s) => s.searchQuery);
   const setSearchQuery = useCreditsStore((s) => s.setSearchQuery);
-  const setLoading = useCreditsStore((s) => s.setLoading);
 
   const [sortKey, setSortKey] = useState<SortKey>('expiration');
   const [showSortMenu, setShowSortMenu] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-
-
-  useEffect(() => {
-    if (!currentUser?.uid) return;
-    setLoading(true);
-    const unsubscribe = subscribeToCredits(currentUser.uid, familyId);
-    return unsubscribe;
-  }, [currentUser?.uid, familyId, setLoading]);
-
-  const filteredCredits = useMemo(
-    () => sortCreditsHome(filterActiveCredits(credits, searchQuery, selectedCategory), sortKey),
-    [credits, searchQuery, sortKey, selectedCategory]
-  );
 
   const availableCategories = useMemo(
     () => [...new Set(credits.filter((c) => c.status === CreditStatus.ACTIVE).map((c) => c.category))],
     [credits]
+  );
+  const [selectedCategory, toggleCategory] = useListFilter(availableCategories);
+
+  const filteredCredits = useMemo(
+    () => sortCreditsHome(filterActiveCredits(credits, searchQuery, selectedCategory), sortKey),
+    [credits, searchQuery, sortKey, selectedCategory]
   );
 
   function openAddCredit() { router.push('/add-credit'); }
@@ -222,7 +209,7 @@ export default function CreditsScreen() {
                 <TouchableOpacity
                   key={item ?? 'all'}
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setSelectedCategory(isActive ? null : item)}
+                  onPress={() => toggleCategory(item)}
                 >
                   <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                     {item != null ? t('category.' + item) : t('credits.filter.all')}
@@ -259,7 +246,7 @@ export default function CreditsScreen() {
         style={styles.fab}
         onPress={openAddCredit}
         accessibilityRole="button"
-        accessibilityLabel="Add credit"
+        accessibilityLabel={t('credits.empty.action')}
       >
         <Ionicons name="add" size={28} color="#FFFFFF" />
       </TouchableOpacity>

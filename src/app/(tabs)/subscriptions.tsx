@@ -17,7 +17,9 @@ import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useListFilter } from '@/hooks/useListFilter';
 import { formatMultiCurrencyTotal } from '@/lib/formatCurrency';
+import { matchesSearch } from '@/lib/search';
 import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
 import { daysUntilBilling, computeMonthlyTotalByCurrency, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
@@ -126,7 +128,6 @@ export default function SubscriptionsScreen() {
   const [sortOption, setSortOption] = useState<SortOption>('billingDate');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const SORT_OPTIONS: { key: SortOption; label: string }[] = [
     { key: 'billingDate', label: t('subscriptions.sort.billingDate') },
@@ -148,26 +149,23 @@ export default function SubscriptionsScreen() {
       return 0;
     });
   }, [activeSubscriptions]);
+  const [selectedCategory, toggleCategory] = useListFilter(availableCategories);
 
   const monthlyTotalByCurrency = useMemo(
     () => computeMonthlyTotalByCurrency(activeSubscriptions),
     [activeSubscriptions]
   );
 
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return sortSubscriptions(
-      activeSubscriptions.filter((s) => {
-        if (selectedCategory && s.category !== selectedCategory) return false;
-        if (!q) return true;
-        return (
-          s.serviceName.toLowerCase().includes(q) ||
-          (s.notes ?? '').toLowerCase().includes(q)
-        );
-      }),
+  const filtered = useMemo(
+    () => sortSubscriptions(
+      activeSubscriptions.filter((s) =>
+        (!selectedCategory || s.category === selectedCategory) &&
+        matchesSearch(searchQuery, [s.serviceName, s.notes])
+      ),
       sortOption
-    );
-  }, [activeSubscriptions, searchQuery, selectedCategory, sortOption]);
+    ),
+    [activeSubscriptions, searchQuery, selectedCategory, sortOption]
+  );
 
   const totalFormatted = formatMultiCurrencyTotal(monthlyTotalByCurrency, currencySymbols);
 
@@ -245,7 +243,7 @@ export default function SubscriptionsScreen() {
                 <TouchableOpacity
                   key={item ?? 'all'}
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setSelectedCategory(isActive ? null : item)}
+                  onPress={() => toggleCategory(item)}
                 >
                   <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                     {catMeta ? t('subscriptions.category.' + catMeta.id) : t('subscriptions.filter.all')}

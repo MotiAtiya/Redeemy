@@ -35,7 +35,8 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { type DocumentType } from '@/types/documentTypes';
 import { downloadImageToLibrary } from '@/lib/imageDownload';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { normalizeTimestampOrNow } from '@/lib/dateUtils';
+import { getDocumentTypeLabel } from '@/lib/documentUtils';
 
 
 function makeStyles(colors: AppColors) {
@@ -89,7 +90,7 @@ export default function DocumentDetailScreen() {
     setShowActionSheet(false);
     Alert.alert(
       t('document.delete.title'),
-      t('document.delete.message', { name: t(`documents.types.${document!.type}`) }),
+      t('document.delete.message', { name: getDocumentTypeLabel(document!, t) }),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -134,12 +135,7 @@ export default function DocumentDetailScreen() {
     setShowActionSheet(false);
   }
 
-  const baseTypeLabel = document.type === 'other' && document.customTypeName
-    ? document.customTypeName
-    : t(`documents.types.${document.type}`);
-  const typeLabel = document.typeDetail
-    ? `${baseTypeLabel} (${document.typeDetail})`
-    : baseTypeLabel;
+  const typeLabel = getDocumentTypeLabel(document, t);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>

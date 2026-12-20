@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseAmountToAgot } from '@/lib/formatCurrency';
 import { CreditStatus } from '@/types/creditTypes';
 
 // ---------------------------------------------------------------------------
@@ -17,10 +18,10 @@ export const CreditSchema = z.object({
   amountInput: z
     .string()
     .min(1, 'Amount is required')
-    .refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) > 0, {
+    .refine((v) => !isNaN(parseAmountToAgot(v)), {
       message: 'Amount must be a positive number',
     })
-    .transform((v) => Math.round(parseFloat(v) * 100)), // → agot integer
+    .transform(parseAmountToAgot), // → agot integer
 
   category: z.string().min(1, 'Category is required'),
 

@@ -26,7 +26,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { deleteOccasion } from '@/lib/firestoreOccasions';
-import { daysUntilNextOccurrence, nextOccurrenceDate } from '@/lib/hebrewDate';
+import { daysUntilOccasion, formatOccasionHebrewDate, getNextOccasionDate, getOccasionYears } from '@/lib/hebrewDate';
 import { formatDate } from '@/lib/formatDate';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { type OccasionType } from '@/types/occasionTypes';
@@ -79,9 +79,9 @@ export default function OccasionDetailScreen() {
 
   const eventDate = normalizeTimestampOrNow(occasion.eventDate);
 
-  const days = daysUntilNextOccurrence(eventDate, occasion.useHebrewDate, occasion.hebrewDay, occasion.hebrewMonth);
-  const nextDate = nextOccurrenceDate(eventDate, occasion.useHebrewDate, occasion.hebrewDay, occasion.hebrewMonth);
-  const yearsCount = nextDate.getFullYear() - eventDate.getFullYear();
+  const days = daysUntilOccasion(occasion);
+  const nextDate = getNextOccasionDate(occasion);
+  const yearsCount = getOccasionYears(occasion);
 
   const displayName = occasion.nameNote
     ? `${occasion.name} (${occasion.nameNote})`
@@ -186,11 +186,11 @@ export default function OccasionDetailScreen() {
             value={formatDate(eventDate, dateFormat)}
             showSeparator={occasion.useHebrewDate}
           />
-          {occasion.useHebrewDate && !!occasion.hebrewDateStr && (
+          {occasion.useHebrewDate && (
             <DetailRow
               icon="star-outline"
               label={t('occasion.detail.hebrewDate')}
-              value={occasion.hebrewDateStr}
+              value={formatOccasionHebrewDate(occasion)}
               showSeparator={!!occasion.notes}
             />
           )}

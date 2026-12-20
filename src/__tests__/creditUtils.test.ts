@@ -278,3 +278,20 @@ describe('dateRangeStart', () => {
     expect(diffDays).toBeLessThan(95);
   });
 });
+
+describe('dateRangeStart — last3Months at a month end', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('goes back to the last day of February, not into March', () => {
+    jest.useFakeTimers({ now: new Date(2026, 4, 31, 12) });
+    expect(dateRangeStart('last3Months')).toEqual(new Date(2026, 1, 28));
+  });
+});
+
+describe('search with spaces around the text', () => {
+  it('finds the store', () => {
+    const credits = [makeCredit({ id: 'z', storeName: 'Zara' })];
+    expect(filterActiveCredits(credits, 'zara ', null)).toHaveLength(1);
+    expect(filterActiveCredits(credits, ' ', null)).toHaveLength(1);
+  });
+});

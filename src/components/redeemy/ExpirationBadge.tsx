@@ -1,17 +1,12 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { calendarDaysUntil, splitDaysLeft } from '@/lib/dateUtils';
 import type { AppColors } from '@/constants/colors';
 import type { TFunction } from 'i18next';
 
 interface Props {
   expirationDate?: Date;
-}
-
-function getDaysRemaining(expirationDate: Date): number {
-  const now = new Date();
-  const msPerDay = 1000 * 60 * 60 * 24;
-  return Math.ceil((expirationDate.getTime() - now.getTime()) / msPerDay);
 }
 
 export function computeExpiryBadge(
@@ -22,7 +17,7 @@ export function computeExpiryBadge(
   if (!expirationDate) {
     return { text: t('badge.noExpiry'), color: colors.urgencyGreen, bgColor: colors.urgencyGreenSurface };
   }
-  const days = getDaysRemaining(expirationDate);
+  const days = calendarDaysUntil(expirationDate);
 
   let color: string;
   let bgColor: string;
@@ -37,27 +32,17 @@ export function computeExpiryBadge(
     bgColor = colors.urgencyGreenSurface;
   }
 
-  let text: string;
-  if (days < 0) {
-    text = t('badge.expired');
-  } else if (days === 0) {
-    text = t('badge.today');
-  } else if (days === 1) {
-    text = t('badge.oneDay');
-  } else if (days < 7) {
-    text = t('badge.days', { days });
-  } else if (days < 30) {
-    const weeks = Math.ceil(days / 7);
-    text = weeks === 1 ? t('badge.oneWeek') : t('badge.weeks', { weeks });
-  } else if (days < 365) {
-    const months = Math.ceil(days / 30);
-    text = months === 1 ? t('badge.oneMonth') : t('badge.months', { months });
-  } else {
-    const years = Math.ceil(days / 365);
-    text = years === 1 ? t('badge.oneYear') : t('badge.years', { years });
-  }
+  return { text: getTimeLeftText(days, t), color, bgColor };
+}
 
-  return { text, color, bgColor };
+function getTimeLeftText(days: number, t: TFunction): string {
+  if (days < 0) return t('badge.expired');
+  if (days === 0) return t('badge.today');
+  if (days < 7) return t('badge.days', { count: days });
+  const { weeks, months } = splitDaysLeft(days);
+  if (months === 0) return t('badge.weeks', { count: weeks });
+  if (months < 12) return t('badge.months', { count: months });
+  return t('badge.years', { count: Math.floor(months / 12) });
 }
 
 export function ExpirationBadge({ expirationDate }: Props) {

@@ -18,6 +18,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { addYears } from '@/lib/dateUtils';
 import { formatDate } from '@/lib/formatDate';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { Document } from '@/types/documentTypes';
@@ -53,11 +54,7 @@ export function DocumentRenewalPrompt({ document, onResolved }: Props) {
   const [showPicker, setShowPicker] = useState(false);
   // Default the picker to one year from today as a sensible starting point —
   // most documents (license, passport) renew for at least a year.
-  const [pickedDate, setPickedDate] = useState<Date>(() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d;
-  });
+  const [pickedDate, setPickedDate] = useState<Date>(() => addYears(new Date(), 1));
 
   function handleRenewPress() {
     setShowPicker(true);

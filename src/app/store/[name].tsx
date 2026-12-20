@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { CreditCard } from '@/components/redeemy/CreditCard';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
-import { formatMultiCurrencyTotal } from '@/lib/formatCurrency';
+import { formatMultiCurrencyTotal, sumByCurrency } from '@/lib/formatCurrency';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { AppColors } from '@/constants/colors';
@@ -76,12 +76,7 @@ export default function StoreDetailScreen() {
         const bDate = b.redeemedAt ? new Date(b.redeemedAt as Date).getTime() : 0;
         return bDate - aDate;
       });
-    const totalByCurrency: Partial<Record<string, number>> = {};
-    for (const c of active) {
-      const code = c.currency ?? 'ILS';
-      totalByCurrency[code] = (totalByCurrency[code] ?? 0) + c.amount;
-    }
-    return { active, redeemed, totalByCurrency };
+    return { active, redeemed, totalByCurrency: sumByCurrency(active) };
   }, [credits, name]);
 
   const sections = useMemo(() => {

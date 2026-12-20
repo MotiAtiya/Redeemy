@@ -39,6 +39,8 @@ import {
   daysUntilBilling,
   normalizeToMonthlyAgorot,
   subscriptionNeedsRenewalConfirmation,
+  getRegularAmountAgorot,
+  isSpecialPeriodActive,
 } from '@/lib/subscriptionUtils';
 import type { AppColors } from '@/constants/colors';
 import { normalizeTimestampOrNow } from "@/lib/dateUtils";
@@ -135,6 +137,9 @@ export default function SubscriptionDetailScreen() {
   );
 
   const isCancelled = sub?.status === SubscriptionStatus.CANCELLED;
+  const hasEnded = isCancelled || sub?.status === SubscriptionStatus.EXPIRED;
+  // The next date is unknown until the user answers "did you renew?"
+  const awaitingRenewal = !!sub && subscriptionNeedsRenewalConfirmation(sub);
   const nextBillingDate = sub ? getNextBillingDate(sub) : null;
   const daysLeft = sub ? daysUntilBilling(sub) : 0;
 
@@ -227,7 +232,7 @@ export default function SubscriptionDetailScreen() {
   const trialEndsDate = sub?.trialEndsDate
     ? (normalizeTimestampOrNow(sub.trialEndsDate))
     : null;
-  const specialPeriodActive = trialEndsDate ? trialEndsDate > new Date() : false;
+  const specialPeriodActive = !!sub && isSpecialPeriodActive(sub);
 
   const registrationDate = sub?.registrationDate
     ? (normalizeTimestampOrNow(sub.registrationDate))
@@ -240,7 +245,7 @@ export default function SubscriptionDetailScreen() {
   const familyCreatorName = sub?.familyId && sub.createdBy !== currentUid ? (sub.createdByName ?? null) : null;
 
   function getHeroBadgeProps(): { text: string; color: string; bgColor: string } | null {
-    if (isCancelled) return null;
+    if (hasEnded || awaitingRenewal) return null;
     if (sub?.isFree) return { text: t('subscription.detail.free'), color: colors.urgencyGreen, bgColor: colors.urgencyGreenSurface };
     const text = getNextBillingText();
     if (daysLeft === 0 || daysLeft <= 7) return { text, color: colors.urgencyRed, bgColor: colors.urgencyRedSurface };
@@ -251,8 +256,7 @@ export default function SubscriptionDetailScreen() {
   function getBillingText(): string {
     const s = sub!;
     if (s.isFree) return t('subscription.detail.free');
-    const isTrial = s.specialPeriodType === 'trial' || s.isFreeTrial;
-    const regularAgorot = isTrial ? (s.priceAfterTrialAgorot ?? 0) : s.amountAgorot;
+    const regularAgorot = getRegularAmountAgorot(s);
     const amount = formatCurrency(regularAgorot, symbol);
     if (s.billingCycle === SubscriptionBillingCycle.MONTHLY) {
       return t('subscription.detail.monthlyAmount', { amount });
@@ -276,7 +280,7 @@ export default function SubscriptionDetailScreen() {
     if (daysLeft === 1) return t('subscription.detail.tomorrow');
     if (s.billingCycle === SubscriptionBillingCycle.ANNUAL) {
       const dateStr = nextBillingDate ? formatDate(nextBillingDate, dateFormat) : '';
-      return t('subscription.detail.annualRenewal', { date: dateStr, days: daysLeft });
+      return t('subscription.detail.annualRenewal', { date: dateStr, count: daysLeft, days: daysLeft });
     }
     return t('subscription.detail.inDays', { count: daysLeft });
   }
@@ -306,7 +310,7 @@ export default function SubscriptionDetailScreen() {
         </HeroCard>
 
         {/* Manual-renewal prompt — only when annual + manual + active + nextBillingDate < today */}
-        {subscriptionNeedsRenewalConfirmation(sub) && (
+        {awaitingRenewal && (
           <SubscriptionRenewalPrompt
             subscription={sub}
             onResolved={() => router.back()}
@@ -349,12 +353,14 @@ export default function SubscriptionDetailScreen() {
           )}
 
           {/* Next billing */}
-          <DetailRow
-            icon="calendar-outline"
-            label={t('subscription.detail.nextBilling')}
-            value={getNextBillingText()}
-            showSeparator
-          />
+          {!sub.isFree && !hasEnded && !awaitingRenewal && (
+            <DetailRow
+              icon="calendar-outline"
+              label={t('subscription.detail.nextBilling')}
+              value={getNextBillingText()}
+              showSeparator
+            />
+          )}
 
           {/* Billing day of month (monthly only) */}
           {sub.billingCycle === SubscriptionBillingCycle.MONTHLY && !sub.isFree && !!sub.billingDayOfMonth && (
@@ -372,6 +378,7 @@ export default function SubscriptionDetailScreen() {
               icon="lock-closed-outline"
               label={t('subscription.detail.commitmentLabel')}
               value={t('subscription.detail.commitment', {
+                count: sub.commitmentMonths,
                 months: sub.commitmentMonths,
                 date: formatDate(commitmentEndDate, dateFormat),
               })}
@@ -436,11 +443,15 @@ export default function SubscriptionDetailScreen() {
 
       {/* Footer */}
       <View style={styles.footer}>
-        {isCancelled ? (
+        {hasEnded ? (
           <View style={styles.cancelledBanner}>
             <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
             <Text style={styles.cancelledBannerText}>
-              {sub.cancelledAt
+              {!isCancelled
+                ? sub.expiredAt
+                  ? t('subscriptionCard.expiredOn', { date: formatDate(normalizeTimestampOrNow(sub.expiredAt), dateFormat) })
+                  : t('subscriptionCard.expired')
+                : sub.cancelledAt
                 ? t('subscription.cancelledBanner', {
                     date: formatDate(
                       normalizeTimestampOrNow(sub.cancelledAt),

@@ -10,7 +10,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { type Document } from '@/types/documentTypes';
 import { DOCUMENT_TYPE_ICONS } from '@/constants/documentTypeIcons';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
 
 function makeStyles(colors: AppColors) {
   return StyleSheet.create({
@@ -47,14 +47,9 @@ export function DocumentCard({ document, onPress }: Props) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
-  const expirationDate = normalizeTimestampOrNow(document.expirationDate);
+  const expirationDate = getDocumentExpirationDate(document);
 
-  const baseTypeLabel = document.type === 'other' && document.customTypeName
-    ? document.customTypeName
-    : t(`documents.types.${document.type}`);
-  const typeLabel = document.typeDetail
-    ? `${baseTypeLabel} (${document.typeDetail})`
-    : baseTypeLabel;
+  const typeLabel = getDocumentTypeLabel(document, t);
 
   return (
     <BaseCard onPress={onPress} accessibilityLabel={`${typeLabel} — ${document.ownerName}`}>

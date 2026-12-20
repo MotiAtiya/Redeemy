@@ -1,3 +1,7 @@
+// Dates are tested in the users' time zone. Run with TZ=America/Los_Angeles (or any
+// other) to check the same tests elsewhere.
+process.env.TZ ??= 'Asia/Jerusalem';
+
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',

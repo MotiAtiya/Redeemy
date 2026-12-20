@@ -5,10 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { BaseCard } from './BaseCard';
 import { MemberAvatarOverlay } from './MemberAvatarOverlay';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { daysUntilNextOccurrence, nextOccurrenceDate } from '@/lib/hebrewDate';
+import { daysUntilOccasion, getOccasionYears } from '@/lib/hebrewDate';
 import { type Occasion, type OccasionType } from '@/types/occasionTypes';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -89,12 +88,8 @@ export function OccasionCard({ occasion, onPress }: Props) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
-  const eventDate = normalizeTimestampOrNow(occasion.eventDate);
-
-  const days = useMemo(
-    () => daysUntilNextOccurrence(eventDate, occasion.useHebrewDate, occasion.hebrewDay, occasion.hebrewMonth),
-    [eventDate, occasion.useHebrewDate, occasion.hebrewDay, occasion.hebrewMonth]
-  );
+  const days = useMemo(() => daysUntilOccasion(occasion), [occasion]);
+  const yearsCount = useMemo(() => getOccasionYears(occasion), [occasion]);
 
   const displayName = occasion.nameNote
     ? `${occasion.name} (${occasion.nameNote})`
@@ -108,12 +103,6 @@ export function OccasionCard({ occasion, onPress }: Props) {
       case 'other': return t('occasions.heroTitle.other', { label: occasion.customLabel ?? '', name: displayName });
     }
   })();
-
-  const nextDate = useMemo(
-    () => nextOccurrenceDate(eventDate, occasion.useHebrewDate, occasion.hebrewDay, occasion.hebrewMonth),
-    [eventDate, occasion.useHebrewDate, occasion.hebrewDay, occasion.hebrewMonth]
-  );
-  const yearsCount = nextDate.getFullYear() - eventDate.getFullYear();
 
   const subtitle = yearsCount > 0
     ? t('occasions.yearsCount', { count: yearsCount })

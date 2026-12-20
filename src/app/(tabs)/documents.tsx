@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,13 +15,12 @@ import { DocumentCard } from '@/components/redeemy/DocumentCard';
 import { SearchBar } from '@/components/redeemy/SearchBar';
 import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useDocumentsStore } from '@/stores/documentsStore';
-import { useAuthStore } from '@/stores/authStore';
-import { useSettingsStore } from '@/stores/settingsStore';
-import { subscribeToDocuments } from '@/lib/firestoreDocuments';
+import { getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
+import { matchesSearch } from '@/lib/search';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useListFilter } from '@/hooks/useListFilter';
 import { type DocumentType } from '@/types/documentTypes';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
 
 type SortKey = 'expiration' | 'name' | 'type';
 
@@ -111,47 +110,28 @@ export default function DocumentsScreen() {
     { key: 'type',       label: t('documents.sort.type')       },
   ];
 
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const familyId = useSettingsStore((s) => s.familyId);
   const documents = useDocumentsStore((s) => s.documents);
+  const isLoading = useDocumentsStore((s) => s.isLoading);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState<DocumentType | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('expiration');
   const [showSortMenu, setShowSortMenu] = useState(false);
-
-  useEffect(() => {
-    if (!currentUser) return;
-    const unsub = subscribeToDocuments(currentUser.uid, familyId);
-    return unsub;
-  }, [currentUser, familyId]);
 
   const availableTypes = useMemo(
     () => TYPE_FILTERS.filter((type) => documents.some((d) => d.type === type)),
     [documents]
   );
+  const [selectedType, toggleType] = useListFilter(availableTypes);
 
   const filteredDocuments = useMemo(() => {
-    let list = documents;
+    const list = documents.filter((d) =>
+      (!selectedType || d.type === selectedType) &&
+      matchesSearch(searchQuery, [d.ownerName, getDocumentTypeLabel(d, t), d.notes])
+    );
 
-    if (selectedType) {
-      list = list.filter((d) => d.type === selectedType);
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter((d) =>
-        d.ownerName.toLowerCase().includes(q) ||
-        d.type.toLowerCase().includes(q)
-      );
-    }
-
-    return [...list].sort((a, b) => {
-      const dateA = normalizeTimestampOrNow(a.expirationDate);
-      const dateB = normalizeTimestampOrNow(b.expirationDate);
-
+    return list.sort((a, b) => {
       if (sortKey === 'expiration') {
-        return dateA.getTime() - dateB.getTime();
+        return getDocumentExpirationDate(a).getTime() - getDocumentExpirationDate(b).getTime();
       }
       if (sortKey === 'name') {
         return a.ownerName.localeCompare(b.ownerName, 'he');
@@ -159,9 +139,10 @@ export default function DocumentsScreen() {
       // type — alphabetical
       return a.type.localeCompare(b.type);
     });
-  }, [documents, searchQuery, selectedType, sortKey]);
+  }, [documents, searchQuery, selectedType, sortKey, t]);
 
   function renderEmpty() {
+    if (isLoading) return null;
     if (documents.length > 0) {
       return (
         <EmptyState
@@ -225,7 +206,7 @@ export default function DocumentsScreen() {
                 <TouchableOpacity
                   key={type ?? 'all'}
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setSelectedType(isActive ? null : type)}
+                  onPress={() => toggleType(type)}
                 >
                   <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                     {type ? t(`documents.types.${type}`) : t('documents.filter.all')}

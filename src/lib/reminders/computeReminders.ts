@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 import {
@@ -8,8 +9,9 @@ import {
 import type { Occasion } from '@/types/occasionTypes';
 import type { Document } from '@/types/documentTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
-import { normalizeTimestamp } from '@/lib/dateUtils';
-import { getNextGregorianOccurrences, getNextHebrewOccurrences } from '@/lib/hebrewDate';
+import { addMonths, normalizeTimestamp } from '@/lib/dateUtils';
+import { getDocumentTypeLabel } from '@/lib/documentUtils';
+import { getNextOccasionDates } from '@/lib/hebrewDate';
 
 /**
  * Single source of truth for every reminder in the app.
@@ -64,14 +66,6 @@ export interface Reminder {
 }
 
 const OCCURRENCES_AHEAD = 2;
-
-/** Adds months, clamped to the last day of the target month (31 Jan + 1 = 28/29 Feb). */
-function addMonthsClamped(date: Date, months: number): Date {
-  const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
-  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  target.setDate(Math.min(date.getDate(), lastDay));
-  return target;
-}
 
 /** Days before the end of a trial/discount: a week, or less for short day-based periods. */
 export function specialPeriodLeadDays(
@@ -154,8 +148,7 @@ export function computeReminders(
   for (const d of mine(items.documents)) {
     const expiry = normalizeTimestamp(d.expirationDate);
     if (!expiry) continue;
-    const type = d.type === 'other' && d.customTypeName ? d.customTypeName : t(`documents.types.${d.type}`);
-    const params = { name: `${type} — ${d.ownerName}` };
+    const params = { name: `${getDocumentTypeLabel(d, t as TFunction)} — ${d.ownerName}` };
     const url = `/document/${d.id}`;
     const days = settings.documentReminderDays;
     if (days > 0) {
@@ -184,8 +177,8 @@ export function computeReminders(
       const anchor = normalizeTimestamp(s.registrationDate) ?? normalizeTimestamp(s.createdAt);
       if (!anchor) continue;
       let n = 1;
-      while (at(addMonthsClamped(anchor, n * months)) <= now) n++;
-      add(`subscription:${s.id}:review`, at(addMonthsClamped(anchor, n * months)), t('reminders.subscription.reviewTitle'), t('reminders.subscription.reviewBody', { name }), url);
+      while (at(addMonths(anchor, n * months)) <= now) n++;
+      add(`subscription:${s.id}:review`, at(addMonths(anchor, n * months)), t('reminders.subscription.reviewTitle'), t('reminders.subscription.reviewBody', { name }), url);
       continue;
     }
 
@@ -201,23 +194,19 @@ export function computeReminders(
   }
 
   for (const o of mine(items.occasions)) {
-    const eventDate = normalizeTimestamp(o.eventDate);
-    if (!eventDate) continue;
-    const dates =
-      o.useHebrewDate && o.hebrewDay != null && o.hebrewMonth != null
-        ? getNextHebrewOccurrences(o.hebrewDay, o.hebrewMonth, OCCURRENCES_AHEAD)
-        : getNextGregorianOccurrences(eventDate.getMonth(), eventDate.getDate(), OCCURRENCES_AHEAD);
+    if (!normalizeTimestamp(o.eventDate)) continue;
     const name = o.nameNote ? `${o.name} (${o.nameNote})` : o.name;
     const title = t(`occasions.notification.${o.type}`, { name, label: o.customLabel ?? '' });
     const url = `/occasion/${o.id}`;
     const early = settings.occasionEarlyReminderDays;
-    for (const date of dates) {
-      const year = date.getFullYear();
+    for (const date of getNextOccasionDates(o, OCCURRENCES_AHEAD)) {
+      // The full date: a Hebrew date can fall twice in one Gregorian year
+      const when = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
       if (early > 0) {
-        add(`occasion:${o.id}:soon:${year}`, at(date, early), title, t('reminders.occasion.soonBody', { count: early }), url);
+        add(`occasion:${o.id}:soon:${when}`, at(date, early), title, t('reminders.occasion.soonBody', { count: early }), url);
       }
       if (settings.occasionOnDayAlert) {
-        add(`occasion:${o.id}:today:${year}`, at(date), title, t('reminders.occasion.todayBody'), url);
+        add(`occasion:${o.id}:today:${when}`, at(date), title, t('reminders.occasion.todayBody'), url);
       }
     }
   }

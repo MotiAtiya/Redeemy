@@ -10,7 +10,7 @@ import { formatDate } from '@/lib/formatDate';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { CATEGORIES } from '@/constants/categories';
 import { type Warranty } from '@/types/warrantyTypes';
-import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
+import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { AppColors } from '@/constants/colors';
 import { normalizeTimestampOrNow } from "@/lib/dateUtils";
@@ -66,10 +66,7 @@ export function WarrantyCard({ warranty, onPress, variant = 'active' }: Props) {
   const dateFormat = useSettingsStore((s) => s.dateFormat);
 
   const categoryMeta = CATEGORIES.find((c) => c.id === warranty.category);
-  const productLabel =
-    getWarrantyProductLabel(warranty.productType, i18n.language)
-    || warranty.productName
-    || '';
+  const productLabel = getWarrantyDisplayName(warranty, i18n.language);
   const dimmed = variant === 'closed' || variant === 'expired';
 
   const badgeDate = (() => {

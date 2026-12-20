@@ -35,7 +35,8 @@ import { formatDate } from '@/lib/formatDate';
 import { type DocumentType } from '@/types/documentTypes';
 import { DOCUMENT_TYPE_OPTIONS } from '@/constants/documentTypeIcons';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { addYears, normalizeTimestampOrNow } from '@/lib/dateUtils';
+import { getDocumentTypeLabel } from '@/lib/documentUtils';
 
 // ---------------------------------------------------------------------------
 // Steps
@@ -265,11 +266,7 @@ function AddDocumentForm() {
   const [docType, setDocType] = useState<DocumentType>('id_card');
   const [ownerName, setOwnerName] = useState('');
   const [typeDetail, setTypeDetail] = useState('');
-  const [expirationDate, setExpirationDate] = useState(() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d;
-  });
+  const [expirationDate, setExpirationDate] = useState(() => addYears(new Date(), 1));
   const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -574,12 +571,10 @@ function AddDocumentForm() {
   }
 
   function renderSummaryStep() {
-    const baseTypeLabel = docType === 'other' && customTypeName.trim()
-      ? customTypeName.trim()
-      : t(`documents.types.${docType}`);
-    const typeLabel = typeDetail.trim()
-      ? `${baseTypeLabel} (${typeDetail.trim()})`
-      : baseTypeLabel;
+    const typeLabel = getDocumentTypeLabel(
+      { type: docType, customTypeName: customTypeName.trim(), typeDetail: typeDetail.trim() },
+      t,
+    );
     return (
       <ScrollView ref={summaryScrollRef} style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.stepTitle}>{t('addDocument.step.summary')}</Text>

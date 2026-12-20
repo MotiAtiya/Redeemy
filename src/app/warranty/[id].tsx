@@ -35,19 +35,16 @@ import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
-import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
+import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
 import type { AppColors } from '@/constants/colors';
 import { normalizeTimestampOrNow } from "@/lib/dateUtils";
 
 function getProductDisplay(w: Warranty, language: string | undefined): { type: string; brand?: string; model?: string } {
-  if (w.productType) {
-    return {
-      type: getWarrantyProductLabel(w.productType, language) || w.productType,
-      brand: w.brand || undefined,
-      model: w.model || undefined,
-    };
-  }
-  return { type: w.productName ?? '—' };
+  return {
+    type: getWarrantyDisplayName(w, language) || '—',
+    brand: (w.productType && w.brand) || undefined,
+    model: (w.productType && w.model) || undefined,
+  };
 }
 
 function makeStyles(colors: AppColors) {

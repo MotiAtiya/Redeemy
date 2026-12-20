@@ -1,4 +1,6 @@
-import { HDate } from '@hebcal/core';
+import { HDate, HebrewCalendar, months } from '@hebcal/core';
+import type { Occasion } from '@/types/occasionTypes';
+import { calendarDaysUntil, normalizeTimestampOrNow, startOfDay } from './dateUtils';
 
 // ---------------------------------------------------------------------------
 // Hebrew numerals (gematria)
@@ -66,11 +68,11 @@ const HEBREW_MONTHS: Record<number, string> = {
 };
 
 /**
- * In @hebcal/core, in a non-leap year the single Adar is month 13 (ADAR_II).
- * In a leap year, month 12 = Adar I, month 13 = Adar II.
+ * In @hebcal/core month 12 is the single Adar of a regular year and Adar I of a
+ * leap year; month 13 (Adar II) exists in leap years only.
  */
 function hebrewMonthName(month: number, isLeap: boolean): string {
-  if (month === 13 && !isLeap) return 'אדר';
+  if (month >= months.ADAR_I && !isLeap) return 'אדר';
   return HEBREW_MONTHS[month] ?? '';
 }
 
@@ -108,94 +110,163 @@ export function formatHebrewDate(hdate: HDate): string {
 }
 
 // ---------------------------------------------------------------------------
-// Next occurrences
+// Occasions
 // ---------------------------------------------------------------------------
 
+/** The fields of an occasion that determine its yearly date. */
+export type OccasionDateFields = Pick<
+  Occasion,
+  'type' | 'eventDate' | 'afterSunset' | 'useHebrewDate' | 'hebrewDay' | 'hebrewMonth'
+>;
+
 /**
- * Returns the next `count` Gregorian dates on which the Hebrew date
- * (hebrewDay / hebrewMonth) falls, starting from tomorrow.
- *
- * Skips years where the Hebrew date doesn't exist (e.g. Adar I in non-leap year).
+ * The full Hebrew date of the original event. Only the day and month are stored;
+ * the year (needed for the Adar rules and for counting years) comes from
+ * eventDate. The stored day and month win when they differ: eventDate is a moment
+ * in time, which in another time zone can fall on the neighbouring day.
  */
+export function getOriginalHebrewDate(occasion: OccasionDateFields): HDate {
+  const { hebrewDay, hebrewMonth } = occasion;
+  const fromEvent = toHebrewDate(
+    normalizeTimestampOrNow(occasion.eventDate),
+    occasion.afterSunset,
+  );
+  if (hebrewDay == null || hebrewMonth == null) return fromEvent;
+
+  const distance = (d: HDate) => Math.abs(d.abs() - fromEvent.abs());
+  const year = fromEvent.getFullYear();
+  return [year, year - 1, year + 1]
+    .map((y) => new HDate(hebrewDay, hebrewMonth, y))
+    .reduce((closest, d) => (distance(d) < distance(closest) ? d : closest));
+}
+
+/** The Hebrew date to display. Use this, not the saved `hebrewDateStr`: older records hold a wrong Adar. */
+export function formatOccasionHebrewDate(occasion: OccasionDateFields): string {
+  return formatHebrewDate(getOriginalHebrewDate(occasion));
+}
+
+/**
+ * The date of a Hebrew anniversary in the given Hebrew year, by the customary
+ * rules for Adar and for a 30th that doesn't exist every year. These differ
+ * between a yahrzeit and other occasions. Undefined before the first anniversary.
+ */
+function getHebrewAnniversary(
+  type: Occasion['type'],
+  original: HDate,
+  hebrewYear: number,
+): HDate | undefined {
+  // Always pass a copy: getYahrzeit modifies the HDate it is given.
+  const date = new HDate(original);
+  return type === 'yahrzeit'
+    ? HebrewCalendar.getYahrzeit(hebrewYear, date)
+    : HebrewCalendar.getBirthdayOrAnniversary(hebrewYear, date);
+}
+
+/**
+ * The next `count` yearly dates of an occasion, at local midnight, starting from
+ * today (an occasion that falls today is included).
+ */
+export function getNextOccasionDates(occasion: OccasionDateFields, count: number = 5): Date[] {
+  const today = startOfDay(new Date());
+  let dateInYear: (yearsFromNow: number) => Date | undefined;
+
+  if (occasion.useHebrewDate) {
+    const original = getOriginalHebrewDate(occasion);
+    const firstYear = Math.max(new HDate(today).getFullYear(), original.getFullYear());
+    dateInYear = (n) => getHebrewAnniversary(occasion.type, original, firstYear + n)?.greg();
+  } else {
+    const event = normalizeTimestampOrNow(occasion.eventDate);
+    // The day of death itself is not a yahrzeit.
+    const firstEventYear = event.getFullYear() + (occasion.type === 'yahrzeit' ? 1 : 0);
+    const firstYear = Math.max(today.getFullYear(), firstEventYear);
+    dateInYear = (n) => new Date(firstYear + n, event.getMonth(), event.getDate());
+  }
+
+  const results: Date[] = [];
+  // At most the first year has no upcoming date.
+  for (let n = 0; n <= count && results.length < count; n++) {
+    const date = dateInYear(n);
+    if (date && startOfDay(date) >= today) results.push(startOfDay(date));
+  }
+  return results;
+}
+
+/** The next date of an occasion — today, if it falls today. */
+export function getNextOccasionDate(occasion: OccasionDateFields): Date {
+  return getNextOccasionDates(occasion, 1)[0] ?? startOfDay(new Date());
+}
+
+/** Calendar days until the next date of an occasion (0 = today). */
+export function daysUntilOccasion(occasion: OccasionDateFields): number {
+  return calendarDaysUntil(getNextOccasionDate(occasion));
+}
+
+/**
+ * How many years the occasion will mark on its next date, counted in the calendar
+ * it follows: the Hebrew and Gregorian years don't change on the same day.
+ */
+export function getOccasionYears(occasion: OccasionDateFields): number {
+  const next = getNextOccasionDate(occasion);
+  return occasion.useHebrewDate
+    ? new HDate(next).getFullYear() - getOriginalHebrewDate(occasion).getFullYear()
+    : next.getFullYear() - normalizeTimestampOrNow(occasion.eventDate).getFullYear();
+}
+
+// ---------------------------------------------------------------------------
+// Older helpers — they don't get the occasion type and year, so they can't apply
+// the Adar rules. Kept until the detail screen and the reminders use the above.
+// ---------------------------------------------------------------------------
+
+/** @deprecated Use getNextOccasionDates. */
 export function getNextHebrewOccurrences(
   hebrewDay: number,
   hebrewMonth: number,
   count: number = 5,
 ): Date[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayHeb = new HDate(today);
-
-  const results: Date[] = [];
-  let hebrewYear = todayHeb.getFullYear();
-
-  while (results.length < count) {
-    try {
-      const candidate = new HDate(hebrewDay, hebrewMonth, hebrewYear);
-      const greg = candidate.greg();
-      greg.setHours(0, 0, 0, 0);
-      if (greg > today) results.push(greg);
-    } catch {
-      // Skip invalid Hebrew date (e.g., Adar I in non-leap year)
-    }
-    hebrewYear++;
-  }
-  return results;
+  const today = startOfDay(new Date());
+  const firstYear = new HDate(today).getFullYear();
+  const dates = Array.from({ length: count + 1 }, (_, n) =>
+    startOfDay(new HDate(hebrewDay, hebrewMonth, firstYear + n).greg()),
+  );
+  return dates.filter((date) => date >= today).slice(0, count);
 }
 
-/**
- * Returns the next `count` Gregorian dates that match the given
- * month/day (Gregorian, 0-indexed month) each year.
- */
+/** @deprecated Use getNextOccasionDates. `month` is 0-indexed. */
 export function getNextGregorianOccurrences(
   month: number,
   day: number,
   count: number = 5,
 ): Date[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const results: Date[] = [];
-  let year = today.getFullYear();
-
-  while (results.length < count) {
-    const candidate = new Date(year, month, day);
-    candidate.setHours(0, 0, 0, 0);
-    if (candidate > today) results.push(candidate);
-    year++;
-  }
-  return results;
+  const today = startOfDay(new Date());
+  const dates = Array.from({ length: count + 1 }, (_, n) =>
+    new Date(today.getFullYear() + n, month, day),
+  );
+  return dates.filter((date) => date >= today).slice(0, count);
 }
 
-/**
- * Returns the single next occurrence date for display/scheduling.
- */
+/** @deprecated Use getNextOccasionDate. */
 export function nextOccurrenceDate(
   eventDate: Date,
   useHebrewDate: boolean,
   hebrewDay?: number,
   hebrewMonth?: number,
 ): Date {
-  if (useHebrewDate && hebrewDay != null && hebrewMonth != null) {
-    const occ = getNextHebrewOccurrences(hebrewDay, hebrewMonth, 1);
-    return occ[0] ?? new Date();
-  }
-  const occ = getNextGregorianOccurrences(eventDate.getMonth(), eventDate.getDate(), 1);
-  return occ[0] ?? new Date();
+  return getNextOccasionDate({
+    type: 'other',
+    eventDate,
+    afterSunset: false,
+    useHebrewDate,
+    hebrewDay,
+    hebrewMonth,
+  });
 }
 
-/**
- * Days from today until the next occurrence (can be 0 = today).
- */
+/** @deprecated Use daysUntilOccasion. */
 export function daysUntilNextOccurrence(
   eventDate: Date,
   useHebrewDate: boolean,
   hebrewDay?: number,
   hebrewMonth?: number,
 ): number {
-  const next = nextOccurrenceDate(eventDate, useHebrewDate, hebrewDay, hebrewMonth);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  next.setHours(0, 0, 0, 0);
-  return Math.round((next.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  return calendarDaysUntil(nextOccurrenceDate(eventDate, useHebrewDate, hebrewDay, hebrewMonth));
 }

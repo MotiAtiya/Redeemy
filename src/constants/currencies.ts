@@ -21,13 +21,4 @@ export function formatCurrency(agot: number): string {
   return `${DEFAULT_CURRENCY.symbol}${amount.toFixed(2)}`;
 }
 
-/**
- * Parse a user-typed amount string into agot integer.
- * e.g. parseAmountToAgot("50.75") → 5075
- * Returns NaN if the input is invalid.
- */
-export function parseAmountToAgot(input: string): number {
-  const parsed = parseFloat(input);
-  if (isNaN(parsed) || parsed <= 0) return NaN;
-  return Math.round(parsed * 100);
-}
+export { parseAmountToAgot } from '@/lib/formatCurrency';

@@ -99,7 +99,7 @@ describe('occasions', () => {
   it('distinguishes early and on-day reminders and names the person clearly', () => {
     const o = { id: 'o', userId: 'me', type: 'birthday', name: 'Dana', nameNote: 'work', eventDate: new Date(1990, 7, 1), useHebrewDate: false, afterSunset: false } as Occasion;
     const r = run({ occasions: [o] }, { occasionEarlyReminderDays: 7 });
-    expect(summary(r).slice(0, 2)).toEqual([['occasion:o:soon:2026', '2026-7-25 9:30'], ['occasion:o:today:2026', '2026-8-1 9:30']]);
+    expect(summary(r).slice(0, 2)).toEqual([['occasion:o:soon:2026-8-1', '2026-7-25 9:30'], ['occasion:o:today:2026-8-1', '2026-8-1 9:30']]);
     expect(r[0].body).not.toBe(r[1].body);
     expect(r[0].title).toContain('Dana (work)');
   });
@@ -117,3 +117,37 @@ it('has every plural form each language needs', () => {
   walk(en.reminders, 'en', ['_one']);
   expect(missing).toEqual([]);
 });
+
+it('keeps both reminders when a Hebrew date falls twice in one Gregorian year', () => {
+  jest.useFakeTimers({ now: new Date(2028, 0, 1) });
+  try {
+    // 10 Tevet falls in both January and December of some years
+    const occasion = {
+      id: 'h', userId: 'me', type: 'yahrzeit', name: 'x', useHebrewDate: true, hebrewDay: 10, hebrewMonth: 10,
+      eventDate: new Date(2020, 0, 7), createdAt: new Date(), updatedAt: new Date(),
+    } as unknown as Occasion;
+    const keys = [2028, 2029, 2030, 2031].flatMap((year) => {
+      jest.setSystemTime(new Date(year, 0, 1));
+      const r = computeReminders(
+        { credits: [], warranties: [], subscriptions: [], documents: [], occasions: [occasion] },
+        { ...getSettingsForHebrewCase() }, { userId: 'me', now: new Date(), language: 'he', t: (k) => k, formatAmount: () => '' },
+      );
+      expect(new Set(r.map((x) => x.key)).size).toBe(r.length);
+      expect(r).toHaveLength(2);
+      return r;
+    });
+    const sameYear = [0, 2, 4, 6].some((i) => keys[i].date.getFullYear() === keys[i + 1].date.getFullYear());
+    expect(sameYear).toBe(true); // the case really occurs in the checked years
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+function getSettingsForHebrewCase() {
+  return {
+    notificationsEnabled: true, notificationHour: 9, notificationMinute: 0,
+    creditReminderDays: 0, creditLastDayAlert: false, warrantyReminderDays: 0, warrantyLastDayAlert: false,
+    subscriptionReminderDays: 0, subscriptionLastDayAlert: false, occasionEarlyReminderDays: 0, occasionOnDayAlert: true,
+    documentReminderDays: 0, documentExpiryAlert: false,
+  };
+}

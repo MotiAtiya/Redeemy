@@ -25,7 +25,13 @@ import { CategorySelector } from '@/components/redeemy/CategorySelector';
 import { CurrencyPicker } from '@/components/redeemy/CurrencyPicker';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { createSubscription, updateSubscription } from '@/lib/firestoreSubscriptions';
-import { computeCommitmentEndDate } from '@/lib/subscriptionUtils';
+import {
+  computeCommitmentEndDate,
+  computeNextAnnualBillingDate,
+  computeSpecialPeriodEndDate,
+  getRegularAmountAgorot,
+  isSpecialPeriodActive,
+} from '@/lib/subscriptionUtils';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { parseAmountToAgot } from '@/constants/currencies';
 import { formatCurrency } from '@/lib/formatCurrency';
@@ -43,7 +49,7 @@ import {
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
 import { formatDate } from '@/lib/formatDate';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestamp, normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { addYears, normalizeTimestampOrNow } from '@/lib/dateUtils';
 
 // ---------------------------------------------------------------------------
 // Month wheel picker
@@ -501,18 +507,6 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Given an annual signup date, advance by whole years until the date is in the future. */
-function advanceToFuture(signupDate: Date): Date {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const result = new Date(signupDate); result.setHours(0, 0, 0, 0);
-  while (result <= today) result.setFullYear(result.getFullYear() + 1);
-  return result;
-}
-
-// ---------------------------------------------------------------------------
 // Main screen
 // ---------------------------------------------------------------------------
 
@@ -668,9 +662,7 @@ function AddSubscriptionForm() {
     } else if (s.billingCycle === SubscriptionBillingCycle.ANNUAL && s.nextBillingDate) {
       // Fallback: go back one year from next billing date
       const nb = normalizeTimestampOrNow(s.nextBillingDate);
-      const d = new Date(nb);
-      d.setFullYear(d.getFullYear() - 1);
-      restoreRegistration(d);
+      restoreRegistration(addYears(nb, -1));
     }
 
     // Access type
@@ -679,16 +671,11 @@ function AddSubscriptionForm() {
       setPeriodicReminderMonths(s.freeReviewReminderMonths ?? 6);
     } else {
       setAccessType('paid'); setPendingAccessType('paid');
-      setAmountInput((s.amountAgorot / 100).toFixed(2));
+      setAmountInput((getRegularAmountAgorot(s) / 100).toFixed(2));
 
       // Special period — one that is already over is history, not a setting to re-apply
-      const specialEnd = normalizeTimestamp(s.trialEndsDate);
-      const specialOver = !!specialEnd && specialEnd <= new Date();
-      if (specialOver) {
+      if (!isSpecialPeriodActive(s)) {
         setHasSpecialPeriod(false); setPendingHasSpecialPeriod(false);
-        if (s.isFreeTrial && s.priceAfterTrialAgorot) {
-          setAmountInput((s.priceAfterTrialAgorot / 100).toFixed(2));
-        }
       } else if (s.specialPeriodType === 'discounted') {
         setHasSpecialPeriod(true); setPendingHasSpecialPeriod(true);
         setSpecialPeriodType('discounted');
@@ -704,8 +691,6 @@ function AddSubscriptionForm() {
         setSpecialPeriodUnit(unit);
         if (unit === 'days') setSpecialPeriodDays(s.specialPeriodDays ?? 7);
         else setSpecialPeriodMonths(s.specialPeriodMonths ?? s.freeTrialMonths ?? 1);
-        // amountInput is the regular price after trial
-        setAmountInput(((s.priceAfterTrialAgorot ?? 0) / 100).toFixed(2));
       } else {
         setHasSpecialPeriod(false); setPendingHasSpecialPeriod(false);
       }
@@ -1001,12 +986,8 @@ function AddSubscriptionForm() {
     // Compute trial end date anchored to registrationDate
     let trialEndsDate: Date | undefined;
     if (isTrialPeriod || isDiscountedPeriod) {
-      if (specialPeriodUnit === 'days' && specialPeriodDays > 0) {
-        trialEndsDate = new Date(registrationDate);
-        trialEndsDate.setDate(trialEndsDate.getDate() + specialPeriodDays);
-      } else if (specialPeriodMonths > 0) {
-        trialEndsDate = new Date(registrationDate.getFullYear(), registrationDate.getMonth() + specialPeriodMonths, registrationDate.getDate());
-      }
+      const duration = specialPeriodUnit === 'days' ? specialPeriodDays : specialPeriodMonths;
+      if (duration > 0) trialEndsDate = computeSpecialPeriodEndDate(registrationDate, duration, specialPeriodUnit);
     }
 
     const specialMonths = hasSpecialPeriod && specialPeriodUnit === 'months' ? specialPeriodMonths : undefined;
@@ -1024,7 +1005,7 @@ function AddSubscriptionForm() {
       existingSubscription.billingCycle === resolvedBillingCycle &&
       restoredRegistration.current === registrationDate.getTime();
     const realNextBillingDate = resolvedBillingCycle === SubscriptionBillingCycle.ANNUAL
-      ? (sameTerm && existingSubscription.nextBillingDate) || advanceToFuture(registrationDate)
+      ? (sameTerm && existingSubscription.nextBillingDate) || computeNextAnnualBillingDate(registrationDate)
       : undefined;
 
     // Compute commitmentEndDate for monthly fixed (anchored to registrationDate)
@@ -1568,7 +1549,7 @@ function AddSubscriptionForm() {
     const specialPeriodDisplay = isTrialPeriod
       ? (specialPeriodUnit === 'days'
           ? t('addSubscription.summary.trialDays', { count: specialPeriodDays })
-          : t('addSubscription.summary.trial', { months: specialPeriodMonths }))
+          : t('addSubscription.summary.trial', { count: specialPeriodMonths, months: specialPeriodMonths }))
       : isDiscountedPeriod
       ? (specialPeriodUnit === 'days'
           ? t('addSubscription.summary.discountedDays', {
@@ -1576,6 +1557,7 @@ function AddSubscriptionForm() {
               price: formatCurrency(parseAmountToAgot(specialAmountInput), sym),
             })
           : t('addSubscription.summary.discounted', {
+              count: specialPeriodMonths,
               months: specialPeriodMonths,
               price: formatCurrency(parseAmountToAgot(specialAmountInput), sym),
             }))
@@ -1583,7 +1565,7 @@ function AddSubscriptionForm() {
 
     const billingDateDisplay = billingCycle === SubscriptionBillingCycle.MONTHLY
       ? t('addSubscription.summary.dayOfMonth', { day: registrationDate.getDate() })
-      : formatDate(advanceToFuture(registrationDate), dateFormat);
+      : formatDate(computeNextAnnualBillingDate(registrationDate), dateFormat);
 
     const isPeriodic = isFree || (billingCycle === SubscriptionBillingCycle.MONTHLY && monthlyStructure === 'noFixed');
 
@@ -1593,7 +1575,7 @@ function AddSubscriptionForm() {
       : t('addSubscription.summary.renewalType');
 
     const renewalDisplay = isPeriodic
-      ? t('addSubscription.summary.periodicReview', { months: periodicReminderMonths })
+      ? t('addSubscription.summary.periodicReview', { count: periodicReminderMonths, months: periodicReminderMonths })
       : renewalType === 'manual'
       ? t('addSubscription.summary.renewalManual')
       : t('addSubscription.summary.renewalAuto');
