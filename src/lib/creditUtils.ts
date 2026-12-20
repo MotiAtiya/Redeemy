@@ -1,5 +1,6 @@
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { addMonths, startOfDay } from './dateUtils';
+import { compareAmounts } from './formatCurrency';
 import { matchesSearch } from './search';
 
 // ---------------------------------------------------------------------------
@@ -20,7 +21,7 @@ export function sortCreditsHome(credits: Credit[], key: HomeSortKey): Credit[] {
         return new Date(a.expirationDate).getTime() - new Date(b.expirationDate).getTime();
       }
       case 'amount':
-        return b.amount - a.amount;
+        return compareAmounts(a, b);
       case 'storeName':
         return a.storeName.localeCompare(b.storeName);
       case 'createdAt':
@@ -43,7 +44,7 @@ export function sortCreditsHistory(credits: Credit[], key: HistorySortKey): Cred
       case 'storeName':
         return a.storeName.localeCompare(b.storeName);
       case 'amount':
-        return b.amount - a.amount;
+        return compareAmounts(a, b);
     }
   });
 }

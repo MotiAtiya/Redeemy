@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Share } from 'react-native';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { fake, firestoreError } from '@/testUtils/fakeFirestore';
 
@@ -29,12 +29,16 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true, default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} },
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ back() {}, replace() {}, push() {} }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back() {}, replace() {}, push() {} }), useLocalSearchParams: () => ({}),
+}));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => {}) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@/components/redeemy/Avatar', () => ({ Avatar: () => null }));
 jest.mock('expo-crypto', () => ({ getRandomValues: (a: Uint8Array) => a }));
 
 import AccountScreen from '@/app/account';
+import FamilyManageScreen from '@/app/family/[id]';
 import { useAuthState } from '@/hooks/useAuthState';
 import { useDocumentsListener } from '@/hooks/useDocumentsListener';
 import { useFamilyIdRehydrate } from '@/hooks/useFamilyIdRehydrate';
@@ -47,6 +51,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useFamilyStore } from '@/stores/familyStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useToastStore } from '@/stores/toastStore';
+import { useUIStore } from '@/stores/uiStore';
 import { AuthStatus } from '@/types/userTypes';
 import { Timestamp } from 'firebase/firestore';
 
@@ -91,6 +97,8 @@ beforeEach(() => {
   useAuthStore.setState({ currentUser: null, authStatus: AuthStatus.LOADING });
   useDocumentsStore.setState({ documents: [] });
   useFamilyStore.getState().setFamily(null);
+  useUIStore.setState({ offlineMode: false });
+  useToastStore.getState().clear();
 });
 afterEach(() => { cleanup(); alert.mockRestore(); });
 
@@ -255,6 +263,8 @@ describe('invites', () => {
     const first = fake.data[`families/${id}`].inviteCode;
     expect(fake.data[`invites/${first}`].familyId).toBe(id);
     expect(fake.data['users/u'].familyId).toBe(id);
+    const hours = (fake.data[`invites/${first}`].expiresAt.toDate().getTime() - Date.now()) / 3_600_000;
+    expect(hours).toBeCloseTo(12, 1); // firestore.rules refuse a day or more
 
     jest.requireMock('expo-crypto').getRandomValues = (a: Uint8Array) => a.fill(7);
     const { code } = await generateInviteCode(id);
@@ -296,6 +306,38 @@ describe('invites', () => {
   });
 });
 
+describe('family screen', () => {
+  const open = async () => {
+    fake.data = { 'families/F': family('u'), 'users/u': { familyId: 'F' } };
+    fake.data['families/F'].inviteCodeExpiresAt = Timestamp.fromMillis(Date.now() + 3_600_000);
+    render(<><Gate /><FamilyManageScreen /></>);
+    await signIn('u');
+    await step(() => fake.emit('families/F'));
+  };
+
+  test('without a family it says so instead of loading forever', async () => {
+    render(<FamilyManageScreen />);
+    expect(screen.getByText('family.notFound')).toBeTruthy();
+    await step(() => useSettingsStore.setState({ familyId: 'F' }));
+    expect(screen.queryByText('family.notFound')).toBeNull(); // now it is on its way
+  });
+
+  test('an invite that cannot be shared is copied, unless the user closed the share sheet', async () => {
+    const { setStringAsync } = jest.requireMock('expo-clipboard');
+    await open();
+    const share = jest.spyOn(Share, 'share').mockRejectedValueOnce(Object.assign(new Error(), { name: 'AbortError' }));
+    await step(() => fireEvent.press(screen.getByText('family.manageScreen.inviteSend')));
+    expect(setStringAsync).not.toHaveBeenCalled();
+    expect(useToastStore.getState().current).toBeNull();
+
+    share.mockRejectedValueOnce(new Error('Share is not supported in this browser'));
+    await step(() => fireEvent.press(screen.getByText('family.manageScreen.inviteSend')));
+    expect(setStringAsync).toHaveBeenCalledTimes(1);
+    expect(useToastStore.getState().current?.message).toBe('toasts.inviteMessageCopied');
+    share.mockRestore();
+  });
+});
+
 describe('deleting', () => {
   const startAs = async (uid: string) => {
     fake.data = {
@@ -320,6 +362,15 @@ describe('deleting', () => {
     expect(fake.data).toEqual(before);
     expect(mockDeleteAccount).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledTimes(1); // only the question
+  });
+
+  test.each(['account.deleteAccount.button', 'more.deleteData.button'])('%s needs a connection', async (button) => {
+    await startAs('u');
+    const before = { ...fake.data };
+    useUIStore.setState({ offlineMode: true });
+    fireEvent.press(screen.getByText(button));
+    expect(alert.mock.calls).toEqual([['offline.title', 'offline.cannotDelete']]);
+    expect(fake.data).toEqual(before);
   });
 
   test('account: stops when leaving the family fails', async () => {

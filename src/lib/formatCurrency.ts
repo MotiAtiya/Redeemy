@@ -1,22 +1,41 @@
+/** 1234567.50 → "1,234,567.50" (not toLocaleString: its output depends on the device). */
+function groupThousands(amount: string): string {
+  return amount.replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, ','));
+}
+
 /**
  * Converts an agot integer to a display string using the given currency symbol.
  * formatCurrency(5000, '₪') → "₪50.00"
- * formatCurrency(5050, '$') → "$50.50"
+ * formatCurrency(123450, '$') → "$1,234.50"
  */
 export function formatCurrency(agot: number, symbol: string): string {
-  return `${symbol}${(agot / 100).toFixed(2)}`;
+  return `${symbol}${groupThousands((agot / 100).toFixed(2))}`;
 }
 
 /**
  * Compact variant for card displays where space is limited.
  * Drops decimals when amount ≥ 1000 to prevent truncation.
- * formatCurrencyCompact(525000, '₪') → "₪5250"
+ * formatCurrencyCompact(525000, '₪') → "₪5,250"
  * formatCurrencyCompact(7820, '₪')  → "₪78.20"
  */
 export function formatCurrencyCompact(agot: number, symbol: string): string {
   const amount = agot / 100;
-  if (amount >= 1000) return `${symbol}${Math.round(amount)}`;
-  return `${symbol}${amount.toFixed(2)}`;
+  if (amount >= 1000) return `${symbol}${groupThousands(String(Math.round(amount)))}`;
+  return formatCurrency(agot, symbol);
+}
+
+/**
+ * Sorts by amount, highest first. Different currencies can't be compared, so each
+ * one is kept together, shekels first.
+ */
+export function compareAmounts(
+  a: { amount: number; currency?: string },
+  b: { amount: number; currency?: string },
+): number {
+  const [codeA, codeB] = [a.currency ?? 'ILS', b.currency ?? 'ILS'];
+  if (codeA === codeB) return b.amount - a.amount;
+  if (codeA === 'ILS') return -1;
+  return codeB === 'ILS' ? 1 : codeA.localeCompare(codeB);
 }
 
 /** "1500", "49.90", "49,90", ".5", "5." */
@@ -46,6 +65,11 @@ export function parseAmountToAgot(input: string): number {
   return agot > 0 && Number.isSafeInteger(agot) ? agot : NaN;
 }
 
+/** The text of an amount field for a stored sum: 5000 → "50.00". */
+export function agotToInput(agot: number | undefined): string {
+  return agot ? (agot / 100).toFixed(2) : '';
+}
+
 /**
  * Sums amounts per currency code, e.g. { ILS: 15000, USD: 1700 }.
  * Amounts in different currencies must never be added together.
@@ -72,6 +96,6 @@ export function formatMultiCurrencyTotal(
 ): string {
   return Object.entries(totals)
     .filter(([, amt]) => (amt ?? 0) > 0)
-    .map(([code, amt]) => `${symbols[code] ?? code}${((amt ?? 0) / 100).toFixed(2)}`)
+    .map(([code, amt]) => formatCurrency(amt ?? 0, symbols[code] ?? code))
     .join(' + ');
 }

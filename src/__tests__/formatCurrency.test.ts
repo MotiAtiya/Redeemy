@@ -1,9 +1,14 @@
-import { formatCurrency, parseAmountToAgot, sumByCurrency } from '@/lib/formatCurrency';
+import { compareAmounts, formatCurrency, parseAmountToAgot, sumByCurrency } from '@/lib/formatCurrency';
 import { parseAmountToAgot as parseFromConstants } from '@/constants/currencies';
 
 // ---------------------------------------------------------------------------
 // formatCurrency
 // ---------------------------------------------------------------------------
+
+it('compareAmounts: shekels first, then each currency by itself, high to low', () => {
+  const amounts = [{ amount: 900, currency: 'USD' }, { amount: 100 }, { amount: 500, currency: 'EUR' }, { amount: 300, currency: 'ILS' }, { amount: 1000, currency: 'USD' }];
+  expect(amounts.sort(compareAmounts).map((a) => a.amount)).toEqual([300, 100, 500, 1000, 900]);
+});
 
 describe('formatCurrency', () => {
   it('formats whole shekel amounts', () => {
@@ -23,8 +28,8 @@ describe('formatCurrency', () => {
   });
 
   it('formats large amounts', () => {
-    expect(formatCurrency(100000, '₪')).toBe('₪1000.00');
-    expect(formatCurrency(999999, '₪')).toBe('₪9999.99');
+    expect(formatCurrency(100000, '₪')).toBe('₪1,000.00');
+    expect(formatCurrency(999999, '₪')).toBe('₪9,999.99');
   });
 
   it('uses the provided symbol', () => {

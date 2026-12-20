@@ -1,83 +1,31 @@
-import { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { BaseCard } from './BaseCard';
-import { MemberAvatarOverlay } from './MemberAvatarOverlay';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { useSettingsStore, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
+import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
+import { calendarDaysUntil, normalizeTimestamp, splitDaysLeft } from '@/lib/dateUtils';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
-import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
-import { SubscriptionBillingCycle, type Subscription } from '@/types/subscriptionTypes';
 import {
-  daysUntilBilling,
-  normalizeToMonthlyAgorot,
+  getNextChargeDate,
   getNextReminderInfo,
   isSpecialPeriodActive,
   isTrialSubscription,
+  normalizeToMonthlyAgorot,
   subscriptionNeedsRenewalConfirmation,
+  type ReminderType,
 } from '@/lib/subscriptionUtils';
-import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow, splitDaysLeft } from "@/lib/dateUtils";
+import { subscriptionTone } from '@/lib/urgency';
+import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
+import { SubscriptionBillingCycle, type Subscription } from '@/types/subscriptionTypes';
+import { ItemCard } from './ItemCard';
+import type { Badge } from './StatusBadge';
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    cancelledBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      backgroundColor: colors.background,
-    },
-    cancelledBadgeText: { fontSize: 11, fontWeight: '500', color: colors.textTertiary },
-    amountBlock: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: 84,
-      position: 'relative',
-    },
-    amountNumber: {
-      fontSize: 22,
-      fontWeight: '800',
-      color: colors.primary,
-      letterSpacing: -0.5,
-      textAlign: 'center',
-    },
-    amountNumberFree: { fontSize: 16, fontWeight: '700', color: colors.textTertiary },
-    amountNumberTrial: { fontSize: 16, fontWeight: '700', color: colors.urgencyAmber },
-    amountCents: { fontSize: 13, fontWeight: '600', letterSpacing: 0 },
-    amountPeriod: { fontSize: 11, color: colors.textSecondary, marginTop: 1 },
-    contentColumn: { flex: 1, gap: 5, alignItems: 'flex-start' },
-    serviceName: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-    nextBillingText: { fontSize: 12, color: colors.textSecondary, fontWeight: '500' },
-    urgencyBadge: {
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 8,
-      borderWidth: 1,
-    },
-    urgencyBadgeText: { fontSize: 11, fontWeight: '600' },
-    categoryIconCircle: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.primarySurface,
-      justifyContent: 'center',
-      alignItems: 'center',
-      position: 'relative',
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+const BADGE_KEYS: Record<ReminderType, string> = {
+  trial: 'badgeTrialEnds',
+  discounted: 'badgeDiscountEnds',
+  review: 'badgeReview',
+  commitment: 'badgeCommitmentEnds',
+  renews: 'badgeRenews',
+  expires: 'badgeExpires',
+};
 
 interface Props {
   subscription: Subscription;
@@ -86,171 +34,60 @@ interface Props {
 }
 
 export function SubscriptionCard({ subscription: sub, onPress, variant = 'active' }: Props) {
-  const colors = useAppTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
-  const currencySymbol = CURRENCY_SYMBOLS[sub.currency ?? 'ILS'];
   const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const isPast = variant !== 'active';
+  const needsRenewal = subscriptionNeedsRenewalConfirmation(sub);
+  const isOnTrial = isSpecialPeriodActive(sub) && isTrialSubscription(sub);
+  const isPriced = !sub.isFree && !isOnTrial;
 
-  const isCancelled = variant === 'cancelled';
-  const isExpired = variant === 'expired';
-  const isHistorical = isCancelled || isExpired;
-  const needsRenewalConfirmation = useMemo(
-    () => subscriptionNeedsRenewalConfirmation(sub),
-    [sub],
-  );
-  const categoryMeta = SUBSCRIPTION_CATEGORIES.find((c) => c.id === sub.category);
-  const cancelledDate = isCancelled && sub.cancelledAt
-    ? formatDate(
-        normalizeTimestampOrNow(sub.cancelledAt),
-        dateFormat
-      )
-    : null;
-  const expiredDate = isExpired && sub.expiredAt
-    ? formatDate(
-        normalizeTimestampOrNow(sub.expiredAt),
-        dateFormat
-      )
-    : null;
+  function timeText(days: number): string {
+    if (days === 0) return t('subscriptionCard.badgeTimeToday');
+    if (days < 7) return t('subscriptionCard.badgeTimeDays', { count: days });
+    const { weeks, months } = splitDaysLeft(days);
+    return months === 0
+      ? t('subscriptionCard.badgeTimeWeeks', { count: weeks })
+      : t('subscriptionCard.badgeTimeMonths', { count: months });
+  }
 
-  const daysUntilNextBilling = useMemo(() => daysUntilBilling(sub), [sub]);
-  const reminderInfo = useMemo(() => getNextReminderInfo(sub), [sub]);
-
-  const specialPeriodActive = useMemo(() => isSpecialPeriodActive(sub), [sub]);
-  const isOnTrial = specialPeriodActive && isTrialSubscription(sub);
-
-  const { urgencyText, urgencyBg } = useMemo(() => {
-    const days = reminderInfo?.days ?? Infinity;
-    if (days < 7)
-      return { urgencyText: colors.urgencyRed, urgencyBg: colors.urgencyRedSurface };
-    if (days <= 30)
-      return { urgencyText: colors.urgencyAmber, urgencyBg: colors.urgencyAmberSurface };
-    return { urgencyText: colors.urgencyGreen, urgencyBg: colors.urgencyGreenSurface };
-  }, [reminderInfo, colors]);
-
-  const urgencyLabel = useMemo(() => {
-    if (!reminderInfo) return null;
-    const { days, type } = reminderInfo;
-    const time = (() => {
-      if (days === 0) return t('subscriptionCard.badgeTimeToday');
-      if (days < 7) return t('subscriptionCard.badgeTimeDays', { count: days });
-      const { weeks, months } = splitDaysLeft(days);
-      return months === 0
-        ? t('subscriptionCard.badgeTimeWeeks', { count: weeks })
-        : t('subscriptionCard.badgeTimeMonths', { count: months });
-    })();
-    switch (type) {
-      case 'trial':      return t('subscriptionCard.badgeTrialEnds', { time });
-      case 'discounted': return t('subscriptionCard.badgeDiscountEnds', { time });
-      case 'review':     return t('subscriptionCard.badgeReview', { time });
-      case 'commitment': return t('subscriptionCard.badgeCommitmentEnds', { time });
-      case 'renews':     return t('subscriptionCard.badgeRenews', { time });
-      case 'expires':    return t('subscriptionCard.badgeExpires', { time });
+  function getBadge(): Badge | null {
+    if (isPast) {
+      const endedAt = normalizeTimestamp(variant === 'cancelled' ? sub.cancelledAt : sub.expiredAt);
+      const text = endedAt
+        ? t(`subscriptionCard.${variant}On`, { date: formatDate(endedAt, dateFormat) })
+        : t(`subscriptionCard.${variant}`);
+      return { text, tone: 'neutral' };
     }
-  }, [reminderInfo, t]);
-
-  const nextBillingLabel = useMemo(() => {
-    // While waiting for "did you renew?" the billing date has passed or isn't known yet.
-    if (isHistorical || needsRenewalConfirmation || sub.isFree || isOnTrial) return null;
-    // The badge already tells when a yearly subscription renews or expires
-    if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL && !specialPeriodActive) return null;
-    const days = daysUntilNextBilling;
-    if (days === 0) return t('subscriptionCard.renewsToday');
-    return t('subscriptionCard.renewsInDays', { count: days });
-  }, [sub, daysUntilNextBilling, isOnTrial, specialPeriodActive, t, isHistorical, needsRenewalConfirmation]);
-
-  const { amountLabel, periodLabel, amountStyle } = useMemo(() => {
-    if (sub.isFree)
-      return { amountLabel: t('subscriptionCard.free'), periodLabel: null, amountStyle: styles.amountNumberFree };
-
-    if (isOnTrial)
-      return { amountLabel: t('subscriptionCard.trial'), periodLabel: null, amountStyle: styles.amountNumberTrial };
-
-    const isDiscounted = specialPeriodActive && sub.specialPeriodType === 'discounted' && !!sub.specialPeriodPriceAgorot;
-    return {
-      amountLabel: formatCurrencyCompact(normalizeToMonthlyAgorot(sub), currencySymbol),
-      periodLabel: t('subscriptionCard.perMonth'),
-      amountStyle: isDiscounted ? styles.amountNumberTrial : styles.amountNumber,
+    if (needsRenewal) return { text: t('subscriptionCard.needsRenewal'), tone: 'warning' };
+    const info = getNextReminderInfo(sub);
+    return info && {
+      text: t(`subscriptionCard.${BADGE_KEYS[info.type]}`, { time: timeText(info.days) }),
+      tone: info.type === 'review' ? 'neutral' : subscriptionTone(info.days),
     };
-  }, [sub, t, currencySymbol, styles, specialPeriodActive, isOnTrial]);
+  }
+
+  function getNextCharge(): string | undefined {
+    // The badge already tells when a trial ends and when a yearly subscription renews
+    const badgeSaysIt = isOnTrial || (sub.billingCycle === SubscriptionBillingCycle.ANNUAL && !isSpecialPeriodActive(sub));
+    const date = getNextChargeDate(sub);
+    if (isPast || badgeSaysIt || !date) return undefined;
+    const count = calendarDaysUntil(date);
+    return count === 0 ? t('subscriptionCard.renewsToday') : t('subscriptionCard.renewsInDays', { count });
+  }
 
   return (
-    <BaseCard onPress={onPress} dimmed={isHistorical} accessibilityLabel={sub.serviceName}>
-      {/* Amount block (start side) */}
-      <View style={styles.amountBlock}>
-        {(() => {
-          const dotIndex = amountLabel.indexOf('.');
-          if (dotIndex === -1) {
-            return <Text style={amountStyle} numberOfLines={1}>{amountLabel}</Text>;
-          }
-          const whole = amountLabel.slice(0, dotIndex);
-          const cents = amountLabel.slice(dotIndex + 1);
-          return (
-            <Text style={amountStyle} numberOfLines={1}>
-              {whole}
-              <Text style={[amountStyle, styles.amountCents]}>.{cents}</Text>
-            </Text>
-          );
-        })()}
-        {periodLabel && <Text style={styles.amountPeriod}>{periodLabel}</Text>}
-      </View>
-
-      {/* Content column */}
-      <View style={styles.contentColumn}>
-        <Text style={styles.serviceName} numberOfLines={1}>
-          {sub.serviceName}
-        </Text>
-
-        {nextBillingLabel != null && (
-          <Text style={styles.nextBillingText} numberOfLines={1}>
-            {nextBillingLabel}
-          </Text>
-        )}
-
-        {isCancelled ? (
-          <View style={styles.cancelledBadge}>
-            <Text style={styles.cancelledBadgeText}>
-              {cancelledDate
-                ? t('subscriptionCard.cancelledOn', { date: cancelledDate })
-                : t('subscriptionCard.cancelled')}
-            </Text>
-          </View>
-        ) : isExpired ? (
-          <View style={styles.cancelledBadge}>
-            <Text style={styles.cancelledBadgeText}>
-              {expiredDate
-                ? t('subscriptionCard.expiredOn', { date: expiredDate })
-                : t('subscriptionCard.expired')}
-            </Text>
-          </View>
-        ) : needsRenewalConfirmation ? (
-          <View
-            style={[
-              styles.urgencyBadge,
-              { backgroundColor: colors.urgencyAmberSurface, borderColor: colors.urgencyAmber },
-            ]}
-          >
-            <Text style={[styles.urgencyBadgeText, { color: colors.urgencyAmber }]}>
-              {t('subscriptionCard.needsRenewal')}
-            </Text>
-          </View>
-        ) : urgencyLabel == null ? null : (
-          <View style={[styles.urgencyBadge, { backgroundColor: urgencyBg, borderColor: urgencyText }]}>
-            <Text style={[styles.urgencyBadgeText, { color: urgencyText }]}>
-              {urgencyLabel}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Category icon circle (end side) */}
-      <MemberAvatarOverlay item={sub} style={styles.categoryIconCircle}>
-        <Ionicons
-          name={categoryMeta?.icon ?? 'repeat-outline'}
-          size={20}
-          color={colors.primary}
-        />
-      </MemberAvatarOverlay>
-    </BaseCard>
+    <ItemCard
+      item={sub}
+      icon={SUBSCRIPTION_CATEGORIES.find((c) => c.id === sub.category)?.icon ?? 'repeat-outline'}
+      title={sub.serviceName}
+      subtitle={getNextCharge()}
+      badge={getBadge()}
+      amount={isPriced
+        ? formatCurrencyCompact(normalizeToMonthlyAgorot(sub), CURRENCY_SYMBOLS[sub.currency ?? 'ILS'])
+        : t(sub.isFree ? 'subscriptionCard.free' : 'subscriptionCard.trial')}
+      amountNote={isPriced ? t('subscriptionCard.perMonth') : undefined}
+      isPast={isPast}
+      onPress={onPress}
+    />
   );
 }

@@ -75,24 +75,21 @@ export function Toast() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
-  if (!current) return null;
-
-  const { message, variant } = current;
-  const showCheckIcon = variant === 'success';
-
+  // The wrapper stays mounted: screen readers announce only what is added to a live region they already know
   return (
     <Animated.View
       pointerEvents="none"
       style={[styles.wrapper, { opacity, transform: [{ translateY }] }]}
+      accessibilityLiveRegion="polite"
+      role="status"
+      aria-live="polite"
     >
-      <View style={[styles.pill, { backgroundColor: colors.textPrimary }]}>
-        {showCheckIcon && (
-          <Ionicons name="checkmark-circle" size={18} color={colors.urgencyGreen} />
-        )}
-        <Text style={[styles.text, { color: colors.background }]} numberOfLines={2}>
-          {message}
-        </Text>
-      </View>
+      {current && (
+        <View style={[styles.pill, { backgroundColor: colors.textPrimary }]}>
+          {current.variant === 'success' && <Ionicons name="checkmark-circle" size={18} color={colors.background} />}
+          <Text style={[styles.text, { color: colors.background }]} numberOfLines={3}>{current.message}</Text>
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -100,7 +97,7 @@ export function Toast() {
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    bottom: 56,
+    bottom: 72,
     left: 0,
     right: 0,
     alignItems: 'center',

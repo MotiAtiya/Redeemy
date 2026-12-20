@@ -1,84 +1,58 @@
 import { useEffect, useRef } from 'react';
-import { View, Animated, StyleSheet } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface Props {
   totalSteps: number;
-  currentStep: number; // 0-based
+  /** 0-based */
+  currentStep: number;
 }
 
-interface DotProps {
-  state: 'completed' | 'active' | 'upcoming';
-}
+type DotState = 'completed' | 'active' | 'upcoming';
 
-function AnimatedDot({ state }: DotProps) {
+const widthOf = (state: DotState) => (state === 'active' ? 24 : 8);
+const opacityOf = (state: DotState) => (state === 'upcoming' ? 0.45 : 1);
+
+function Dot({ state }: { state: DotState }) {
   const colors = useAppTheme();
-  const widthAnim = useRef(new Animated.Value(state === 'active' ? 24 : 8)).current;
-  const opacityAnim = useRef(new Animated.Value(state === 'upcoming' ? 0.3 : 1)).current;
-  const prevState = useRef(state);
+  const width = useRef(new Animated.Value(widthOf(state))).current;
+  const opacity = useRef(new Animated.Value(opacityOf(state))).current;
 
   useEffect(() => {
-    if (prevState.current === state) return;
-    prevState.current = state;
-
     Animated.parallel([
-      Animated.spring(widthAnim, {
-        toValue: state === 'active' ? 24 : 8,
-        useNativeDriver: false,
-        tension: 70,
-        friction: 8,
-      }),
-      Animated.timing(opacityAnim, {
-        toValue: state === 'upcoming' ? 0.3 : 1,
-        duration: 220,
-        useNativeDriver: false,
-      }),
+      Animated.spring(width, { toValue: widthOf(state), useNativeDriver: false, tension: 70, friction: 8 }),
+      Animated.timing(opacity, { toValue: opacityOf(state), duration: 220, useNativeDriver: false }),
     ]).start();
-  }, [state, widthAnim, opacityAnim]);
-
-  const bgColor =
-    state === 'upcoming' ? colors.separator : colors.primary;
+  }, [state, width, opacity]);
 
   return (
     <Animated.View
-      style={[
-        styles.dot,
-        {
-          width: widthAnim,
-          backgroundColor: bgColor,
-          opacity: opacityAnim,
-        },
-      ]}
+      style={[styles.dot, { width, opacity, backgroundColor: state === 'upcoming' ? colors.border : colors.primary }]}
     />
   );
 }
 
 export function StepProgressBar({ totalSteps, currentStep }: Props) {
+  const { t } = useTranslation();
   return (
-    <View style={styles.container}>
-      {Array.from({ length: totalSteps }).map((_, index) => {
-        const state =
-          index < currentStep
-            ? 'completed'
-            : index === currentStep
-            ? 'active'
-            : 'upcoming';
-        return <AnimatedDot key={index} state={state} />;
-      })}
+    <View
+      style={styles.container}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.stepNumber', { number: currentStep + 1, total: totalSteps })}
+      aria-valuemin={1}
+      aria-valuemax={totalSteps}
+      aria-valuenow={currentStep + 1}
+    >
+      {Array.from({ length: totalSteps }, (_, index) => (
+        <Dot key={index} state={index < currentStep ? 'completed' : index === currentStep ? 'active' : 'upcoming'} />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 14,
-  },
-  dot: {
-    height: 7,
-    borderRadius: 4,
-  },
+  container: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 14 },
+  dot: { height: 7, borderRadius: 4 },
 });

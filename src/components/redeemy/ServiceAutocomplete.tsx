@@ -57,6 +57,7 @@ export function ServiceAutocomplete({ value, onChange, onSelectSuggestion, autoF
         onChange(item.value);
         onSelectSuggestion?.(item.value, getCategoryForService(item.value));
       }}
+      label={t('addSubscription.summary.service')}
       placeholder={t('addSubscription.serviceNamePlaceholder')}
       autoFocus={autoFocus}
       autoCapitalize="words"

@@ -7,8 +7,7 @@ import OccasionsTab from '@/app/(tabs)/occasions';
 import DocumentsTab from '@/app/(tabs)/documents';
 import History from '@/app/history';
 import Stores from '@/app/stores';
-import { computeExpiryBadge } from '@/components/redeemy/ExpirationBadge';
-import { lightColors } from '@/constants/colors';
+import { expiryBadge } from '@/lib/expiryBadge';
 import i18n, { initI18n } from '@/lib/i18n';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
@@ -30,7 +29,11 @@ jest.mock('@expo/vector-icons', () => {
   const { Text } = require('react-native');
   return { Ionicons: ({ name }: { name: string }) => <Text testID={`icon-${name}`} /> };
 });
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: require('react-native').View,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('@/components/redeemy/ReminderBanner', () => ({ ReminderBanner: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -197,10 +200,18 @@ describe('history filters and sorting', () => {
     expect(names()).toEqual(['New', 'Sub1']);
   });
 
-  it('applies the category', () => {
+  it('offers a category for credits only, and drops it with the type', () => {
+    act(() => useCreditsStore.setState({ credits: [credit('Cafe', { status: 'redeemed', redeemedAt: NOW }), credit('Shop', { status: 'redeemed', redeemedAt: NOW, category: 'fashion' })] }));
+    const shops = () => screen.queryAllByText(/^(Cafe|Shop)$/).map((node) => node.props.children);
     fireEvent.press(screen.getByTestId('icon-filter-outline'));
-    fireEvent.press(screen.getByText(t('category.food')));
-    expect(names()).toEqual(['Old']);
+    expect(screen.queryByText(t('history.filter.category'))).toBeNull();
+    fireEvent.press(screen.getByText(t('history.filter.typeCredits')));
+    fireEvent.press(screen.getAllByText(t('category.food')).at(-1)!); // the chips come after the cards
+    expect(shops()).toEqual(['Cafe']);
+    expect(names()).toEqual([]);
+    fireEvent.press(screen.getByText(t('history.filter.typeAll')));
+    expect(shops()).toHaveLength(2);
+    expect(names()).toHaveLength(4);
   });
 
   it('searches the brand and the Hebrew product type of warranties', () => {
@@ -219,6 +230,7 @@ describe('history filters and sorting', () => {
     }));
     expect(names().slice(0, 2)).toEqual(['Old', 'New']);
     fireEvent.press(screen.getByTestId('icon-swap-vertical-outline'));
+    fireEvent.press(screen.getByText(t('history.sort.storeAZ')));
     expect(names().slice(0, 2)).toEqual(['New', 'Old']);
   });
 });
@@ -249,7 +261,7 @@ describe('cards', () => {
   });
 
   it.each([
-    ['later today', day(2026, 6, 10, 18), 'היום'],
+    ['later today', day(2026, 6, 10, 18), 'יום אחרון'],
     ['tomorrow evening', day(2026, 6, 11, 18), 'נותר יום אחד'],
     ['yesterday evening', day(2026, 6, 9, 18), 'פג תוקף'],
     ['2 days', day(2026, 6, 12), 'נותרו יומיים'],
@@ -258,6 +270,6 @@ describe('cards', () => {
     ['a day less than a year', day(2027, 6, 9), 'נותרו 11 חודשים'],
     ['a year and a day', day(2027, 6, 11), 'נותרה שנה אחת'],
   ])('expiry badge: %s', (_name, date, expected) => {
-    expect(computeExpiryBadge(date, i18n.t, lightColors).text).toBe(expected);
+    expect(expiryBadge(date, i18n.t).text).toBe(expected);
   });
 });

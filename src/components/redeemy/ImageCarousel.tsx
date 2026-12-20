@@ -10,9 +10,10 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import type { DocumentImage } from '@/lib/imageUpload';
+import { useTranslation } from 'react-i18next';
 import type { AppColors } from '@/constants/colors';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useContentWidth } from '@/hooks/useContentWidth';
 
 const SIDE_MARGINS = 32;
@@ -22,23 +23,15 @@ interface ImageCarouselProps {
   images: DocumentImage[];
   /** Called with the tapped image index; use to open the fullscreen viewer. */
   onImagePress: (index: number) => void;
-  imageHeight?: number;
-  /** Ionicons icon name to show when images is empty. Omit to hide the placeholder. */
-  emptyIcon?: string;
-  colors: AppColors;
 }
 
-export function ImageCarousel({
-  images,
-  onImagePress,
-  imageHeight = 220,
-  emptyIcon,
-  colors,
-}: ImageCarouselProps) {
+export function ImageCarousel({ images, onImagePress }: ImageCarouselProps) {
+  const colors = useAppTheme();
+  const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
   const isRTL = I18nManager.isRTL;
   const imageWidth = useContentWidth() - SIDE_MARGINS;
-  const styles = makeStyles(colors, imageHeight, imageWidth);
+  const styles = makeStyles(colors, imageWidth);
   const listRef = useRef<FlatList<DocumentImage>>(null);
 
   function handleScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -57,14 +50,7 @@ export function ImageCarousel({
     listRef.current?.scrollToOffset({ offset: isRTL ? -offset : offset, animated: true });
   }
 
-  if (images.length === 0) {
-    if (!emptyIcon) return null;
-    return (
-      <View style={styles.placeholder}>
-        <Ionicons name={emptyIcon as any} size={40} color={colors.textTertiary} />
-      </View>
-    );
-  }
+  const photoLabel = (index: number) => t('common.photoNumber', { number: index + 1, total: images.length });
 
   return (
     <View>
@@ -84,6 +70,8 @@ export function ImageCarousel({
             <TouchableOpacity
               onPress={() => onImagePress(index)}
               activeOpacity={0.9}
+              accessibilityRole="button"
+              accessibilityLabel={photoLabel(index)}
             >
               <Image
                 source={{ uri: item.url }}
@@ -101,11 +89,15 @@ export function ImageCarousel({
           {images.map((_, i) => (
             <TouchableOpacity
               key={i}
-              style={[styles.dot, i === activeIndex && styles.dotActive]}
+              style={IS_WEB && styles.dotButton}
               onPress={() => showImage(i)}
               disabled={!IS_WEB}
-              hitSlop={8}
-            />
+              accessibilityRole={IS_WEB ? 'button' : 'none'}
+              accessibilityLabel={photoLabel(i)}
+              aria-current={i === activeIndex}
+            >
+              <View style={[styles.dot, i === activeIndex && styles.dotActive]} />
+            </TouchableOpacity>
           ))}
         </View>
       )}
@@ -113,25 +105,17 @@ export function ImageCarousel({
   );
 }
 
-function makeStyles(colors: AppColors, imageHeight: number, imageWidth: number) {
+function makeStyles(colors: AppColors, imageWidth: number) {
   return StyleSheet.create({
     carouselContainer: { borderRadius: 14, overflow: 'hidden' },
-    image: { width: imageWidth, height: imageHeight, backgroundColor: colors.separator },
-    placeholder: {
-      width: '100%',
-      height: imageHeight,
-      borderRadius: 14,
-      backgroundColor: colors.separator,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    dotRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
+    image: { width: imageWidth, height: 220, backgroundColor: colors.separator },
+    dotRow: { flexDirection: 'row', justifyContent: 'center', gap: IS_WEB ? 0 : 6, marginTop: IS_WEB ? 0 : 8 },
+    dotButton: { minWidth: 28, height: 36, alignItems: 'center', justifyContent: 'center' },
     dot: {
       width: 6,
       height: 6,
       borderRadius: 3,
-      // On web the dots are buttons, so they must be easy to see.
-      backgroundColor: IS_WEB ? colors.textTertiary : colors.separator,
+      backgroundColor: colors.border,
     },
     dotActive: { backgroundColor: colors.primary, width: 18 },
   });

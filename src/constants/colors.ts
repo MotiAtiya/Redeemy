@@ -5,12 +5,23 @@ export interface AppColors {
   textPrimary: string;
   textSecondary: string;
   textTertiary: string;
+  /** Thin lines between rows. Too light for the outline of a field: use `border`. */
   separator: string;
+  /** Outline of anything that can be filled in or chosen. */
+  border: string;
   primary: string;
+  /** Text and icons on a `primary` fill. */
+  onPrimary: string;
   primarySurface: string;
+  /** Quiet fill for badges and tags that carry no urgency. */
+  neutralSurface: string;
+  disabledSurface: string;
+  disabledText: string;
   iconInactive: string;
   iconActive: string;
   danger: string;
+  /** Text and icons on a `danger` fill. */
+  onDanger: string;
   urgencyRed: string;
   urgencyAmber: string;
   urgencyGreen: string;
@@ -24,16 +35,22 @@ export const lightColors: AppColors = {
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
   textPrimary: '#0F172A',
-  textSecondary: '#757575',
-  textTertiary: '#9E9E9E',
-  separator: '#F5F5F5',
-  primary: '#5F9E8F',
-  primarySurface: '#CCFBF1',
-  iconInactive: '#9E9E9E',
-  iconActive: '#5F9E8F',
-  danger: '#D32F2F',
+  textSecondary: '#566663',
+  textTertiary: '#5F6F6C',
+  separator: '#E3ECE9',
+  border: '#83948F',
+  primary: '#387466',
+  onPrimary: '#FFFFFF',
+  primarySurface: '#DDF0EB',
+  neutralSurface: '#E8EFED',
+  disabledSurface: '#E3ECE9',
+  disabledText: '#5F6F6C',
+  iconInactive: '#83948F',
+  iconActive: '#387466',
+  danger: '#C62828',
+  onDanger: '#FFFFFF',
   urgencyRed: '#B91C1C',
-  urgencyAmber: '#B45309',
+  urgencyAmber: '#92400E',
   urgencyGreen: '#166534',
   urgencyRedSurface: '#FEE2E2',
   urgencyAmberSurface: '#FEF3C7',
@@ -45,14 +62,20 @@ export const darkColors: AppColors = {
   surface: '#172928',
   surfaceElevated: '#1E3432',
   textPrimary: '#F0FDFA',
-  textSecondary: '#94A3B8',
-  textTertiary: '#64748B',
-  separator: '#243432',
-  primary: '#6FAEA4',
-  primarySurface: '#1A3A38',
-  iconInactive: '#64748B',
-  iconActive: '#6FAEA4',
-  danger: '#EF5350',
+  textSecondary: '#A3B5B1',
+  textTertiary: '#8FA39F',
+  separator: '#2F4643',
+  border: '#5F7C77',
+  primary: '#7DBDB1',
+  onPrimary: '#0D1F1E',
+  primarySurface: '#1F423E',
+  neutralSurface: '#243836',
+  disabledSurface: '#2A3F3C',
+  disabledText: '#8FA39F',
+  iconInactive: '#8FA39F',
+  iconActive: '#7DBDB1',
+  danger: '#F47C79',
+  onDanger: '#0D1F1E',
   urgencyRed: '#EF5350',
   urgencyAmber: '#F59E0B',
   urgencyGreen: '#4ADE80',

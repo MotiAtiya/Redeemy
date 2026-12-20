@@ -31,7 +31,7 @@ export function SyncIndicator() {
   return (
     <Animated.View
       style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, opacity }}
-      accessibilityLabel={offlineMode ? 'Offline' : isSyncing ? 'Syncing' : 'Synced'}
+      aria-hidden
     />
   );
 }

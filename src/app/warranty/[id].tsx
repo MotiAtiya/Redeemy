@@ -1,353 +1,112 @@
-import { useState, useRef, useMemo } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  I18nManager,
-  ActivityIndicator,
-} from 'react-native';
-import { downloadImageToLibrary } from '@/lib/imageDownload';
+import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { computeExpiryBadge } from '@/components/redeemy/ExpirationBadge';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
+import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
-import { HeroBadge } from '@/components/redeemy/HeroBadge';
-import { ImageCarousel } from '@/components/redeemy/ImageCarousel';
-import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
 import { MissingItem } from '@/components/redeemy/MissingItem';
-import { DetailRow } from '@/components/redeemy/DetailRow';
-import { ActionModal } from '@/components/redeemy/ActionModal';
-import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
-import { FullscreenImageViewer } from '@/components/redeemy/FullscreenImageViewer';
-import { deleteWarranty, updateWarranty } from '@/lib/firestoreWarranties';
+import { NotesRow } from '@/components/redeemy/NotesRow';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { useItemAction } from '@/hooks/useItemAction';
+import { hasDayPassed, normalizeTimestamp } from '@/lib/dateUtils';
 import { logEvent } from '@/lib/eventLog';
-import { formatDate } from '@/lib/formatDate';
-import { useWarrantiesStore } from '@/stores/warrantiesStore';
-import { useSettingsStore } from '@/stores/settingsStore';
-import { useAuthStore } from '@/stores/authStore';
-import { useFamilyStore } from '@/stores/familyStore';
-import { useUIStore } from '@/stores/uiStore';
-import { showToast } from '@/stores/toastStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
-import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
+import { expiryBadge } from '@/lib/expiryBadge';
+import { deleteWarranty, updateWarranty } from '@/lib/firestoreWarranties';
+import { formatDate } from '@/lib/formatDate';
 import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
-import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
-
-function getProductDisplay(w: Warranty, language: string | undefined): { type: string; brand?: string; model?: string } {
-  return {
-    type: getWarrantyDisplayName(w, language) || '—',
-    brand: (w.productType && w.brand) || undefined,
-    model: (w.productType && w.model) || undefined,
-  };
-}
-
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    scroll: { flex: 1 },
-    scrollContent: { padding: 16, gap: 12, paddingBottom: 32 },
-    heroStoreName: { fontSize: 15, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
-    heroProductName: { fontSize: 26, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-    detailsCard: { backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
-    footer: {
-      padding: 16,
-      paddingBottom: 8,
-      backgroundColor: colors.surface,
-      borderTopWidth: 1,
-      borderTopColor: colors.separator,
-    },
-    closeButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      height: 52,
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-    },
-    buttonDisabled: { opacity: 0.7 },
-    closeButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-    closedBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      paddingVertical: 14,
-      backgroundColor: colors.background,
-      borderRadius: 12,
-    },
-    closedBannerText: { fontSize: 15, color: colors.textTertiary, fontWeight: '500' },
-  });
-}
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useWarrantiesStore } from '@/stores/warrantiesStore';
+import { WarrantyStatus } from '@/types/warrantyTypes';
 
 export default function WarrantyDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t, i18n } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
-
   const warranty = useWarrantiesStore((s) => s.warranties.find((w) => w.id === id));
-  const removeWarranty = useWarrantiesStore((s) => s.removeWarranty);
-  const updateWarrantyInStore = useWarrantiesStore((s) => s.updateWarranty);
-  const currentUid = useAuthStore((s) => s.currentUser?.uid);
-  const familyAdminId = useFamilyStore((s) => s.family?.adminId);
-  const canDelete = warranty
-    ? warranty.userId === currentUid || familyAdminId === currentUid
-    : false;
+  const { removeWarranty, updateWarranty: updateInStore } = useWarrantiesStore.getState();
+  const { busy, run } = useItemAction();
 
-  const [showActionSheet, setShowActionSheet] = useState(false);
-  const [showFullscreenImage, setShowFullscreenImage] = useState(false);
-  const [fullscreenIndex, setFullscreenIndex] = useState(0);
-  const [downloading, setDownloading] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const afterDismissRef = useRef<(() => void) | null>(null);
-  const isClosed = warranty?.status === WarrantyStatus.CLOSED;
+  if (!warranty) return <MissingItem feature="warranties" message={t('warranty.notFound')} />;
+  const w = warranty;
+  const product = getWarrantyDisplayName(w, i18n.language);
+  const expirationDate = w.noExpiry ? undefined : normalizeTimestamp(w.expirationDate);
+  const hasExpired = w.status === WarrantyStatus.EXPIRED || (!!expirationDate && hasDayPassed(expirationDate));
+  const isClosed = w.status === WarrantyStatus.CLOSED;
 
-  // Normalize images
-  const images = warranty?.images ?? (warranty?.imageUrl ? [{ url: warranty.imageUrl, thumbnailUrl: warranty.thumbnailUrl ?? warranty.imageUrl }] : []);
-
-  const productDisplay = useMemo(() => warranty ? getProductDisplay(warranty, i18n.language) : { type: '—' }, [warranty, i18n.language]);
-
-  if (!warranty) {
-    return <MissingItem feature="warranties" message={t('warranty.notFound')} />;
+  function editForm() {
+    router.push(`/add-warranty?warrantyId=${w.id}`);
   }
 
-  async function handleMarkClosed() {
-    if (useUIStore.getState().offlineMode) {
-      Alert.alert(t('offline.title'), t('warranty.markClosed.offlineMessage'));
-      return;
-    }
-    const w = warranty!;
-    Alert.alert(
-      t('warranties.closedConfirm.title'),
-      t('warranties.closedConfirm.message'),
-      [
-        { text: t('warranties.closedConfirm.cancel'), style: 'cancel' },
-        {
-          text: t('warranties.closedConfirm.confirm'),
-          onPress: async () => {
-            setLoading(true);
-            try {
-              updateWarrantyInStore(w.id, { status: WarrantyStatus.CLOSED, closedAt: new Date() });
-              await updateWarranty(w.id, { status: WarrantyStatus.CLOSED, closedAt: new Date() }, { silent: true });
-              void logEvent('warranty_closed', { itemCategory: 'warranty', itemId: w.id });
-              showToast(t('toasts.warrantyClosed'));
-              exitScreen();
-            } catch {
-              updateWarrantyInStore(w.id, { status: w.status, closedAt: w.closedAt });
-              Alert.alert(t('common.error'), t('warranty.markClosed.error'));
-            } finally {
-              setLoading(false);
-            }
-          },
-        },
-      ]
-    );
-  }
-
-  async function handleDelete() {
-    if (useUIStore.getState().offlineMode) {
-      setShowActionSheet(false);
-      Alert.alert(t('offline.title'), t('warranty.delete.offlineMessage'));
-      return;
-    }
-    const w = warranty!;
-    setShowActionSheet(false);
-    Alert.alert(
-      t('warranty.delete.title'),
-      t('warranty.delete.message', { productName: getProductDisplay(w, i18n.language).type }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('warranty.delete.button'),
-          style: 'destructive',
-          onPress: async () => {
-            // Navigate away FIRST — otherwise the store update flashes a
-            // "not found" view on this detail screen while the firestore
-            // write resolves. The snapshot listener reconciles on errors.
-            exitScreen();
-            showToast(t('toasts.deleted.warranty'));
-            try {
-              removeWarranty(w.id);
-              await deleteWarranty(w.id);
-            } catch {
-              Alert.alert(t('common.error'), t('warranty.delete.error'));
-            }
-          },
-        },
-      ]
-    );
-  }
-
-  async function handleDownloadImage() {
-    const imageUrl = images[fullscreenIndex]?.url;
-    if (!imageUrl) return;
-    setDownloading(true);
-    await downloadImageToLibrary({
-      url: imageUrl,
-      filenamePrefix: 'redeemy-warranty',
-      onPermissionDenied: () => Alert.alert(t('common.error'), t('image.permissionDenied')),
-      onSuccess: () => Alert.alert(t('image.savedTitle'), t('image.savedMessage')),
-      onError: (e) => {
-        console.error('Download error:', e);
-        Alert.alert(t('common.error'), t('image.saveError'));
+  function setClosed(closed: boolean) {
+    const patch = closed
+      ? { status: WarrantyStatus.CLOSED, closedAt: new Date() }
+      : { status: WarrantyStatus.ACTIVE, closedAt: undefined };
+    void run({
+      apply: () => updateInStore(w.id, patch),
+      save: async () => {
+        // Closing has an event of its own; bringing back is logged as an ordinary update
+        await updateWarranty(w.id, patch, { silent: closed });
+        if (closed) void logEvent('warranty_closed', { itemCategory: 'warranty', itemId: w.id });
       },
+      undo: () => updateInStore(w.id, { status: w.status, closedAt: w.closedAt }),
+      toast: t(closed ? 'toasts.warrantyClosed' : 'toasts.warrantyRestored'),
+      error: t(closed ? 'warranty.markClosed.error' : 'warranty.restore.error'),
+      onDone: () => exitScreen('/(tabs)/warranties'),
     });
-    setDownloading(false);
   }
 
-  function handleEdit() {
-    afterDismissRef.current = () => { router.push(`/add-warranty?warrantyId=${warranty!.id}`); };
-    setShowActionSheet(false);
+  function confirmClose() {
+    Alert.alert(t('warranties.closedConfirm.title'), t('warranties.closedConfirm.message'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('warranties.closedConfirm.confirm'), onPress: () => setClosed(true) },
+    ]);
   }
 
-  const expirationDate = warranty.expirationDate
-    ? (normalizeTimestampOrNow(warranty.expirationDate))
-    : null;
+  const closedAt = normalizeTimestamp(w.closedAt);
+  const endedNote = !isClosed
+    ? t('badge.expired')
+    : closedAt ? t('warranty.closedOn', { date: formatDate(closedAt, dateFormat) }) : t('warranties.closedToast');
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <DetailScreenHeader
-        title={warranty.storeName}
-        onBack={() => exitScreen()}
-        onMenu={() => setShowActionSheet(true)}
-        colors={colors}
+    <DetailScreen
+      feature="warranties"
+      kind="warranty"
+      item={w}
+      images={w.images ?? (w.imageUrl ? [{ url: w.imageUrl, thumbnailUrl: w.thumbnailUrl ?? w.imageUrl }] : [])}
+      onEdit={editForm}
+      ended={isClosed || hasExpired
+        ? {
+            note: endedNote,
+            // An expired warranty needs a new date, which only the form can ask for
+            onRestore: hasExpired ? editForm : () => setClosed(false),
+            restoring: busy,
+          }
+        : null}
+      deletion={{
+        message: t('warranty.delete.message', { productName: product || w.storeName }),
+        removeFromStore: () => removeWarranty(w.id),
+        deleteFromServer: () => deleteWarranty(w.id),
+      }}
+      footer={
+        <PrimaryButton label={t('warranties.markClosed')} icon="checkmark-circle-outline" onPress={confirmClose} loading={busy} />
+      }
+    >
+      <HeroCard
+        name={product ? w.storeName : undefined}
+        main={product || w.storeName}
+        detail={[w.brand, w.model].filter(Boolean).join(' · ')}
+        badge={expiryBadge(expirationDate, t)}
       />
-
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        <ImageCarousel
-          images={images}
-          onImagePress={(index) => { setFullscreenIndex(index); setShowFullscreenImage(true); }}
-          colors={colors}
+      <DetailCard>
+        <DetailRow
+          icon="calendar-outline"
+          label={t('warranty.detail.expires')}
+          value={expirationDate ? formatDate(expirationDate, dateFormat) : t('warranty.detail.noExpiry')}
         />
-
-        <HeroCard>
-          <Text style={styles.heroStoreName}>{warranty.storeName}</Text>
-          <Text style={styles.heroProductName}>{productDisplay.type}</Text>
-          {(productDisplay.brand || productDisplay.model) && (
-            <Text style={styles.heroStoreName}>
-              {[productDisplay.brand, productDisplay.model].filter(Boolean).join(' · ')}
-            </Text>
-          )}
-          {(() => {
-            const badge = computeExpiryBadge(warranty.noExpiry ? undefined : (expirationDate ?? undefined), t, colors);
-            return <HeroBadge text={badge.text} color={badge.color} bgColor={badge.bgColor} />;
-          })()}
-        </HeroCard>
-
-        <View style={styles.detailsCard}>
-          <DetailRow
-            icon="cube-outline"
-            label={t('warranty.detail.product')}
-            value={productDisplay.type}
-            showSeparator
-          />
-          {!!productDisplay.brand && (
-            <DetailRow
-              icon="business-outline"
-              label={t('warranty.detail.brand')}
-              value={productDisplay.brand}
-              showSeparator
-            />
-          )}
-          {!!productDisplay.model && (
-            <DetailRow
-              icon="barcode-outline"
-              label={t('warranty.detail.model')}
-              value={productDisplay.model}
-              showSeparator
-            />
-          )}
-          <DetailRow
-            icon="calendar-outline"
-            label={t('warranty.detail.expires')}
-            value={
-              warranty.noExpiry
-                ? t('warranty.detail.noExpiry')
-                : expirationDate
-                ? formatDate(expirationDate, dateFormat)
-                : t('warranty.detail.noExpiry')
-            }
-            showSeparator={!!warranty.notes}
-          />
-          {!!warranty.notes && (
-            <DetailRow
-              icon="document-text-outline"
-              label={t('warranty.detail.notes')}
-              value={warranty.notes}
-              multiline
-            />
-          )}
-        </View>
-        <DetailAddedFooter label={t('warranty.detail.added')} createdAt={warranty.createdAt} />
-      </ScrollView>
-
-      <View style={styles.footer}>
-        {isClosed ? (
-          <View style={styles.closedBanner}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.textTertiary} />
-            <Text style={styles.closedBannerText}>
-              {warranty.closedAt
-                ? t('warranty.closedOn', { date: formatDate(new Date(warranty.closedAt as Date), dateFormat) })
-                : t('warranties.closedToast')}
-            </Text>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.closeButton, loading && styles.buttonDisabled]}
-            onPress={handleMarkClosed}
-            disabled={loading}
-            accessibilityRole="button"
-            accessibilityLabel={t('warranties.markClosed')}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
-                <Text style={styles.closeButtonText}>{t('warranties.markClosed')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <FullscreenImageViewer
-        visible={showFullscreenImage}
-        image={images[fullscreenIndex] ?? null}
-        downloading={downloading}
-        onClose={() => setShowFullscreenImage(false)}
-        onDownload={handleDownloadImage}
-      />
-
-      <ActionModal
-        visible={showActionSheet}
-        onClose={() => setShowActionSheet(false)}
-        cancelLabel={t('common.cancel')}
-        onDismiss={() => {
-          const action = afterDismissRef.current;
-          afterDismissRef.current = null;
-          action?.();
-        }}
-        actions={[
-          warranty.status === WarrantyStatus.ACTIVE
-            ? { icon: 'create-outline', label: t('warranty.action.edit'), color: colors.textPrimary, onPress: handleEdit }
-            : null,
-          canDelete
-            ? { icon: 'trash-outline', label: t('warranty.action.delete'), color: colors.danger, onPress: handleDelete }
-            : null,
-        ]}
-      />
-    </SafeAreaView>
+        {!!w.notes && <NotesRow label={t('warranty.detail.notes')} notes={w.notes} />}
+      </DetailCard>
+    </DetailScreen>
   );
 }

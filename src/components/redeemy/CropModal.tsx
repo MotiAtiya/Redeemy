@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import * as ImageManipulator from 'expo-image-manipulator';
 import {
   calcDisplayRect,
@@ -24,6 +23,7 @@ import {
   type Rect,
   type Size,
 } from '@/lib/cropGeometry';
+import { IconButton } from './IconButton';
 
 const HANDLE_SIZE = 30;
 // On native RTL, screen coordinates and the drawn image are mirrored. Browsers
@@ -267,21 +267,21 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
 
         {/* Toolbar */}
         <View style={styles.toolbar}>
-          <TouchableOpacity onPress={onCancel} style={styles.toolbarBtn} disabled={cropping || rotating}>
+          <TouchableOpacity onPress={onCancel} accessibilityRole="button" style={styles.toolbarBtn} disabled={cropping || rotating}>
             <Text style={styles.cancelText}>{t('crop.cancel')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity
+          <IconButton
+            icon="refresh-outline"
+            label={t('common.rotatePhoto')}
+            color="#FFFFFF"
             onPress={handleRotate}
-            style={styles.toolbarBtn}
-            disabled={cropping || rotating}
-          >
-            {rotating
-              ? <ActivityIndicator color="#AAAAAA" size="small" />
-              : <Ionicons name="refresh-outline" size={22} color="#AAAAAA" />
-            }
-          </TouchableOpacity>
+            disabled={cropping}
+            loading={rotating}
+          />
           <TouchableOpacity
             onPress={handleCrop}
+            accessibilityRole="button"
+            accessibilityLabel={t('crop.done')}
             style={styles.toolbarBtn}
             disabled={!cropRect || cropping || rotating}
           >
@@ -330,8 +330,7 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     backgroundColor: '#111111',
   },
-  toolbarBtn: { minWidth: 64, alignItems: 'center', padding: 8 },
-  cancelText: { color: '#AAAAAA', fontSize: 16 },
+  toolbarBtn: { minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8 },
+  cancelText: { color: '#CCCCCC', fontSize: 16 },
   doneText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  hint: { fontSize: 12, color: '#666666' },
 });

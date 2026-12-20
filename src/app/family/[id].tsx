@@ -1,23 +1,17 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { showToast } from '@/stores/toastStore';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Modal,
-  KeyboardAvoidingView,
-  Platform,
-  I18nManager,
   ActivityIndicator,
   Alert,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/redeemy/Avatar';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useFamilyStore } from '@/stores/familyStore';
 
@@ -31,6 +25,7 @@ try {
 }
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useUIStore } from '@/stores/uiStore';
 import {
   generateInviteCode,
   leaveFamily,
@@ -39,51 +34,40 @@ import {
   transferAdmin,
 } from '@/lib/firestoreFamilies';
 import { unshareItemsFromFamily } from '@/lib/familyItems';
-import { formatInviteCode } from '@/lib/inviteCode';
+import { formatInviteCode, inviteTimeLeft } from '@/lib/inviteCode';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
-import { sheetWidth } from '@/constants/layout';
 import { FamilyRole, type FamilyMember } from '@/types/familyTypes';
+import { BottomSheet } from '@/components/redeemy/BottomSheet';
+import { FormField } from '@/components/redeemy/FormField';
+import { IconButton } from '@/components/redeemy/IconButton';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
+import { DangerRow, RowSeparator, SectionTitle, SettingsCard, SettingsRow } from '@/components/redeemy/SettingsList';
 import type { AppColors } from '@/constants/colors';
 
+const SITE_URL = 'https://redeemy.vercel.app';
+
+/** Often enough for a countdown in minutes. */
+const COUNTDOWN_TICK_MS = 10_000;
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await clipboardModule!.setStringAsync(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
 
-function makeStyles(colors: AppColors, isRTL: boolean) {
+function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-    },
-    backButton: { padding: 4 },
-    headerTitle: {
-      flexShrink: 1,
-      fontSize: 17,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
     scrollContent: { paddingHorizontal: 16, paddingBottom: 40 },
-    sectionLabel: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      letterSpacing: 0.8,
-      marginBottom: 8,
-      marginTop: 20,
-      marginStart: 4,
-      alignSelf: 'flex-start',
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      overflow: 'hidden',
-    },
-    separator: { height: 1, backgroundColor: colors.separator, marginStart: 16 },
     // Invite code section
     inviteCardPadding: { padding: 16 },
     inviteCodeRow: {
@@ -101,39 +85,14 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       writingDirection: 'ltr',
       textAlign: 'center',
     },
-    copyButton: {
-      padding: 8,
-      backgroundColor: colors.primarySurface,
-      borderRadius: 8,
-    },
+    copyButton: { margin: 0, backgroundColor: colors.primarySurface, borderRadius: 10 },
     countdownText: {
       fontSize: 13,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: 12,
     },
-    regenerateButton: {
-      alignSelf: 'center',
-      paddingVertical: 8,
-      paddingHorizontal: 16,
-    },
-    regenerateText: {
-      fontSize: 14,
-      color: colors.primary,
-      fontWeight: '500',
-    },
-    generateNewButton: {
-      backgroundColor: colors.primary,
-      borderRadius: 10,
-      paddingVertical: 12,
-      paddingHorizontal: 24,
-      alignSelf: 'center',
-    },
-    generateNewText: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: '#FFFFFF',
-    },
+    inviteActions: { gap: 8 },
     // Member row
     memberRow: {
       flexDirection: 'row',
@@ -156,81 +115,14 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       paddingVertical: 3,
     },
     adminBadgeText: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '600',
       color: colors.primary,
     },
-    memberActions: {
-      flexDirection: 'row',
-      gap: 4,
-    },
-    memberActionBtn: { padding: 6 },
-    // Action rows
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: 16,
-      gap: 12,
-    },
-    rowLabel: { fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' },
-    // Danger row (sign-out / leave style)
-    dangerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 16,
-      gap: 8,
-    },
-    dangerText: { fontSize: 15, fontWeight: '600', color: colors.danger },
-    // Bottom sheet (same pattern as account.tsx)
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-    sheet: {
-      ...sheetWidth,
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      padding: 20,
-      paddingBottom: 40,
-    },
-    sheetHandle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.separator,
-      alignSelf: 'center',
-      marginBottom: 16,
-    },
-    sheetTitle: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      marginBottom: 16,
-      alignSelf: 'flex-start',
-    },
-    sheetInput: {
-      height: 52,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      fontSize: 16,
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-      marginBottom: 8,
-    },
-    sheetButton: {
-      height: 52,
-      backgroundColor: colors.primary,
-      borderRadius: 10,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginTop: 8,
-    },
-    sheetButtonDisabled: { opacity: 0.7 },
-    sheetButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
     // Loading state
-    centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
+    message: { fontSize: 16, lineHeight: 24, color: colors.textSecondary, textAlign: 'center' },
+    sheetField: { marginBottom: 12 },
   });
 }
 
@@ -241,19 +133,22 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 export default function FamilyManageScreen() {
   const router = useRouter();
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
   const { created } = useLocalSearchParams<{ created?: string }>();
   const family = useFamilyStore((s) => s.family);
   const currentUser = useAuthStore((s) => s.currentUser);
+  const familyId = useSettingsStore((s) => s.familyId);
   const setFamilyId = useSettingsStore((s) => s.setFamilyId);
+  const loadError = useFamilyStore((s) => s.error);
+  const offline = useUIStore((s) => s.offlineMode);
 
   const isAdmin = family?.adminId === currentUser?.uid;
 
   // Invite code countdown
-  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const timeLeft = family?.inviteCode ? inviteTimeLeft(family.inviteCodeExpiresAt, now) : null;
   const [isRegenerating, setIsRegenerating] = useState(false);
 
   // Rename sheet
@@ -271,50 +166,41 @@ export default function FamilyManageScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync countdown when invite code expiry changes
   useEffect(() => {
-    if (!family) return;
-    const remaining = Math.max(0, Math.floor((family.inviteCodeExpiresAt.getTime() - Date.now()) / 1000));
-    setSecondsLeft(remaining);
-  }, [family?.inviteCodeExpiresAt]);
-
-  // Tick every second
-  useEffect(() => {
-    if (secondsLeft <= 0) return;
-    const timer = setInterval(() => {
-      setSecondsLeft((s) => {
-        if (s <= 1) { clearInterval(timer); return 0; }
-        return s - 1;
-      });
-    }, 1000);
+    const timer = setInterval(() => setNow(Date.now()), COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [secondsLeft > 0]);
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Invite code handlers
   // ---------------------------------------------------------------------------
 
   async function handleCopyCode() {
-    if (!family || secondsLeft <= 0) return;
-    if (clipboardModule) {
-      try {
-        await clipboardModule.setStringAsync(formatInviteCode(family.inviteCode));
-        showToast(t('toasts.inviteCopied'));
-        return;
-      } catch {}
+    if (!family) return;
+    const code = formatInviteCode(family.inviteCode);
+    // When copying fails, show the code itself so it can still be read
+    if (await copyText(code)) showToast(t('toasts.inviteCopied'));
+    else showToast(code, 'info');
+  }
+
+  async function handleSendInvite() {
+    if (!family) return;
+    const message = t('family.manageScreen.inviteMessage', { url: SITE_URL, code: formatInviteCode(family.inviteCode) });
+    try {
+      await Share.share({ message });
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return; // closed the share sheet
+      if (await copyText(message)) showToast(t('toasts.inviteMessageCopied'));
+      else showToast(formatInviteCode(family.inviteCode), 'info');
     }
-    // Fallback: show the code in a toast so the user can read it
-    showToast(formatInviteCode(family.inviteCode), 'info');
   }
 
   async function handleRegenerate() {
     if (!family || isRegenerating) return;
     setIsRegenerating(true);
     try {
-      const { expiresAt } = await generateInviteCode(family.id);
-      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
-      setSecondsLeft(remaining);
+      await generateInviteCode(family.id);
+      setNow(Date.now());
     } catch {
       Alert.alert(t('common.error'), t('family.errors.generateFailed'));
     } finally {
@@ -333,7 +219,7 @@ export default function FamilyManageScreen() {
   }
 
   async function handleSaveRename() {
-    if (!family || !renameValue.trim()) return;
+    if (!family || !renameValue.trim() || isSavingRename) return;
     if (renameValue.trim() === family.name) { setShowRenameSheet(false); return; }
     setIsSavingRename(true);
     try {
@@ -438,81 +324,68 @@ export default function FamilyManageScreen() {
   // Render
   // ---------------------------------------------------------------------------
 
-  const formattedCountdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
-  const isExpired = secondsLeft <= 0;
+  // familyId is known before the family itself arrives. Leaving clears both just before the screen closes.
+  const isLoading = isLeaving || (!!familyId && !loadError && !offline);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => exitScreen()}
-          accessibilityRole="button"
-          hitSlop={8}
-        >
-          <Ionicons
-            name={isRTL ? 'arrow-forward' : 'arrow-back'}
-            size={24}
-            color={colors.textPrimary}
-          />
-        </TouchableOpacity>
-        {family ? (
-          <Text style={styles.headerTitle} numberOfLines={1}>{family.name}</Text>
-        ) : null}
-      </View>
+      <ScreenHeader title={family?.name ?? t('family.sectionLabel')} onBack={() => exitScreen('/(tabs)/more')} />
 
       {!family ? (
         <View style={styles.centered}>
-          <ActivityIndicator color={colors.primary} size="large" />
+          {isLoading
+            ? <ActivityIndicator color={colors.primary} size="large" />
+            : <Text style={styles.message}>{t(familyId ? 'family.errors.loadFailed' : 'family.notFound')}</Text>}
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-          {/* Invite Code section — admin only */}
-          {isAdmin && <Text style={styles.sectionLabel}>{t('family.manageScreen.inviteSection')}</Text>}
-          {isAdmin && <View style={styles.card}>
-            <View style={styles.inviteCardPadding}>
-              {isExpired ? (
-                /* Expired: just show generate button */
-                <TouchableOpacity
-                  style={styles.generateNewButton}
-                  onPress={handleRegenerate}
-                  disabled={isRegenerating}
-                >
-                  {isRegenerating ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : (
-                    <Text style={styles.generateNewText}>{t('family.manageScreen.inviteGenerateNew')}</Text>
-                  )}
-                </TouchableOpacity>
-              ) : (
-                /* Active: show code + countdown + actions */
-                <>
-                  <View style={styles.inviteCodeRow}>
-                    <Text style={styles.inviteCode}>{formatInviteCode(family.inviteCode)}</Text>
-                    <TouchableOpacity style={styles.copyButton} onPress={handleCopyCode}>
-                      <Ionicons name="copy-outline" size={20} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.countdownText}>
-                    {t('family.manageScreen.inviteExpires', { time: formattedCountdown })}
-                  </Text>
-                  <TouchableOpacity style={styles.regenerateButton} onPress={handleRegenerate} disabled={isRegenerating}>
-                    {isRegenerating ? (
-                      <ActivityIndicator color={colors.primary} size="small" />
-                    ) : (
-                      <Text style={styles.regenerateText}>{t('family.manageScreen.inviteRegenerate')}</Text>
-                    )}
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
-          </View>}
+          {/* Invite code — admin only */}
+          {isAdmin && (
+            <>
+              <SectionTitle>{t('family.manageScreen.inviteSection')}</SectionTitle>
+              <SettingsCard style={styles.inviteCardPadding}>
+                {timeLeft ? (
+                  <>
+                    <View style={styles.inviteCodeRow}>
+                      <Text style={styles.inviteCode}>{formatInviteCode(family.inviteCode)}</Text>
+                      <IconButton
+                        icon="copy-outline"
+                        label={t('family.manageScreen.copyCode')}
+                        size={20}
+                        color={colors.primary}
+                        onPress={handleCopyCode}
+                        style={styles.copyButton}
+                      />
+                    </View>
+                    <Text style={styles.countdownText}>
+                      {timeLeft.hours > 0
+                        ? t('family.manageScreen.inviteExpires', { time: `${timeLeft.hours}:${String(timeLeft.minutes).padStart(2, '0')}` })
+                        : t('family.manageScreen.inviteExpiresMinutes', { count: timeLeft.minutes })}
+                    </Text>
+                    <View style={styles.inviteActions}>
+                      <PrimaryButton icon="share-outline" label={t('family.manageScreen.inviteSend')} onPress={handleSendInvite} />
+                      <PrimaryButton
+                        variant="outline"
+                        label={t('family.manageScreen.inviteRegenerate')}
+                        onPress={handleRegenerate}
+                        loading={isRegenerating}
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <PrimaryButton
+                    label={t('family.manageScreen.inviteGenerateNew')}
+                    onPress={handleRegenerate}
+                    loading={isRegenerating}
+                  />
+                )}
+              </SettingsCard>
+            </>
+          )}
 
-          {/* Members section */}
-          <Text style={styles.sectionLabel}>{t('family.manageScreen.membersSection')}</Text>
-          <View style={styles.card}>
+          <SectionTitle>{t('family.manageScreen.membersSection')}</SectionTitle>
+          <SettingsCard>
             {family.memberList.map((member: FamilyMember, index: number) => {
               const isCurrentUser = member.userId === currentUser?.uid;
               const isMemberAdmin = member.role === FamilyRole.ADMIN;
@@ -520,7 +393,7 @@ export default function FamilyManageScreen() {
 
               return (
                 <View key={member.userId}>
-                  {index > 0 && <View style={styles.separator} />}
+                  {index > 0 && <RowSeparator />}
                   <View style={styles.memberRow}>
                     <Avatar
                       photoURL={member.photoURL}
@@ -541,112 +414,61 @@ export default function FamilyManageScreen() {
                       </View>
                     )}
                     {showAdminActions && (
-                      <View style={styles.memberActions}>
-                        {removingUid === member.userId ? (
-                          <ActivityIndicator size="small" color={colors.textTertiary} />
-                        ) : (
-                          <TouchableOpacity
-                              style={styles.memberActionBtn}
-                              onPress={() => handleRemoveMember(member)}
-                              hitSlop={8}
-                            >
-                              <Ionicons name="person-remove-outline" size={18} color={colors.danger} />
-                            </TouchableOpacity>
-                        )}
-                      </View>
+                      <IconButton
+                        icon="person-remove-outline"
+                        label={t('family.manageScreen.removeMember', { name: member.displayName })}
+                        size={18}
+                        color={colors.danger}
+                        onPress={() => handleRemoveMember(member)}
+                        loading={removingUid === member.userId}
+                      />
                     )}
                   </View>
                 </View>
               );
             })}
-          </View>
+          </SettingsCard>
 
-          {/* Admin actions */}
           {isAdmin && (
             <>
-              <Text style={styles.sectionLabel}>{t('family.manageScreen.actionsSection')}</Text>
-              <View style={styles.card}>
-                <TouchableOpacity style={styles.row} onPress={openRenameSheet}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowLabel}>{t('family.manageScreen.renameButton')}</Text>
-                  </View>
-                  <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-                </TouchableOpacity>
+              <SectionTitle>{t('family.manageScreen.actionsSection')}</SectionTitle>
+              <SettingsCard>
+                <SettingsRow icon="create-outline" label={t('family.manageScreen.renameButton')} onPress={openRenameSheet} />
                 {family.memberList.length > 1 && (
                   <>
-                    <View style={styles.separator} />
-                    <TouchableOpacity style={styles.row} onPress={handleTransferAdmin}>
-                      <Ionicons name="shield-outline" size={20} color={colors.textSecondary} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.rowLabel}>{t('family.manageScreen.transferAdminButton')}</Text>
-                      </View>
-                      <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-                    </TouchableOpacity>
+                    <RowSeparator />
+                    <SettingsRow icon="shield-outline" label={t('family.manageScreen.transferAdminButton')} onPress={handleTransferAdmin} />
                   </>
                 )}
-              </View>
+              </SettingsCard>
             </>
           )}
 
-          {/* Leave family — same dangerRow style as sign-out in account.tsx */}
-          <View style={[styles.card, { marginTop: 28 }]}>
-            <TouchableOpacity
-              style={styles.dangerRow}
-              onPress={handleLeave}
-              disabled={isLeaving}
-              accessibilityRole="button"
-            >
-              {isLeaving ? (
-                <ActivityIndicator color={colors.danger} size="small" />
-              ) : (
-                <>
-                  <Ionicons name="exit-outline" size={20} color={colors.danger} />
-                  <Text style={styles.dangerText}>{t('family.manageScreen.leaveButton')}</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-
+          <SettingsCard>
+            <DangerRow icon="exit-outline" label={t('family.manageScreen.leaveButton')} onPress={handleLeave} loading={isLeaving} />
+          </SettingsCard>
         </ScrollView>
       )}
 
-      {/* Rename bottom sheet */}
-      <Modal
-        visible={showRenameSheet}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowRenameSheet(false)}
-      >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowRenameSheet(false)} />
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>{t('family.manageScreen.renameButton')}</Text>
-            <TextInput
-              style={styles.sheetInput}
-              value={renameValue}
-              onChangeText={setRenameValue}
-              placeholder={t('family.createScreen.namePlaceholder')}
-              placeholderTextColor={colors.textTertiary}
-              maxLength={40}
-              autoCapitalize="words"
-              returnKeyType="done"
-              onSubmitEditing={handleSaveRename}
-            />
-            <TouchableOpacity
-              style={[styles.sheetButton, isSavingRename && styles.sheetButtonDisabled]}
-              onPress={handleSaveRename}
-              disabled={isSavingRename}
-            >
-              {isSavingRename ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.sheetButtonText}>{t('more.editName.save')}</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <BottomSheet visible={showRenameSheet} title={t('family.manageScreen.renameButton')} onClose={() => setShowRenameSheet(false)}>
+        <FormField
+          style={styles.sheetField}
+          label={t('family.createScreen.namePlaceholder')}
+          value={renameValue}
+          onChangeText={setRenameValue}
+          placeholder={t('family.createScreen.namePlaceholder')}
+          maxLength={40}
+          autoCapitalize="words"
+          returnKeyType="done"
+          onSubmitEditing={handleSaveRename}
+        />
+        <PrimaryButton
+          label={t('more.editName.save')}
+          onPress={handleSaveRename}
+          disabled={!renameValue.trim()}
+          loading={isSavingRename}
+        />
+      </BottomSheet>
     </SafeAreaView>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, type ComponentProps } from 'react';
 import {
   View,
   Text,
@@ -6,85 +6,93 @@ import {
   TouchableOpacity,
   Animated,
   I18nManager,
+  Linking,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
-import { Linking } from 'react-native';
 import { registerNotificationCategories } from '@/lib/notifications';
-import { usePushToggle } from '@/hooks/usePush';
+import { pushNoteKey, usePushToggle } from '@/hooks/usePush';
 import { markUserOnboarded } from '@/lib/auth';
 import { exitScreen } from '@/lib/exitScreen';
 import { useTranslation } from 'react-i18next';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
+import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { IconButton } from '@/components/redeemy/IconButton';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+
+const logoLight = require('../../assets/images/logo-light.png');
+const logoDark = require('../../assets/images/logo-dark.png');
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 interface Slide {
   id: string;
-  emoji: string;
+  /** The welcome page shows the logo instead. */
+  icon?: IconName;
   titleKey: string;
   subtitleKey: string;
   hintKey?: string;
   isNotification?: boolean;
 }
 
-const FEATURE_CHIPS: { emoji: string; labelKey: string; dest: 'credit' | 'warranty' | 'subscription' | 'occasion' | 'document' }[] = [
-  { emoji: '💳', labelKey: 'onboarding.complete.addCredit', dest: 'credit' },
-  { emoji: '🔄', labelKey: 'onboarding.complete.addSubscription', dest: 'subscription' },
-  { emoji: '🛡️', labelKey: 'onboarding.complete.addWarranty', dest: 'warranty' },
-  { emoji: '🎂', labelKey: 'onboarding.complete.addOccasion', dest: 'occasion' },
-  { emoji: '🪪', labelKey: 'onboarding.complete.addDocument', dest: 'document' },
+const FEATURE_CHIPS: { icon: IconName; labelKey: string; href: Href }[] = [
+  { icon: 'wallet-outline', labelKey: 'onboarding.complete.addCredit', href: '/add-credit' },
+  { icon: 'repeat-outline', labelKey: 'onboarding.complete.addSubscription', href: '/add-subscription' },
+  { icon: 'shield-checkmark-outline', labelKey: 'onboarding.complete.addWarranty', href: '/add-warranty' },
+  { icon: 'heart-outline', labelKey: 'onboarding.complete.addOccasion', href: '/add-occasion' },
+  { icon: 'documents-outline', labelKey: 'onboarding.complete.addDocument', href: '/add-document' },
 ];
 
 const SLIDES: Slide[] = [
   {
     id: 'welcome',
-    emoji: '🎉',
     titleKey: 'onboarding.welcome.title',
     subtitleKey: 'onboarding.welcome.subtitle',
   },
   {
     id: 'credits',
-    emoji: '💳',
+    icon: 'wallet-outline',
     titleKey: 'onboarding.credits.title',
     subtitleKey: 'onboarding.credits.subtitle',
     hintKey: 'onboarding.credits.hint',
   },
   {
     id: 'subscriptions',
-    emoji: '🔄',
+    icon: 'repeat-outline',
     titleKey: 'onboarding.subscriptions.title',
     subtitleKey: 'onboarding.subscriptions.subtitle',
   },
   {
     id: 'warranties',
-    emoji: '🛡️',
+    icon: 'shield-checkmark-outline',
     titleKey: 'onboarding.warranties.title',
     subtitleKey: 'onboarding.warranties.subtitle',
   },
   {
     id: 'occasions',
-    emoji: '🎂',
+    icon: 'heart-outline',
     titleKey: 'onboarding.occasions.title',
     subtitleKey: 'onboarding.occasions.subtitle',
   },
   {
     id: 'documents',
-    emoji: '🪪',
+    icon: 'documents-outline',
     titleKey: 'onboarding.documents.title',
     subtitleKey: 'onboarding.documents.subtitle',
   },
   {
     id: 'family',
-    emoji: '👨‍👩‍👧',
+    icon: 'people-outline',
     titleKey: 'onboarding.family.title',
     subtitleKey: 'onboarding.family.subtitle',
   },
   {
     id: 'notifications',
-    emoji: '🔔',
+    icon: 'notifications-outline',
     titleKey: 'onboarding.notifications.title',
     subtitleKey: 'onboarding.notifications.subtitle',
     isNotification: true,
@@ -97,6 +105,8 @@ export default function OnboardingScreen() {
   const push = usePushToggle();
   const colors = useAppTheme();
   const isRTL = I18nManager.isRTL;
+  const isDark = useIsDark();
+  const familyId = useSettingsStore((s) => s.familyId);
   const hasOnboarded = useSettingsStore((s) => s.hasOnboarded);
   const setHasOnboarded = useSettingsStore((s) => s.setHasOnboarded);
 
@@ -137,10 +147,9 @@ export default function OnboardingScreen() {
 
   async function handleAllowNotifications() {
     if (Platform.OS === 'web') {
-      // Browsers have neither notification categories nor a settings page to
-      // open, so carry on whatever the answer is.
-      await push.toggle(true);
-      animateTransition(() => setIsComplete(true));
+      // When it cannot work, the page stays and explains why (see pushBlocked)
+      const result = await push.toggle(true);
+      if (result === 'on' || result === 'off') animateTransition(() => setIsComplete(true));
       return;
     }
     const { status, canAskAgain } = await Notifications.getPermissionsAsync();
@@ -161,30 +170,29 @@ export default function OnboardingScreen() {
     animateTransition(() => setIsComplete(true));
   }
 
-  function skipAll() {
+  function finish(next?: Href) {
     setHasOnboarded(true);
     markUserOnboarded().catch(() => { /* silent — local flag still set */ });
     router.replace('/(tabs)');
-  }
-
-  function completeAndNavigate(destination?: 'credit' | 'warranty' | 'subscription' | 'occasion' | 'document') {
-    setHasOnboarded(true);
-    markUserOnboarded().catch(() => { /* silent — local flag still set */ });
-    router.replace('/(tabs)');
-    if (destination) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (destination === 'credit') router.push('/add-credit');
-          else if (destination === 'warranty') router.push('/add-warranty');
-          else if (destination === 'subscription') router.push('/add-subscription');
-          else if (destination === 'occasion') router.push('/add-occasion');
-          else if (destination === 'document') router.push('/add-document');
-        });
-      });
+    if (next) {
+      // After the tabs are in place, so that going back leads to them
+      requestAnimationFrame(() => requestAnimationFrame(() => router.push(next)));
     }
   }
 
   const slide = SLIDES[currentIndex];
+  // This browser cannot turn reminders on now, so the button only leads on
+  const pushBlocked = Platform.OS === 'web' && !!push.state && push.state !== 'on' && push.state !== 'off';
+  const pushNote = push.failed ? 'failed' : pushBlocked ? push.state : null;
+
+  function renderPicture(icon?: IconName) {
+    if (!icon) return <Image source={isDark ? logoDark : logoLight} style={styles.logo} contentFit="contain" />;
+    return (
+      <View style={[styles.iconCircle, { backgroundColor: colors.primarySurface }]}>
+        <Ionicons name={icon} size={52} color={colors.primary} />
+      </View>
+    );
+  }
 
   // ─── Completion screen ───────────────────────────────────────────────────
   if (isComplete) {
@@ -194,10 +202,8 @@ export default function OnboardingScreen() {
             is already running would stop and leave the screen blank. */}
         <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
           <View style={styles.slideContent}>
-            <View style={[styles.emojiCircle, { backgroundColor: colors.primarySurface }]}>
-              <Text style={styles.emoji}>✅</Text>
-            </View>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>
+            {renderPicture('checkmark-outline')}
+            <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
               {t('onboarding.complete.title')}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -206,27 +212,28 @@ export default function OnboardingScreen() {
           </View>
 
           <View style={styles.actions}>
-            <TouchableOpacity
-              style={[styles.primaryButton, { backgroundColor: colors.primary }]}
-              onPress={() => completeAndNavigate()}
-            >
-              <Text style={styles.primaryButtonText}>{t('onboarding.complete.goToApp')}</Text>
-            </TouchableOpacity>
+            <PrimaryButton label={t('onboarding.complete.goToApp')} onPress={() => finish()} />
             <Text style={[styles.orText, { color: colors.textTertiary }]}>
               {t('onboarding.complete.orStartWith')}
             </Text>
             <View style={styles.chipsRow}>
               {FEATURE_CHIPS.map((chip) => (
                 <TouchableOpacity
-                  key={chip.dest}
+                  key={chip.labelKey}
                   style={[styles.chip, { backgroundColor: colors.primarySurface }]}
-                  onPress={() => completeAndNavigate(chip.dest)}
+                  onPress={() => finish(chip.href)}
+                  accessibilityRole="button"
                 >
-                  <Text style={styles.chipEmoji}>{chip.emoji}</Text>
+                  <Ionicons name={chip.icon} size={18} color={colors.primary} />
                   <Text style={[styles.chipText, { color: colors.primary }]}>{t(chip.labelKey)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
+            {!familyId && (
+              <TouchableOpacity style={styles.textLink} onPress={() => finish('/family/join')} accessibilityRole="button">
+                <Text style={[styles.textLinkLabel, { color: colors.textSecondary }]}>{t('onboarding.haveFamilyCode')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </Animated.View>
       </SafeAreaView>
@@ -238,69 +245,63 @@ export default function OnboardingScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       {/* Back arrow — visible from slide 2 onwards */}
       {currentIndex > 0 && (
-        <TouchableOpacity
-          style={[styles.topAction, { start: 16 }]}
+        <IconButton
+          icon={isRTL ? 'arrow-forward' : 'arrow-back'}
+          label={t('common.back')}
+          color={colors.textSecondary}
           onPress={goToPrev}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons
-            name={isRTL ? 'chevron-forward' : 'chevron-back'}
-            size={24}
-            color={colors.textTertiary}
-          />
-        </TouchableOpacity>
+          style={[styles.topAction, { start: 8 }]}
+        />
       )}
 
       {/* Close (viewing again) or Skip (first time) */}
       {isViewingAgain ? (
-        <TouchableOpacity
-          style={[styles.topAction, { end: 16 }]}
+        <IconButton
+          icon="close"
+          label={t('common.close')}
+          color={colors.textSecondary}
           onPress={() => exitScreen('/(tabs)/more')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="close" size={22} color={colors.textTertiary} />
-        </TouchableOpacity>
+          style={[styles.topAction, { end: 8 }]}
+        />
       ) : (
-        <TouchableOpacity
-          style={[styles.topAction, { end: 16 }]}
-          onPress={skipAll}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Text style={[styles.skipText, { color: colors.textTertiary }]}>
-            {t('onboarding.skip')}
-          </Text>
+        <TouchableOpacity style={[styles.topAction, styles.skip]} onPress={() => finish()} accessibilityRole="button">
+          <Text style={[styles.skipText, { color: colors.textSecondary }]}>{t('onboarding.skip')}</Text>
         </TouchableOpacity>
       )}
 
       <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
         {/* Illustration */}
         <View style={styles.slideContent}>
-          <View style={[styles.emojiCircle, { backgroundColor: colors.primarySurface }]}>
-            <Text style={styles.emoji}>{slide.emoji}</Text>
-          </View>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>{t(slide.titleKey)}</Text>
+          {renderPicture(slide.icon)}
+          <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t(slide.titleKey)}</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             {t(slide.subtitleKey)}
           </Text>
-          {slide.hintKey && (
-            <Text style={[styles.hint, { color: colors.textTertiary }]}>
+          {/* Browsers show no number on an app icon */}
+          {slide.hintKey && Platform.OS !== 'web' && (
+            <Text style={[styles.hint, styles.slideHint, { color: colors.textTertiary }]}>
               {t(slide.hintKey)}
             </Text>
           )}
         </View>
 
         {/* Progress dots */}
-        <View style={styles.dots}>
+        <View
+          style={styles.dots}
+          role="progressbar"
+          aria-valuemin={1}
+          aria-valuemax={SLIDES.length}
+          aria-valuenow={currentIndex + 1}
+          aria-label={t('common.stepNumber', { number: currentIndex + 1, total: SLIDES.length })}
+        >
           {SLIDES.map((_, i) => (
             <View
               key={i}
               style={[
                 styles.dot,
-                {
-                  backgroundColor:
-                    i === currentIndex ? colors.primary : colors.separator,
-                  width: i === currentIndex ? 24 : 8,
-                },
+                i === currentIndex
+                  ? { width: 24, backgroundColor: colors.primary }
+                  : { width: 8, backgroundColor: colors.border, opacity: 0.45 },
               ]}
             />
           ))}
@@ -309,28 +310,27 @@ export default function OnboardingScreen() {
         {/* Actions */}
         {slide.isNotification ? (
           <View style={styles.actions}>
-            <TouchableOpacity
-              style={[styles.primaryButton, { backgroundColor: colors.primary }]}
-              onPress={handleAllowNotifications}
-            >
-              <Text style={styles.primaryButtonText}>
-                {t('onboarding.notifications.allow')}
+            <PrimaryButton
+              label={t(pushBlocked ? 'onboarding.continue' : 'onboarding.notifications.allow')}
+              onPress={pushBlocked ? handleSkipNotifications : handleAllowNotifications}
+              loading={push.busy}
+            />
+            {pushNote && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]} accessibilityRole="alert">
+                {t(pushNoteKey(pushNote))}
               </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.textLink} onPress={handleSkipNotifications}>
-              <Text style={[styles.textLinkLabel, { color: colors.textTertiary }]}>
-                {t('onboarding.notifications.later')}
-              </Text>
-            </TouchableOpacity>
+            )}
+            {!pushBlocked && (
+              <TouchableOpacity style={styles.textLink} onPress={handleSkipNotifications} accessibilityRole="button">
+                <Text style={[styles.textLinkLabel, { color: colors.textSecondary }]}>
+                  {t('onboarding.notifications.later')}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <View style={styles.actions}>
-            <TouchableOpacity
-              style={[styles.primaryButton, { backgroundColor: colors.primary }]}
-              onPress={goToNext}
-            >
-              <Text style={styles.primaryButtonText}>{t('onboarding.continue')}</Text>
-            </TouchableOpacity>
+            <PrimaryButton label={t('onboarding.continue')} onPress={goToNext} />
           </View>
         )}
       </Animated.View>
@@ -344,8 +344,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 56,
     zIndex: 10,
-    padding: 8,
+    margin: 0,
   },
+  skip: { end: 16, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   skipText: { fontSize: 15 },
   container: {
     flex: 1,
@@ -360,15 +361,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emojiCircle: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
+  iconCircle: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 40,
   },
-  emoji: { fontSize: 72 },
+  logo: { width: 120, height: 120, borderRadius: 28, marginBottom: 40 },
   title: {
     fontSize: 26,
     fontWeight: '700',
@@ -384,8 +385,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
-    marginTop: 16,
   },
+  slideHint: { marginTop: 16 },
   dots: {
     flexDirection: 'row',
     gap: 8,
@@ -398,17 +399,6 @@ const styles = StyleSheet.create({
   actions: {
     width: '100%',
     gap: 12,
-  },
-  primaryButton: {
-    height: 52,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
   },
   orText: {
     fontSize: 14,
@@ -425,18 +415,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 20,
+    minHeight: 44,
+    borderRadius: 22,
     gap: 6,
   },
-  chipEmoji: { fontSize: 16 },
   chipText: {
     fontSize: 14,
     fontWeight: '500',
   },
   textLink: {
     alignItems: 'center',
-    paddingVertical: 8,
+    justifyContent: 'center',
+    minHeight: 44,
   },
   textLinkLabel: { fontSize: 15 },
 });

@@ -1,17 +1,16 @@
-import { useState } from 'react';
-import { View, Text, TouchableOpacity, Switch, StyleSheet, I18nManager, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import type { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { AppSwitch } from '@/components/redeemy/AppSwitch';
 import { DaysPickerSheet, type DaysOption } from './DaysPickerSheet';
+import { RowSeparator, SettingsRow, SwitchRow } from './SettingsList';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
 interface Props {
-  /** Master "notifications enabled" — when false the section dims and rows are tap-disabled. */
+  /** Master "notifications enabled". When false the rows are disabled. */
   enabled: boolean;
-  /** UPPERCASE category label rendered above the rows (e.g. "CREDITS"). */
+  /** The feature's name, above its rows. */
   typeLabel: string;
   // Reminder-days row + sheet
   reminderIcon: IoniconsName;
@@ -27,12 +26,7 @@ interface Props {
   onSwitchChange: (value: boolean) => void;
 }
 
-/**
- * One feature card section for the notification-settings screen — the
- * three-row block of [type label] / [reminder-days row + sheet] /
- * [on-day switch row]. Used five times (credits, warranties, subscriptions,
- * occasions, documents) with feature-specific copy/icons.
- */
+/** One feature's reminders in the notification settings: how early, and on the day itself. */
 export function ReminderSection({
   enabled,
   typeLabel,
@@ -48,51 +42,27 @@ export function ReminderSection({
   onSwitchChange,
 }: Props) {
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
   const [sheetVisible, setSheetVisible] = useState(false);
-
-  const dimmedTextStyle = !enabled ? { color: colors.textTertiary } : undefined;
-  const currentLabel = reminderOptions.find((o) => o.days === reminderValue)?.label ?? '';
 
   return (
     <>
-      <Text style={[styles.typeLabel, { color: colors.textTertiary }]}>{typeLabel}</Text>
-
-      <TouchableOpacity
-        style={styles.row}
-        onPress={() => enabled && setSheetVisible(true)}
-        accessibilityRole="button"
-      >
-        <Ionicons name={reminderIcon} size={20} color={colors.textSecondary} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.rowLabel, { color: colors.textPrimary }, dimmedTextStyle]}>
-            {reminderLabel}
-          </Text>
-        </View>
-        <Text style={[styles.rowValue, { color: colors.textTertiary }]}>{currentLabel}</Text>
-        <Ionicons
-          name={isRTL ? 'chevron-back' : 'chevron-forward'}
-          size={16}
-          color={colors.textTertiary}
-        />
-      </TouchableOpacity>
-
-      <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-
-      <View style={styles.row}>
-        <Ionicons name={switchIcon} size={20} color={colors.textSecondary} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.rowLabel, { color: colors.textPrimary }, dimmedTextStyle]}>
-            {switchLabel}
-          </Text>
-        </View>
-        <AppSwitch
-          value={switchValue}
-          onValueChange={onSwitchChange}
-          disabled={!enabled}
-        />
-      </View>
-
+      <Text style={[styles.typeLabel, { color: colors.textTertiary }]} accessibilityRole="header">{typeLabel}</Text>
+      <SettingsRow
+        icon={reminderIcon}
+        label={reminderLabel}
+        value={reminderOptions.find((o) => o.days === reminderValue)?.label}
+        onPress={() => setSheetVisible(true)}
+        disabled={!enabled}
+      />
+      <RowSeparator />
+      <SwitchRow
+        icon={switchIcon}
+        label={switchLabel}
+        accessibilityLabel={`${typeLabel}, ${switchLabel}`}
+        value={switchValue}
+        onValueChange={onSwitchChange}
+        disabled={!enabled}
+      />
       <DaysPickerSheet
         visible={sheetVisible}
         title={reminderSheetTitle}
@@ -106,22 +76,5 @@ export function ReminderSection({
 }
 
 const styles = StyleSheet.create({
-  typeLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 6,
-    alignSelf: 'flex-start',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    gap: 12,
-  },
-  rowLabel: { fontSize: 15, alignSelf: 'flex-start' },
-  rowValue: { fontSize: 13, marginEnd: 4 },
-  separator: { height: 1, marginStart: 16 },
+  typeLabel: { fontSize: 13, fontWeight: '600', paddingHorizontal: 16, paddingTop: 14, alignSelf: 'flex-start' },
 });

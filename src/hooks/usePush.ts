@@ -9,56 +9,71 @@ import { useSettingsStore } from '@/stores/settingsStore';
 
 const DEBOUNCE_MS = 1500;
 
-/** Browser reminders for the settings screen. On phones the state stays 'unsupported'. */
-export function usePushToggle() {
-  const [state, setState] = useState<PushState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+/** What became of turning reminders on or off. */
+export type PushResult = PushState | 'failed';
 
-  useEffect(() => {
+/** This browser's reminder state, null until known. Read again each time the screen comes into view. */
+function usePushState() {
+  const [state, setState] = useState<PushState | null>(null);
+  useFocusEffect(useCallback(() => {
     let active = true;
     getPushState().then((s) => { if (active) setState(s); }, () => { if (active) setState('unsupported'); });
     return () => { active = false; };
-  }, []);
+  }, []));
+  return [state, setState] as const;
+}
 
-  const toggle = useCallback(async (enabled: boolean) => {
+/** Turning browser reminders on and off. On phones the state stays 'unsupported'. */
+export function usePushToggle() {
+  const [state, setState] = usePushState();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const toggle = useCallback(async (enabled: boolean): Promise<PushResult> => {
     const userId = useAuthStore.getState().currentUser?.uid;
-    if (!userId) return;
+    setFailed(!userId);
+    if (!userId) return 'failed';
     setBusy(true);
-    setFailed(false);
     try {
+      let next: PushState;
       if (enabled) {
         useSettingsStore.getState().setNotificationsEnabled(true);
         // No await before this call: browsers ask for permission only straight from a tap
-        setState(await enablePush(userId, i18n.language, getReminderSettings()));
+        next = await enablePush(userId, i18n.language, getReminderSettings());
       } else {
         await disablePush();
-        setState(await getPushState());
+        next = await getPushState();
       }
+      setState(next);
+      return next;
     } catch {
       setFailed(true);
       setState(await getPushState().catch(() => 'unsupported' as const));
+      return 'failed';
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [setState]);
 
   return { state, busy, failed, toggle };
 }
 
-/** Whether this device really gets reminders. Read again each time the screen comes into view. */
+/** The text that explains a state: why reminders cannot be turned on, or how they work. */
+export function pushNoteKey(result: PushResult): string {
+  switch (result) {
+    case 'failed': return 'notificationSettings.push.failed';
+    case 'needs-install': return 'notificationSettings.push.needsInstall';
+    case 'denied': return 'notificationSettings.push.denied';
+    case 'unsupported': return 'notificationSettings.push.unsupported';
+    default: return 'notificationSettings.push.daily';
+  }
+}
+
+/** Whether this device really gets reminders. */
 export function useRemindersOn(): boolean {
   const enabled = useSettingsStore((s) => s.notificationsEnabled);
-  const [pushOn, setPushOn] = useState(false);
-
-  useFocusEffect(useCallback(() => {
-    if (Platform.OS !== 'web') return;
-    let active = true;
-    getPushState().then((s) => { if (active) setPushOn(s === 'on'); }, () => { if (active) setPushOn(false); });
-    return () => { active = false; };
-  }, []));
-
-  return Platform.OS === 'web' ? enabled && pushOn : enabled;
+  const [state] = usePushState();
+  return enabled && (Platform.OS !== 'web' || state === 'on');
 }
 
 /** Keeps the server's copy of this browser's choices up to date. Call once at the root. */

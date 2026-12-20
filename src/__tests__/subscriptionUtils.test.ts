@@ -8,7 +8,9 @@ import {
   endFreeTrialIfDue,
   getDueUpdate,
   subscriptionNeedsRenewalConfirmation,
-  advanceRenewalCycle,
+  getNextChargeDate,
+  renewUntil,
+  suggestedRenewalEnd,
   computeMonthlyTotalByCurrency,
   getNextReminderInfo,
   getNextReviewDate,
@@ -531,93 +533,32 @@ describe('subscriptionNeedsRenewalConfirmation', () => {
 });
 
 // ---------------------------------------------------------------------------
-// advanceRenewalCycle (Story 19.5)
+// Renewal
 // ---------------------------------------------------------------------------
 
-describe('advanceRenewalCycle', () => {
-  it('annual: pushes nextBillingDate forward by 12 months', () => {
-    const start = new Date('2025-05-04');
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.ANNUAL,
-      renewalType: 'manual',
-      nextBillingDate: start,
-    });
-    const patch = advanceRenewalCycle(sub);
-    expect(patch).not.toBeNull();
-    expect(patch?.nextBillingDate).toBeInstanceOf(Date);
-    expect((patch?.nextBillingDate as Date).getFullYear()).toBe(2026);
-    expect((patch?.nextBillingDate as Date).getMonth()).toBe(start.getMonth());
-    expect((patch?.nextBillingDate as Date).getDate()).toBe(start.getDate());
+describe('renewing a subscription', () => {
+  const { ANNUAL, MONTHLY } = SubscriptionBillingCycle;
+  beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 5, 15, 10) }));
+  afterEach(() => jest.useRealTimers());
+  const manual = (o: object) => makeSub({ renewalType: 'manual', ...o });
+
+  it.each([
+    ['annual: another year', { billingCycle: ANNUAL, nextBillingDate: new Date(2026, 5, 10) }, new Date(2027, 5, 10)],
+    ['monthly: another commitment', { billingCycle: MONTHLY, hasFixedPeriod: true, commitmentMonths: 6, commitmentEndDate: new Date(2026, 5, 10) }, new Date(2026, 11, 10)],
+    ['monthly without a known length: another year', { billingCycle: MONTHLY, hasFixedPeriod: true, commitmentMonths: undefined, commitmentEndDate: new Date(2026, 5, 10) }, new Date(2027, 5, 10)],
+    ['long overdue: never a date that passed', { billingCycle: ANNUAL, nextBillingDate: new Date(2023, 5, 10) }, new Date(2027, 5, 10)],
+  ])('suggests %s', (_name, sub, expected) => {
+    expect(suggestedRenewalEnd(manual(sub))?.toDateString()).toBe(expected.toDateString());
   });
 
-  it('annual: clears notification IDs so the listener can reschedule', () => {
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.ANNUAL,
-      renewalType: 'manual',
-      nextBillingDate: new Date('2025-01-01'),
-      notificationIds: ['abc', 'def'],
-      renewalNotificationId: 'xyz',
-    });
-    const patch = advanceRenewalCycle(sub);
-    expect(patch?.notificationIds).toEqual([]);
-    expect(patch?.renewalNotificationId).toBeUndefined();
+  it('suggests nothing for an open-ended subscription', () => {
+    expect(suggestedRenewalEnd(manual({ billingCycle: MONTHLY, hasFixedPeriod: false }))).toBeNull();
   });
 
-  it('annual: returns null when nextBillingDate is missing', () => {
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.ANNUAL,
-      renewalType: 'manual',
-      nextBillingDate: undefined,
-    });
-    expect(advanceRenewalCycle(sub)).toBeNull();
-  });
-
-  it('monthly + commitment: pushes commitmentEndDate forward by commitmentMonths', () => {
-    const start = new Date('2025-05-04');
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      renewalType: 'manual',
-      hasFixedPeriod: true,
-      commitmentMonths: 6,
-      commitmentEndDate: start,
-    });
-    const patch = advanceRenewalCycle(sub);
-    expect(patch).not.toBeNull();
-    expect(patch?.commitmentEndDate).toBeInstanceOf(Date);
-    // +6 months → 2025-11-04
-    expect((patch?.commitmentEndDate as Date).getFullYear()).toBe(2025);
-    expect((patch?.commitmentEndDate as Date).getMonth()).toBe(start.getMonth() + 6);
-  });
-
-  it('monthly without commitment: returns null', () => {
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      renewalType: 'manual',
-      hasFixedPeriod: false,
-    });
-    expect(advanceRenewalCycle(sub)).toBeNull();
-  });
-
-  it('monthly + end date without a known length: assumes another year', () => {
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.MONTHLY,
-      renewalType: 'manual',
-      hasFixedPeriod: true,
-      commitmentEndDate: new Date(2025, 0, 1),
-      commitmentMonths: undefined,
-    });
-    expect(advanceRenewalCycle(sub)?.commitmentEndDate).toEqual(new Date(2026, 0, 1));
-  });
-
-  it('accepts ISO-string nextBillingDate (post-Firestore-rehydration)', () => {
-    const sub = makeSub({
-      billingCycle: SubscriptionBillingCycle.ANNUAL,
-      renewalType: 'manual',
-      nextBillingDate: '2025-05-04' as unknown as Date,
-    });
-    const patch = advanceRenewalCycle(sub);
-    expect(patch?.nextBillingDate).toBeInstanceOf(Date);
-    expect((patch?.nextBillingDate as Date).getFullYear()).toBe(2026);
+  it('stores the chosen end where its kind keeps it, and clears the old reminders', () => {
+    const end = new Date(2027, 0, 1);
+    expect(renewUntil(manual({ billingCycle: ANNUAL }), end)).toEqual({ nextBillingDate: end, notificationIds: [], renewalNotificationId: undefined });
+    expect(renewUntil(manual({ billingCycle: MONTHLY }), end).commitmentEndDate).toBe(end);
   });
 });
 
@@ -679,11 +620,23 @@ describe('calendar-day behaviour', () => {
   });
 
   it('a renewed commitment returns to the registration day after a short month', () => {
+    setToday(2027, 3, 1);
     const sub = makeSub({
       billingCycle: MONTHLY, hasFixedPeriod: true, commitmentMonths: 6,
       registrationDate: day(2026, 8, 31), commitmentEndDate: day(2027, 2, 28),
     });
-    expect(text(advanceRenewalCycle(sub)?.commitmentEndDate)).toBe(text(day(2027, 8, 31)));
+    expect(text(suggestedRenewalEnd(sub) ?? undefined)).toBe(text(day(2027, 8, 31)));
+  });
+
+  it('a subscription that ends has no charge on or after its last day', () => {
+    setToday(2026, 6, 15);
+    const annual = makeSub({ billingCycle: ANNUAL, nextBillingDate: day(2026, 8, 1) });
+    expect(getNextChargeDate({ ...annual, renewalType: 'manual' })).toBeNull();
+    expect(text(getNextChargeDate({ ...annual, renewalType: 'auto' }) ?? undefined)).toBe(text(day(2026, 8, 1)));
+    const monthly = makeSub({ billingDayOfMonth: 20, renewalType: 'manual', hasFixedPeriod: true, commitmentMonths: 12 });
+    expect(text(getNextChargeDate({ ...monthly, commitmentEndDate: day(2026, 9, 1) }) ?? undefined)).toBe(text(day(2026, 6, 20)));
+    expect(getNextChargeDate({ ...monthly, commitmentEndDate: day(2026, 6, 20) })).toBeNull();
+    expect(getNextChargeDate({ ...annual, isFree: true })).toBeNull();
   });
 
   it('an annual subscription nobody opened for years moves straight to the coming term', () => {

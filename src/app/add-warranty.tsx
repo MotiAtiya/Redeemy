@@ -1,766 +1,230 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useStepAnimation } from '@/hooks/useStepAnimation';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  Platform,
-  ActivityIndicator,
-  Alert,
-  I18nManager,
-  Keyboard,
-} from 'react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'expo-image';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { StoreAutocomplete } from '@/components/redeemy/StoreAutocomplete';
-import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
+import { useLocalSearchParams } from 'expo-router';
 import { AutocompleteInput, type AutocompleteItem } from '@/components/redeemy/AutocompleteInput';
-import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
-import { deleteImages, removedImages, uploadFormPhotos } from '@/lib/imageUpload';
-import { usePhotoPicker } from '@/hooks/usePhotoPicker';
-import { PhotoPickerStep, type PhotoItem } from '@/components/redeemy/PhotoPickerStep';
-import { createWarranty, updateWarranty } from '@/lib/firestoreWarranties';
+import { ExpiryField } from '@/components/redeemy/ExpiryField';
+import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
+import { FormField } from '@/components/redeemy/FormField';
 import { MissingItem } from '@/components/redeemy/MissingItem';
-import { useAuthStore } from '@/stores/authStore';
-import { useWarrantiesStore } from '@/stores/warrantiesStore';
-import { useUIStore } from '@/stores/uiStore';
-import { showToast } from '@/stores/toastStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { exitScreen } from '@/lib/exitScreen';
-import { AppSwitch } from '@/components/redeemy/AppSwitch';
-import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
-import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
-import { WARRANTY_STORES } from '@/data/warrantyStores';
-import { WARRANTY_PRODUCT_TYPES, getWarrantyProductLabel } from '@/data/warrantyProductTypes';
+import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
+import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
+import { StoreAutocomplete } from '@/components/redeemy/StoreAutocomplete';
+import { SummaryStep } from '@/components/redeemy/SummaryStep';
 import { WARRANTY_BRANDS } from '@/data/warrantyBrands';
+import { WARRANTY_PRODUCT_TYPES, getWarrantyProductLabel } from '@/data/warrantyProductTypes';
+import { WARRANTY_STORES } from '@/data/warrantyStores';
+import { useExpiryText } from '@/hooks/useExpiryText';
+import { itemImages, useFormPhotos } from '@/hooks/useFormPhotos';
+import { useItemSave } from '@/hooks/useItemSave';
+import { useStepForm } from '@/hooks/useStepForm';
+import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
+import { createWarranty, updateWarranty } from '@/lib/firestoreWarranties';
+import { saveItem } from '@/lib/saveItem';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { formatDate } from '@/lib/formatDate';
-import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { useWarrantiesStore } from '@/stores/warrantiesStore';
+import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 
-// ---------------------------------------------------------------------------
-// Step types
-// ---------------------------------------------------------------------------
+type StepId = 'storeName' | 'productType' | 'productDetails' | 'expiryDate' | 'photo' | 'summary';
 
-type StepId =
-  | 'storeName'
-  | 'productType'
-  | 'productDetails'
-  | 'expiryDate'
-  | 'photo'
-  | 'summary';
-
-function getSteps(): StepId[] {
-  return ['storeName', 'productType', 'productDetails', 'expiryDate', 'photo', 'summary'];
-}
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-function makeStyles(colors: AppColors, isRTL: boolean) {
-  return StyleSheet.create({
-    stepScroll: { flex: 1 },
-    stepContent: { padding: 24, paddingBottom: 16, flexGrow: 1 },
-    stepTitle: {
-      fontSize: 26,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      alignSelf: 'flex-start',
-      marginBottom: 16,
-    },
-    stepSubtitle: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      alignSelf: 'flex-start',
-      marginBottom: 32,
-    },
-    continueBtn: {
-      height: 54,
-      borderRadius: 14,
-      backgroundColor: colors.primary,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: 4,
-    },
-    continueBtnDisabled: { backgroundColor: colors.separator },
-    continueBtnText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
-    // productDetails step
-    fieldLabel: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      alignSelf: 'flex-start',
-      marginBottom: 6,
-      marginTop: 16,
-    },
-    // Expiry date step
-    noExpiryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 14,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.separator,
-      marginTop: 8,
-    },
-    noExpiryLabel: { fontSize: 15, color: colors.textPrimary },
-    summaryPhotoBadge: {
-      position: 'absolute',
-      bottom: 8,
-      end: 8,
-      backgroundColor: 'rgba(0,0,0,0.6)',
-      borderRadius: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    summaryPhotoBadgeText: { fontSize: 13, color: '#FFFFFF', fontWeight: '600' },
-    // Summary step
-    summaryPhoto: {
-      width: '100%',
-      height: 200,
-      borderRadius: 16,
-      backgroundColor: colors.separator,
-      marginBottom: 24,
-    },
-    summaryCard: {
-      borderRadius: 16,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      overflow: 'hidden',
-      direction: 'ltr',
-    },
-    summaryRow: {
-      flexDirection: isRTL ? 'row-reverse' : 'row',
-      alignItems: 'center',
-      paddingVertical: 14,
-      paddingHorizontal: 16,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.separator,
-      gap: 12,
-    },
-    summaryRowLast: { borderBottomWidth: 0 },
-    summaryLabel: {
-      fontSize: 13,
-      color: colors.textTertiary,
-      fontWeight: '500',
-      width: 72,
-      textAlign: isRTL ? 'right' : 'left',
-    },
-    summaryValue: {
-      flex: 1,
-      fontSize: 15,
-      color: colors.textPrimary,
-      fontWeight: '500',
-      textAlign: 'left',
-    },
-    summaryProductValue: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: colors.primary,
-    },
-    notesLabel: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      alignSelf: 'flex-start',
-      marginTop: 20,
-      marginBottom: 4,
-    },
-    notesInput: {
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-      minHeight: 80,
-      textAlignVertical: 'top',
-      marginTop: 12,
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Main screen
-// ---------------------------------------------------------------------------
+const STEPS: StepId[] = ['storeName', 'productType', 'productDetails', 'expiryDate', 'photo', 'summary'];
+const FALLBACK = '/(tabs)/warranties';
+const MAX_SUGGESTIONS = 30;
 
 export default function AddWarrantyScreen() {
   const { t } = useTranslation();
   const { warrantyId } = useLocalSearchParams<{ warrantyId?: string }>();
   const ready = useWarrantiesStore((s) => !warrantyId || s.warranties.some((item) => item.id === warrantyId));
-  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  // The form is filled once, when it opens, so an edit must wait for its item
   if (!ready) return <MissingItem feature="warranties" message={t('warranty.notFound')} />;
-  return <AddWarrantyForm />;
+  return <AddWarrantyForm warrantyId={warrantyId} />;
 }
 
-function AddWarrantyForm() {
-  const router = useRouter();
-  const { warrantyId } = useLocalSearchParams<{ warrantyId?: string }>();
-  const isEditing = !!warrantyId;
-  const colors = useAppTheme();
+function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
   const { t, i18n } = useTranslation();
-  const isRTL = I18nManager.isRTL;
-  const dateFormat = useSettingsStore((s) => s.dateFormat);
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const expiryText = useExpiryText();
+  const [existing] = useState(() => useWarrantiesStore.getState().warranties.find((w) => w.id === warrantyId));
 
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const familyId = useSettingsStore((s) => s.familyId);
-  const addWarrantyToStore = useWarrantiesStore((s) => s.addWarranty);
-  const removeWarranty = useWarrantiesStore((s) => s.removeWarranty);
-  const updateWarrantyInStore = useWarrantiesStore((s) => s.updateWarranty);
-  const existingWarranty = useWarrantiesStore((s) =>
-    warrantyId ? s.warranties.find((w) => w.id === warrantyId) : undefined
+  const [storeName, setStoreName] = useState(existing?.storeName ?? '');
+  // The id of a known product, or whatever the user typed
+  const [productType, setProductType] = useState(existing?.productType ?? existing?.productName ?? '');
+  const [brand, setBrand] = useState(existing?.brand ?? '');
+  const [model, setModel] = useState(existing?.model ?? '');
+  const [expiry, setExpiry] = useState(() =>
+    initialExpiry(existing && { date: existing.expirationDate, noExpiry: existing.noExpiry || !existing.expirationDate }),
   );
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const photos = useFormPhotos(itemImages(existing));
 
-  const MAX_PHOTOS = 3;
+  const productName = getWarrantyProductLabel(productType, i18n.language) || productType;
 
-  // Form state
-  const [storeName, setStoreName] = useState('');
-  const [productType, setProductType] = useState('');
-  const [brand, setBrand] = useState('');
-  const [model, setModel] = useState('');
-  const [noExpiry, setNoExpiry] = useState(false);
-  const [expirationDate, setExpirationDate] = useState<Date>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d;
-  });
-  const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  // Step state
-  const [currentStepId, setCurrentStepId] = useState<StepId>('storeName');
-  const { fadeAnim, slideAnim, animateTransition } = useStepAnimation();
-  const summaryScrollRef = useRef<ScrollView>(null);
-
-  const steps = useMemo(() => getSteps(), []);
-  const currentStepIndex = steps.indexOf(currentStepId);
-
-  useFormExitConfirmation(
-    !isEditing && !saving && (storeName.trim().length > 0 || currentStepIndex > 0),
-  );
-
-  // Pre-fill for edit mode
-  useEffect(() => {
-    if (!isEditing || !existingWarranty) return;
-    setStoreName(existingWarranty.storeName);
-    setProductType(existingWarranty.productType ?? existingWarranty.productName ?? '');
-    setBrand(existingWarranty.brand ?? '');
-    setModel(existingWarranty.model ?? '');
-    if (existingWarranty.expirationDate) {
-      const d =
-        normalizeTimestampOrNow(existingWarranty.expirationDate);
-      setExpirationDate(d);
-      setNoExpiry(false);
-    } else {
-      setNoExpiry(true);
-    }
-    if (existingWarranty.notes) setNotes(existingWarranty.notes);
-    const existingImages = existingWarranty.images ?? (existingWarranty.imageUrl ? [{ url: existingWarranty.imageUrl, thumbnailUrl: existingWarranty.thumbnailUrl ?? existingWarranty.imageUrl }] : []);
-    if (existingImages.length > 0) {
-      setPhotoItems(existingImages.map((img) => ({ type: 'existing' as const, image: img })));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ---------------------------------------------------------------------------
-  // Navigation
-  // ---------------------------------------------------------------------------
-
-  const goNext = useCallback(() => {
-    const nextIndex = currentStepIndex + 1;
-    if (nextIndex < steps.length) {
-      animateTransition('forward', () => setCurrentStepId(steps[nextIndex]));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStepIndex, steps]);
-
-  function goBack() {
-    if (currentStepIndex > 0) {
-      animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
-    } else {
-      exitScreen();
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Validation
-  // ---------------------------------------------------------------------------
-
-  function validateCurrentStep(): boolean {
-    return true;
-  }
-
-  function handleContinue() {
-    if (!validateCurrentStep()) return;
-    goNext();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Can continue check (live)
-  // ---------------------------------------------------------------------------
-
-  const canContinue = useMemo(() => {
-    switch (currentStepId) {
-      case 'storeName':     return storeName.trim().length > 0;
-      case 'productType':   return productType.trim().length > 0;
-      case 'productDetails': return true;
-      case 'expiryDate':    return true;
-      case 'photo':         return photoItems.length > 0;
-      default: return false;
-    }
-  }, [currentStepId, storeName, productType, noExpiry, expirationDate, photoItems]);
-
-  // productType step derived data
-  const productTypeDisplayValue = useMemo(
-    () => getWarrantyProductLabel(productType, i18n.language) || productType,
-    [productType, i18n.language],
-  );
-
-  const productTypeSuggestions = useMemo((): AutocompleteItem[] => {
-    const q = productTypeDisplayValue.trim().toLowerCase();
-    if (!q) return [];
-    const isEnglishQuery = /[a-zA-Z]/.test(q);
-    return WARRANTY_PRODUCT_TYPES
-      .filter((p) => p.heLabel.toLowerCase().includes(q) || p.enLabel.toLowerCase().includes(q))
-      .sort((a, b) => {
-        const primaryLabel = (p: typeof a) => isEnglishQuery ? p.enLabel.toLowerCase() : p.heLabel.toLowerCase();
-        const aStarts = primaryLabel(a).startsWith(q);
-        const bStarts = primaryLabel(b).startsWith(q);
-        if (aStarts && !bStarts) return -1;
-        if (!aStarts && bStarts) return 1;
-        return isEnglishQuery
-          ? a.enLabel.localeCompare(b.enLabel, 'en')
-          : a.heLabel.localeCompare(b.heLabel, 'he');
-      })
-      .slice(0, 30)
-      .map((p) => ({ label: isEnglishQuery ? p.enLabel : p.heLabel, value: p.id }));
-  }, [productTypeDisplayValue]);
-
-  // productDetails step derived data
-  const brandSuggestions = useMemo((): AutocompleteItem[] => {
-    const q = brand.trim().toLowerCase();
-    if (!q) return [];
-    return WARRANTY_BRANDS
-      .filter((b) => b.toLowerCase().includes(q))
-      .sort((a, b) => {
-        const aStarts = a.toLowerCase().startsWith(q);
-        const bStarts = b.toLowerCase().startsWith(q);
-        if (aStarts && !bStarts) return -1;
-        if (!aStarts && bStarts) return 1;
-        return a.localeCompare(b, 'he');
-      })
-      .slice(0, 30)
-      .map((b) => ({ label: b, value: b }));
-  }, [brand]);
-
-  // ---------------------------------------------------------------------------
-  // Photo helpers
-  // ---------------------------------------------------------------------------
-
-  const { fromCamera: handleCamera, fromGallery: handleGallery, cropOverlay } = usePhotoPicker({
-    maxPhotos: MAX_PHOTOS,
-    currentCount: photoItems.length,
-    onAdd: (uri) =>
-      setPhotoItems((prev) => (prev.length < MAX_PHOTOS ? [...prev, { type: 'local', uri }] : prev)),
+  const { saving, save } = useItemSave('warranty', !!existing, FALLBACK);
+  const form = useStepForm<StepId>({
+    steps: STEPS,
+    isEditing: !!existing,
+    values: [storeName, productType, brand, model, expiry, notes, photos.items],
+    saving,
+    fallback: FALLBACK,
   });
 
-  function handleRemovePhoto(index: number) {
-    setPhotoItems((prev) => prev.filter((_, i) => i !== index));
-  }
+  const hasStore = storeName.trim().length > 0;
+  const hasProduct = productType.trim().length > 0;
+  const answered: Record<StepId, boolean> = {
+    storeName: hasStore,
+    productType: hasProduct,
+    productDetails: true,
+    expiryDate: isExpiryAnswered(expiry),
+    photo: true,
+    summary: hasStore && hasProduct && isExpiryAnswered(expiry),
+  };
 
-  function handleAddPhoto() {
-    if (photoItems.length >= MAX_PHOTOS) return;
-    Alert.alert(
-      t('common.choosePhotoSource'),
-      undefined,
-      [
-        { text: t('addWarranty.takePhoto'), onPress: handleCamera },
-        { text: t('addWarranty.chooseGallery'), onPress: handleGallery },
-        { text: t('common.cancel'), style: 'cancel' },
-      ]
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Save
-  // ---------------------------------------------------------------------------
-
-  async function handleSave() {
-    if (!currentUser) return;
-    if (useUIStore.getState().offlineMode) {
-      Alert.alert(t('offline.title'), t('offline.cannotSave'), [{ text: t('common.ok') }]);
-      return;
-    }
-    if (photoItems.length === 0) {
-      Alert.alert(t('common.error'), t('addWarranty.error.photoRequired'));
-      return;
-    }
-
-    if (!storeName.trim() || !productType.trim()) {
-      Alert.alert(t('common.error'), t('common.missingDetails'));
-      return;
-    }
-
-    const { warrantyReminderDays } = useSettingsStore.getState();
-    setSaving(true);
-
-    if (isEditing && existingWarranty) {
-      try {
-        const finalExpiry = noExpiry ? undefined : expirationDate;
-        const changes: Partial<Warranty> = {
+  function handleSave() {
+    const store = useWarrantiesStore.getState();
+    void save(() =>
+      saveItem<Warranty>({
+        existing,
+        details: {
           storeName: storeName.trim(),
-          productType: productType.trim() || undefined,
+          productType: productType.trim(),
           brand: brand.trim() || undefined,
           model: model.trim() || undefined,
-          expirationDate: finalExpiry,
-          noExpiry,
-          reminderDays: warrantyReminderDays,
+          expirationDate: expiry.noExpiry ? undefined : expiry.date ?? undefined,
+          noExpiry: expiry.noExpiry,
+          reminderDays: useSettingsStore.getState().warrantyReminderDays,
           notes: notes.trim(),
-          updatedAt: new Date(),
-        };
-        const before = existingWarranty.images
-          ?? (existingWarranty.imageUrl ? [{ url: existingWarranty.imageUrl, thumbnailUrl: existingWarranty.thumbnailUrl ?? existingWarranty.imageUrl }] : []);
-        const removed = removedImages(before, photoItems);
-        if (removed.length > 0 || photoItems.some((item) => item.type === 'local')) {
-          changes.images = await uploadFormPhotos(photoItems, 'warranties', existingWarranty.id);
-        }
-        updateWarrantyInStore(existingWarranty.id, changes);
-        await updateWarranty(existingWarranty.id, changes);
-        void deleteImages(removed);
-        showToast(t('toasts.updated.warranty'));
-        exitScreen();
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        updateWarrantyInStore(existingWarranty.id, existingWarranty as Partial<Warranty>);
-        setSaving(false);
-        Alert.alert(t('addWarranty.error.save'), errMsg || t('addWarranty.error.saveMessage'));
+          // Saving a used or expired warranty brings it back
+          status: WarrantyStatus.ACTIVE,
+          closedAt: undefined,
+        },
+        photos: { folder: 'warranties', before: photos.before, items: photos.items },
+        store: { add: store.addWarranty, update: store.updateWarranty, remove: store.removeWarranty },
+        create: createWarranty,
+        update: updateWarranty,
+      }),
+    );
+  }
+
+  function renderStep() {
+    switch (form.step) {
+      case 'storeName':
+        return (
+          <FormStep title={t('addWarranty.step.storeName')}>
+            <StoreAutocomplete value={storeName} onChange={setStoreName} storeList={WARRANTY_STORES} placeholder={t('addWarranty.storePlaceholder')} autoFocus />
+          </FormStep>
+        );
+      case 'productType':
+        return (
+          <FormStep title={t('addWarranty.step.productType')}>
+            <AutocompleteInput
+              value={productName}
+              suggestions={suggestProducts(productName)}
+              onChangeText={setProductType}
+              onSelect={(item) => setProductType(item.value)}
+              label={t('addWarranty.step.productType')}
+              placeholder={t('addWarranty.productType.placeholder')}
+              autoFocus
+            />
+          </FormStep>
+        );
+      case 'productDetails': {
+        const brandLabel = t('common.optional', { label: t('addWarranty.brand.label') });
+        const modelLabel = t('common.optional', { label: t('addWarranty.model.label') });
+        return (
+          <FormStep title={t('addWarranty.step.productDetails')}>
+            <FieldLabel first>{brandLabel}</FieldLabel>
+            <AutocompleteInput
+              value={brand}
+              suggestions={suggestBrands(brand)}
+              onChangeText={setBrand}
+              onSelect={(item) => setBrand(item.value)}
+              label={brandLabel}
+              placeholder={t('addWarranty.brand.placeholder')}
+              autoCapitalize="words"
+            />
+            <FieldLabel>{modelLabel}</FieldLabel>
+            <FormField
+              value={model}
+              onChangeText={setModel}
+              label={modelLabel}
+              placeholder={t('addWarranty.model.placeholder')}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </FormStep>
+        );
       }
-      return;
-    }
-
-    // Create new warranty
-    const tempId = `temp-${Date.now()}`;
-    const optimisticWarranty: Warranty = {
-      id: tempId,
-      userId: currentUser.uid,
-      storeName: storeName.trim(),
-      productType: productType.trim() || undefined,
-      brand: brand.trim() || undefined,
-      model: model.trim() || undefined,
-      expirationDate: noExpiry ? undefined : expirationDate,
-      noExpiry,
-      reminderDays: warrantyReminderDays,
-      notes: notes.trim(),
-      status: WarrantyStatus.ACTIVE,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    addWarrantyToStore(optimisticWarranty);
-
-    try {
-      const finalExpiry = noExpiry ? undefined : expirationDate;
-      const displayName = currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member';
-      const newWarrantyId = await createWarranty({
-        userId: currentUser.uid,
-        storeName: storeName.trim(),
-        productType: productType.trim() || undefined,
-        brand: brand.trim() || undefined,
-        model: model.trim() || undefined,
-        expirationDate: finalExpiry,
-        noExpiry,
-        reminderDays: warrantyReminderDays,
-        notes: notes.trim(),
-        status: WarrantyStatus.ACTIVE,
-        ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
-      });
-
-      if (photoItems.length > 0) {
-        try {
-          const uploadedImages = await uploadFormPhotos(photoItems, 'warranties', newWarrantyId);
-          await updateWarranty(newWarrantyId, { images: uploadedImages }, { silent: true });
-        } catch {
-          Alert.alert(t('addWarranty.error.photo'));
-        }
-      }
-
-      removeWarranty(tempId);
-      showToast(t('toasts.created.warranty'));
-      exitScreen();
-    } catch (err) {
-      console.error('Save warranty error:', err);
-      const errMsg = err instanceof Error ? err.message : String(err);
-      removeWarranty(tempId);
-      setSaving(false);
-      Alert.alert(t('addWarranty.error.save'), errMsg || t('addWarranty.error.saveMessage'));
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Step renderers
-  // ---------------------------------------------------------------------------
-
-  function renderStoreNameStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addWarranty.step.storeName')}</Text>
-        <StoreAutocomplete
-          value={storeName}
-          onChange={setStoreName}
-          storeList={WARRANTY_STORES}
-          autoFocus
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderProductTypeStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addWarranty.step.productType')}</Text>
-        <AutocompleteInput
-          value={productTypeDisplayValue}
-          suggestions={productTypeSuggestions}
-          onChangeText={setProductType}
-          onSelect={(item) => setProductType(item.value)}
-          placeholder={t('addWarranty.productType.placeholder')}
-          autoFocus
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderProductDetailsStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addWarranty.step.productDetails')}</Text>
-
-        <Text style={styles.fieldLabel}>{`${t('addWarranty.brand.label')} (${t('addWarranty.optional')})`}</Text>
-        <AutocompleteInput
-          value={brand}
-          suggestions={brandSuggestions}
-          onChangeText={setBrand}
-          onSelect={(item) => setBrand(item.value)}
-          placeholder={t('addWarranty.brand.placeholder')}
-          autoCapitalize="words"
-        />
-
-        <Text style={styles.fieldLabel}>{`${t('addWarranty.model.label')} (${t('addWarranty.optional')})`}</Text>
-        <AutocompleteInput
-          value={model}
-          suggestions={[]}
-          onChangeText={setModel}
-          onSelect={() => {}}
-          placeholder={t('addWarranty.model.placeholder')}
-          autoCapitalize="none"
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderExpiryDateStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addWarranty.step.expiryDate')}</Text>
-
-        {!noExpiry && (
-          <StepDatePicker
-            value={expirationDate}
-            onChange={setExpirationDate}
-            isActive={currentStepId === 'expiryDate'}
-            autoOpenOnAndroid={false}
-            minimumDate={new Date()}
+      case 'expiryDate':
+        return (
+          <FormStep title={t('addWarranty.step.expiryDate')}>
+            <ExpiryField value={expiry} onChange={setExpiry} label={t('addWarranty.step.expiryDate')} quickMonths={[12, 24, 36]} />
+          </FormStep>
+        );
+      case 'photo':
+        return <PhotoPickerStep title={t('addWarranty.step.photo')} photos={photos} />;
+      case 'summary':
+        return (
+          <SummaryStep
+            title={t('addWarranty.step.summary')}
+            photos={photos.items}
+            rows={[
+              { label: t('addWarranty.summary.store'), value: storeName.trim(), onEdit: () => form.openStep('storeName') },
+              { label: t('addWarranty.summary.product'), value: productName.trim(), onEdit: () => form.openStep('productType') },
+              {
+                label: t('addWarranty.step.productDetails'),
+                value: [brand.trim(), model.trim()].filter(Boolean).join(' · ') || t('common.none'),
+                onEdit: () => form.openStep('productDetails'),
+              },
+              { label: t('addWarranty.summary.expiry'), value: expiryText(expiry), onEdit: () => form.openStep('expiryDate') },
+              { label: t('common.photos'), value: String(photos.items.length || t('common.none')), onEdit: () => form.openStep('photo') },
+            ]}
+            notes={{ placeholder: t('addWarranty.notesPlaceholder'), value: notes, onChange: setNotes }}
           />
-        )}
-
-        <View style={styles.noExpiryRow}>
-          <Text style={styles.noExpiryLabel}>{t('addWarranty.noExpiry')}</Text>
-          <AppSwitch
-            value={noExpiry}
-            onValueChange={setNoExpiry}
-          />
-        </View>
-      </ScrollView>
-    );
-  }
-
-  function renderPhotoStep() {
-    return (
-      <PhotoPickerStep
-        title={t('addWarranty.step.photo')}
-        photosHint={t('addWarranty.photosHint')}
-        photoItems={photoItems}
-        onAddPhoto={handleAddPhoto}
-        onRemovePhoto={handleRemovePhoto}
-      />
-    );
-  }
-
-  function renderSummaryStep() {
-    const productLabel = getWarrantyProductLabel(productType, i18n.language) || productType;
-    const productDisplay = productLabel
-      + (brand ? ` — ${brand}` : '')
-      + (model ? ` (${model})` : '');
-
-    return (
-      <ScrollView
-        ref={summaryScrollRef}
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-      >
-        <Text style={styles.stepTitle}>{t('addWarranty.step.summary')}</Text>
-
-        {photoItems.length > 0 && (() => {
-          const first = photoItems[0];
-          const uri = first.type === 'local' ? first.uri : first.image.url;
-          return (
-            <View style={{ marginBottom: 24 }}>
-              <Image source={{ uri }} style={styles.summaryPhoto} contentFit="cover" placeholder={{ blurhash: 'L6PZfSi_.AyE_3t7t7R**0o#DgR4' }} />
-              {photoItems.length > 1 && (
-                <View style={styles.summaryPhotoBadge}>
-                  <Ionicons name="images-outline" size={13} color="#FFFFFF" />
-                  <Text style={styles.summaryPhotoBadgeText}>{photoItems.length}</Text>
-                </View>
-              )}
-            </View>
-          );
-        })()}
-
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addWarranty.summary.store')}</Text>
-            <Text style={styles.summaryValue}>{storeName}</Text>
-          </View>
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addWarranty.summary.product')}</Text>
-            <Text style={[styles.summaryValue, styles.summaryProductValue]}>{productDisplay}</Text>
-          </View>
-
-          <View style={[styles.summaryRow, styles.summaryRowLast]}>
-            <Text style={styles.summaryLabel}>{t('addWarranty.summary.expiry')}</Text>
-            <Text style={styles.summaryValue}>
-              {noExpiry
-                ? t('addWarranty.summary.noExpiry')
-                : formatDate(expirationDate, dateFormat)}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.notesLabel}>{t('addWarranty.summary.notes')}</Text>
-        <TextInput
-          style={styles.notesInput}
-          placeholder={t('addWarranty.notesPlaceholder')}
-          placeholderTextColor={colors.textTertiary}
-          multiline
-          value={notes}
-          onChangeText={setNotes}
-          returnKeyType="done"
-          onFocus={() => {
-            const sub = Keyboard.addListener('keyboardDidShow', () => {
-              summaryScrollRef.current?.scrollToEnd({ animated: true });
-              sub.remove();
-            });
-          }}
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderCurrentStep() {
-    switch (currentStepId) {
-      case 'storeName':     return renderStoreNameStep();
-      case 'productType':   return renderProductTypeStep();
-      case 'productDetails': return renderProductDetailsStep();
-      case 'expiryDate':    return renderExpiryDateStep();
-      case 'photo':         return renderPhotoStep();
-      case 'summary':       return renderSummaryStep();
+        );
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // Footer button
-  // ---------------------------------------------------------------------------
-
-  function renderFooterButton() {
-    if (currentStepId === 'summary') {
-      return (
-        <TouchableOpacity
-          style={styles.continueBtn}
-          onPress={handleSave}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.continueBtnText}>{t('addWarranty.save')}</Text>
-          )}
-        </TouchableOpacity>
-      );
-    }
-    return (
-      <TouchableOpacity
-        style={[styles.continueBtn, !canContinue && styles.continueBtnDisabled]}
-        onPress={handleContinue}
-        disabled={!canContinue}
-        activeOpacity={canContinue ? 0.8 : 1}
-      >
-        <Text style={styles.continueBtnText}>{t('addWarranty.continue')}</Text>
-      </TouchableOpacity>
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
-
-  const headerTitle = isEditing ? t('addWarranty.titleEdit') : t('addWarranty.title');
 
   return (
     <StepFormScreen
-      title={headerTitle}
-      onBack={goBack}
-      isFirstStep={currentStepIndex === 0}
-      totalSteps={steps.length}
-      currentStepIndex={currentStepIndex}
-      fadeAnim={fadeAnim}
-      slideAnim={slideAnim}
-      footerButton={renderFooterButton()}
-      onSave={isEditing && storeName.trim() && productType.trim() ? handleSave : undefined}
-      isSaving={saving}
-      extras={cropOverlay ?? undefined}
+      title={t(existing ? 'addWarranty.titleEdit' : 'addWarranty.title')}
+      form={form}
+      canContinue={answered[form.step]}
+      continueLabel={form.step === 'photo' && photos.items.length === 0 ? t('common.continueWithoutPhoto') : undefined}
+      saveLabel={t('common.save')}
+      onSave={handleSave}
+      saving={saving}
+      overlay={photos.cropOverlay}
     >
-      {renderCurrentStep()}
+      {renderStep()}
     </StepFormScreen>
   );
+}
+
+/** Names that start with the text come first, then by the alphabet. */
+function byRelevance(query: string, locale: 'he' | 'en') {
+  return (a: string, b: string) => {
+    const [aStarts, bStarts] = [a, b].map((name) => name.toLowerCase().startsWith(query));
+    return aStarts === bStarts ? a.localeCompare(b, locale) : aStarts ? -1 : 1;
+  };
+}
+
+/** Finds a product by its name in either language, and suggests it in the language of the query. */
+function suggestProducts(text: string): AutocompleteItem[] {
+  const query = text.trim().toLowerCase();
+  if (!query) return [];
+  const locale = /[a-z]/.test(query) ? 'en' : 'he';
+  const compare = byRelevance(query, locale);
+  return WARRANTY_PRODUCT_TYPES
+    .filter((p) => p.heLabel.toLowerCase().includes(query) || p.enLabel.toLowerCase().includes(query))
+    .map((p) => ({ value: p.id, label: locale === 'en' ? p.enLabel : p.heLabel }))
+    .sort((a, b) => compare(a.label, b.label))
+    .slice(0, MAX_SUGGESTIONS);
+}
+
+function suggestBrands(text: string): AutocompleteItem[] {
+  const query = text.trim().toLowerCase();
+  if (!query) return [];
+  return WARRANTY_BRANDS
+    .filter((brand) => brand.toLowerCase().includes(query))
+    .sort(byRelevance(query, 'he'))
+    .slice(0, MAX_SUGGESTIONS)
+    .map((brand) => ({ label: brand, value: brand }));
 }

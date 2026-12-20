@@ -3,16 +3,12 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  I18nManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { createFamily, familyDisplayName } from '@/lib/firestoreFamilies';
 import { shareItemsWithFamily } from '@/lib/familyItems';
@@ -21,26 +17,15 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
 import { textStart } from '@/lib/textStart';
+import { FormField } from '@/components/redeemy/FormField';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
 import type { AppColors } from '@/constants/colors';
 
-function makeStyles(colors: AppColors, isRTL: boolean) {
+function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     keyboardAvoid: { flex: 1 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      gap: 8,
-    },
-    backButton: { padding: 4 },
-    headerTitle: {
-      flexShrink: 1,
-      fontSize: 17,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
     content: {
       flex: 1,
       paddingHorizontal: 16,
@@ -57,56 +42,19 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       fontSize: 13,
       fontWeight: '600',
       color: colors.textSecondary,
-      letterSpacing: 0.5,
       marginBottom: 8,
       marginStart: 4,
       alignSelf: 'flex-start',
     },
-    input: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      fontSize: 16,
-      color: colors.textPrimary,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      textAlign: isRTL ? 'right' : 'left',
-      letterSpacing: 0,
-    },
-    inputError: {
-      borderColor: colors.danger,
-    },
-    errorText: {
-      fontSize: 13,
-      color: colors.danger,
-      marginTop: 6,
-      marginStart: 4,
-      alignSelf: 'flex-start',
-    },
-    createButton: {
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 16,
-      alignItems: 'center',
-      marginTop: 24,
-    },
-    createButtonDisabled: {
-      opacity: 0.45,
-    },
-    createButtonText: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: '#FFFFFF',
-    },
+    note: { fontSize: 14, lineHeight: 20, color: colors.textSecondary, marginTop: 16, ...textStart },
+    button: { marginTop: 24 },
   });
 }
 
 export default function CreateFamilyScreen() {
   const router = useRouter();
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
   const currentUser = useAuthStore((s) => s.currentUser);
@@ -126,7 +74,7 @@ export default function CreateFamilyScreen() {
 
   async function handleCreate() {
     const trimmed = name.trim();
-    if (!trimmed || !currentUser) return;
+    if (!trimmed || !currentUser || isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -145,7 +93,7 @@ export default function CreateFamilyScreen() {
     }
   }
 
-  const canCreate = name.trim().length > 0 && !isLoading;
+  const canCreate = name.trim().length > 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -153,57 +101,35 @@ export default function CreateFamilyScreen() {
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => exitScreen()}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.cancel')}
-            hitSlop={8}
-          >
-            <Ionicons
-              name={isRTL ? 'arrow-forward' : 'arrow-back'}
-              size={24}
-              color={colors.textPrimary}
-            />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t('family.createScreen.title')}</Text>
-        </View>
+        <ScreenHeader title={t('family.createScreen.title')} onBack={() => exitScreen('/(tabs)/more')} />
 
         <View style={styles.content}>
           <Text style={styles.description}>{t('family.createScreen.description')}</Text>
           <Text style={styles.label}>{t('family.createScreen.namePlaceholder')}</Text>
-          <TextInput
+          <FormField
             ref={inputRef}
-            style={[styles.input, error ? styles.inputError : null]}
+            label={t('family.createScreen.namePlaceholder')}
+            error={error}
             value={name}
             onChangeText={(text) => {
               setName(text);
               if (error) setError(null);
             }}
             placeholder={t('family.createScreen.nameHelper')}
-            placeholderTextColor={colors.textTertiary}
             maxLength={40}
             returnKeyType="done"
             onSubmitEditing={canCreate ? handleCreate : undefined}
             editable={!isLoading}
           />
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          <Text style={styles.note}>{t('family.visibilityNote')}</Text>
 
-          <TouchableOpacity
-            style={[styles.createButton, !canCreate ? styles.createButtonDisabled : null]}
+          <PrimaryButton
+            style={styles.button}
+            label={t('family.createScreen.createButton')}
             onPress={handleCreate}
             disabled={!canCreate}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canCreate }}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <Text style={styles.createButtonText}>{t('family.createScreen.createButton')}</Text>
-            )}
-          </TouchableOpacity>
+            loading={isLoading}
+          />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

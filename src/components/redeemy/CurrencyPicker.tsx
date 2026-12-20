@@ -1,6 +1,7 @@
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { type CurrencyCode, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
+import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { CURRENCY_SYMBOLS, type CurrencyCode } from '@/stores/settingsStore';
+import { ChoiceChips } from './ChoiceChips';
 
 const CURRENCIES: CurrencyCode[] = ['ILS', 'USD', 'EUR', 'GBP'];
 
@@ -10,47 +11,17 @@ interface Props {
 }
 
 export function CurrencyPicker({ value, onChange }: Props) {
-  const colors = useAppTheme();
-
+  const { t } = useTranslation();
   return (
-    <View style={styles.row}>
-      {CURRENCIES.map((code) => {
-        const isActive = code === value;
-        return (
-          <TouchableOpacity
-            key={code}
-            onPress={() => onChange(code)}
-            style={[
-              styles.chip,
-              { borderColor: isActive ? colors.primary : colors.separator,
-                backgroundColor: isActive ? colors.primarySurface : colors.background },
-            ]}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: isActive }}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: isActive ? colors.primary : colors.textSecondary,
-                  fontWeight: isActive ? '700' : '400' },
-              ]}
-            >
-              {CURRENCY_SYMBOLS[code]} {code}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+    <View style={styles.container}>
+      <ChoiceChips
+        label={t('common.currency')}
+        options={CURRENCIES.map((code) => ({ value: code, label: `${CURRENCY_SYMBOLS[code]} ${code}` }))}
+        selected={value}
+        onSelect={onChange}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  chip: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1.5,
-  },
-  chipText: { fontSize: 14 },
-});
+const styles = StyleSheet.create({ container: { marginTop: 16 } });

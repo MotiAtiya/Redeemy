@@ -2,21 +2,17 @@ import { useState, useMemo } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   ScrollView,
-  I18nManager,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import {
   signInWithEmail,
   signInWithGoogle,
@@ -26,12 +22,14 @@ import {
 } from '@/lib/auth';
 import { Image } from 'expo-image';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { FormField } from '@/components/redeemy/FormField';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import type { AppColors } from '@/constants/colors';
 
 const logoLight = require('../../../assets/images/logo-light.png');
 const logoDark = require('../../../assets/images/logo-dark.png');
 
-function makeStyles(colors: AppColors, isRTL: boolean) {
+function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     flex: { flex: 1 },
@@ -43,41 +41,8 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     form: { width: '100%' },
     title: { fontSize: 24, fontWeight: '600', color: colors.textPrimary, marginBottom: 24, alignSelf: 'flex-start' },
     fieldContainer: { marginBottom: 16 },
-    input: {
-      height: 52,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      fontSize: 16,
-      color: colors.textPrimary,
-      backgroundColor: colors.surface,
-      textAlign: isRTL ? 'right' : 'left',
-    },
-    inputError: { borderColor: colors.danger },
-    inputRow: {
-      height: 52,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      backgroundColor: colors.surface,
-    },
-    inputFlex: { flex: 1, fontSize: 16, color: colors.textPrimary, textAlign: isRTL ? 'right' : 'left' },
-    errorText: { fontSize: 12, color: colors.danger, marginTop: 4, alignSelf: 'flex-start' },
-    generalError: { marginBottom: 8, textAlign: 'center' },
-    button: {
-      height: 52,
-      backgroundColor: colors.primary,
-      borderRadius: 10,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginTop: 8,
-    },
-    buttonDisabled: { opacity: 0.7 },
-    buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+    errorText: { fontSize: 13, color: colors.danger, marginBottom: 8, textAlign: 'center' },
+    button: { marginTop: 8 },
     divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 20, gap: 12 },
     dividerLine: { flex: 1, height: 1, backgroundColor: colors.separator },
     dividerText: { fontSize: 13, color: colors.textTertiary },
@@ -87,17 +52,18 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
+      borderColor: colors.border,
+      borderRadius: 14,
       backgroundColor: colors.surface,
       gap: 12,
       marginBottom: 12,
     },
     googleLogo: { width: 20, height: 20 },
     socialButtonText: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
-    forgotLink: { alignSelf: 'flex-start', marginTop: 6, marginBottom: 4 },
+    forgotLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
     forgotLinkText: { color: colors.primary, fontSize: 14 },
-    footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 12, gap: 4 },
+    footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
+    footerLink: { minHeight: 44, justifyContent: 'center' },
     footerText: { color: colors.textSecondary, fontSize: 14 },
     link: { color: colors.primary, fontSize: 14, fontWeight: '600' },
   });
@@ -107,13 +73,11 @@ export default function SignInScreen() {
   const router = useRouter();
   const colors = useAppTheme();
   const isDark = useIsDark();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [generalError, setGeneralError] = useState('');
@@ -211,79 +175,58 @@ export default function SignInScreen() {
         </View>
 
         <View style={styles.form}>
-          <Text style={styles.title}>{t('auth.signIn.title')}</Text>
+          <Text style={styles.title} accessibilityRole="header">{t('auth.signIn.title')}</Text>
 
-          {/* Email field */}
+          <FormField
+            style={styles.fieldContainer}
+            placeholder={t('auth.email')}
+            error={emailError}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            value={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              setEmailError('');
+            }}
+          />
+
           <View style={styles.fieldContainer}>
-            <TextInput
-              style={[styles.input, emailError ? styles.inputError : null]}
-              placeholder={t('auth.email')}
-              placeholderTextColor={colors.textTertiary}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              returnKeyType="next"
-              value={email}
+            <FormField
+              password
+              placeholder={t('auth.password')}
+              error={passwordError}
+              returnKeyType="done"
+              onSubmitEditing={handleSignIn}
+              value={password}
               onChangeText={(v) => {
-                setEmail(v);
-                setEmailError('');
+                setPassword(v);
+                setPasswordError('');
               }}
             />
-            {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
-          </View>
-
-          {/* Password field */}
-          <View style={styles.fieldContainer}>
-            <View style={[styles.inputRow, passwordError ? styles.inputError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                placeholder={t('auth.password')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showPassword}
-                returnKeyType="done"
-                onSubmitEditing={handleSignIn}
-                value={password}
-                onChangeText={(v) => {
-                  setPassword(v);
-                  setPasswordError('');
-                }}
-              />
-              <TouchableOpacity
-                onPress={() => setShowPassword((s) => !s)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons
-                  name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-                  size={20}
-                  color={colors.textTertiary}
-                />
-              </TouchableOpacity>
-            </View>
-            {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
-            <TouchableOpacity style={styles.forgotLink} onPress={() => router.push('/auth/forgot-password')}>
+            <TouchableOpacity
+              style={styles.forgotLink}
+              onPress={() => router.push('/auth/forgot-password')}
+              accessibilityRole="link"
+            >
               <Text style={styles.forgotLinkText}>{t('auth.signIn.forgotPassword')}</Text>
             </TouchableOpacity>
           </View>
 
           {/* General / Firebase error */}
           {generalError ? (
-            <Text style={[styles.errorText, styles.generalError]}>{generalError}</Text>
+            <Text style={styles.errorText} accessibilityRole="alert">{generalError}</Text>
           ) : null}
 
           {/* Primary: email sign-in */}
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
+          <PrimaryButton
+            style={styles.button}
+            label={t('auth.signIn.button')}
             onPress={handleSignIn}
-            disabled={loading || googleLoading}
-            accessibilityRole="button"
-            accessibilityLabel={t('auth.signIn.button')}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>{t('auth.signIn.button')}</Text>
-            )}
-          </TouchableOpacity>
+            loading={loading}
+            disabled={googleLoading}
+          />
 
           {/* Divider */}
           <View style={styles.divider}>
@@ -294,11 +237,12 @@ export default function SignInScreen() {
 
           {/* Google Sign-In */}
           <TouchableOpacity
-            style={[styles.socialButton, googleLoading && styles.buttonDisabled]}
+            style={styles.socialButton}
             onPress={handleGoogleSignIn}
             disabled={loading || googleLoading}
             accessibilityRole="button"
             accessibilityLabel={t('auth.google')}
+            aria-busy={googleLoading}
           >
             {googleLoading ? (
               <ActivityIndicator color={colors.textPrimary} />
@@ -319,7 +263,7 @@ export default function SignInScreen() {
           {/* Create account */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>{t('auth.signIn.noAccount')}</Text>
-            <TouchableOpacity onPress={() => router.push('/auth/sign-up')}>
+            <TouchableOpacity style={styles.footerLink} onPress={() => router.push('/auth/sign-up')} accessibilityRole="link">
               <Text style={styles.link}>{t('auth.signIn.createLink')}</Text>
             </TouchableOpacity>
           </View>

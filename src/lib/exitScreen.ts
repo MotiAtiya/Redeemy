@@ -1,4 +1,14 @@
 import { router, type Href } from 'expo-router';
+import type { Feature } from '@/stores/syncStore';
+
+/** The tab each feature lives in. */
+export const featureRoute: Record<Feature, Href> = {
+  credits: '/(tabs)',
+  subscriptions: '/(tabs)/subscriptions',
+  warranties: '/(tabs)/warranties',
+  occasions: '/(tabs)/occasions',
+  documents: '/(tabs)/documents',
+};
 
 /**
  * Leaves the current screen: goes back, or to `fallback` when there is nothing to go back to — a screen

@@ -30,14 +30,15 @@ const FAMILIES_COLLECTION = 'families';
 /** invites/{code} → { familyId, expiresAt }. Can be opened by code, never listed. */
 const INVITES_COLLECTION = 'invites';
 
-const INVITE_CODE_TTL_MINUTES = 5;
+/** Long enough for the other person to sign up in their own time. firestore.rules allow less than a day. */
+const INVITE_CODE_TTL_HOURS = 12;
 
 const errorCode = (err: unknown): string => (err as { code?: string })?.code ?? '';
 
 function newInvite() {
   return {
     code: generateInviteCodeValue(),
-    expiresAt: new Date(Date.now() + INVITE_CODE_TTL_MINUTES * 60 * 1000),
+    expiresAt: new Date(Date.now() + INVITE_CODE_TTL_HOURS * 60 * 60 * 1000),
   };
 }
 

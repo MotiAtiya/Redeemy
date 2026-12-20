@@ -1,148 +1,90 @@
-import { useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import type { DocumentImage } from '@/lib/imageUpload';
-import type { AppColors } from '@/constants/colors';
-
-export type PhotoItem =
-  | { type: 'local'; uri: string }
-  | { type: 'existing'; image: DocumentImage };
+import { MAX_PHOTOS, type FormPhotos } from '@/hooks/useFormPhotos';
+import { FormStep } from './FormStep';
+import { IconButton } from './IconButton';
 
 interface Props {
   title: string;
-  photosHint: string;
-  photoItems: PhotoItem[];
-  maxPhotos?: number;
-  onAddPhoto: () => void;
-  onRemovePhoto: (index: number) => void;
+  /** From useFormPhotos. */
+  photos: FormPhotos;
+  children?: ReactNode;
 }
 
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    stepScroll: { flex: 1 },
-    stepContent: { padding: 24, paddingBottom: 16, flexGrow: 1 },
-    stepTitle: {
-      fontSize: 26,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      alignSelf: 'flex-start',
-      marginBottom: 16,
-    },
-    photoPlaceholderCard: {
-      width: '100%',
-      height: 180,
-      borderRadius: 16,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: colors.separator,
-      justifyContent: 'center',
-      alignItems: 'center',
-      gap: 12,
-      marginBottom: 20,
-      backgroundColor: colors.surface,
-    },
-    photoPlaceholderCardText: {
-      fontSize: 14,
-      color: colors.textTertiary,
-      textAlign: 'center',
-      paddingHorizontal: 32,
-    },
-    photoRow: {
-      flexDirection: 'row',
-      gap: 8,
-      marginBottom: 20,
-    },
-    photoSlotFilled: {
-      flex: 1,
-      aspectRatio: 1,
-      borderRadius: 12,
-      overflow: 'hidden',
-      backgroundColor: colors.separator,
-    },
-    slotImage: { width: '100%', height: '100%' },
-    removePhotoBtn: {
-      position: 'absolute',
-      top: 4,
-      end: 4,
-      backgroundColor: 'rgba(0,0,0,0.55)',
-      borderRadius: 11,
-      padding: 1,
-    },
-    photoSlotAdd: {
-      flex: 1,
-      aspectRatio: 1,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: colors.primary,
-      backgroundColor: colors.primarySurface,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-  });
-}
-
-export function PhotoPickerStep({
-  title,
-  photosHint,
-  photoItems,
-  maxPhotos = 3,
-  onAddPhoto,
-  onRemovePhoto,
-}: Props) {
+export function PhotoPickerStep({ title, photos, children }: Props) {
   const colors = useAppTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-
-  const hasPhotos = photoItems.length > 0;
-  const canAddMore = photoItems.length < maxPhotos;
+  const { t } = useTranslation();
+  const { items, add, remove } = photos;
+  const addArea = [styles.addArea, { borderColor: colors.border, backgroundColor: colors.surface }];
 
   return (
-    <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent}>
-      <Text style={styles.stepTitle}>{title}</Text>
-
-      {!hasPhotos ? (
+    <FormStep title={title}>
+      {items.length === 0 ? (
         <TouchableOpacity
-          style={styles.photoPlaceholderCard}
-          onPress={onAddPhoto}
+          style={[addArea, styles.emptyArea]}
+          onPress={add}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.addPhoto')}
+          accessibilityHint={t('common.photosHint')}
         >
-          <Ionicons name="camera-outline" size={40} color={colors.textTertiary} />
-          <Text style={styles.photoPlaceholderCardText}>{photosHint}</Text>
+          <Ionicons name="camera-outline" size={36} color={colors.primary} />
+          <Text style={[styles.addText, { color: colors.primary }]}>{t('common.addPhoto')}</Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('common.photosHint')}</Text>
         </TouchableOpacity>
       ) : (
-        <View style={styles.photoRow}>
-          {photoItems.map((item, index) => {
-            const uri = item.type === 'local' ? item.uri : item.image.thumbnailUrl;
-            return (
-              <View key={index} style={styles.photoSlotFilled}>
-                <Image
-                  source={{ uri }}
-                  style={styles.slotImage}
-                  contentFit="cover"
-                  transition={200}
-                />
-                <TouchableOpacity
-                  style={styles.removePhotoBtn}
-                  onPress={() => onRemovePhoto(index)}
-                  hitSlop={8}
-                >
-                  <Ionicons name="close-circle" size={20} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-          {canAddMore && (
+        <View style={styles.row}>
+          {items.map((item, index) => (
+            <View key={item.type === 'local' ? item.uri : item.image.url} style={[styles.slot, { backgroundColor: colors.separator }]}>
+              <Image
+                source={{ uri: item.type === 'local' ? item.uri : item.image.thumbnailUrl }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={200}
+                accessibilityLabel={t('common.photoNumber', { number: index + 1, total: items.length })}
+              />
+              <IconButton
+                icon="close-circle"
+                label={t('common.removePhoto', { number: index + 1 })}
+                size={26}
+                color="#FFFFFF"
+                onPress={() => remove(index)}
+                style={styles.remove}
+              />
+            </View>
+          ))}
+          {items.length < MAX_PHOTOS && (
             <TouchableOpacity
-              style={styles.photoSlotAdd}
-              onPress={onAddPhoto}
+              style={[addArea, styles.slot]}
+              onPress={add}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.addPhoto')}
             >
               <Ionicons name="add" size={28} color={colors.primary} />
             </TouchableOpacity>
           )}
+          {/* Keeps a single photo from filling the whole width */}
+          {items.length === 1 && <View style={styles.spacer} />}
         </View>
       )}
-    </ScrollView>
+      {children}
+    </FormStep>
   );
 }
+
+const styles = StyleSheet.create({
+  addArea: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  emptyArea: { height: 170, gap: 6, paddingHorizontal: 24 },
+  addText: { fontSize: 16, fontWeight: '600' },
+  hint: { fontSize: 13, textAlign: 'center' },
+  row: { flexDirection: 'row', gap: 8 },
+  slot: { flex: 1, aspectRatio: 1, borderRadius: 14, overflow: 'hidden' },
+  spacer: { flex: 1 },
+  // A dark circle behind the icon, so it shows on any photo
+  remove: { position: 'absolute', top: 0, end: 0, margin: 0, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 22 },
+});

@@ -1,860 +1,196 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useStepAnimation } from '@/hooks/useStepAnimation';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  Platform,
-  ActivityIndicator,
-  Alert,
-  I18nManager,
-  Keyboard,
-} from 'react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'expo-image';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { StoreAutocomplete } from '@/components/redeemy/StoreAutocomplete';
-import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
+import { useLocalSearchParams } from 'expo-router';
+import { AmountInput } from '@/components/redeemy/AmountInput';
+import { CategoryRow } from '@/components/redeemy/CategoryRow';
 import { CategorySelector } from '@/components/redeemy/CategorySelector';
 import { CurrencyPicker } from '@/components/redeemy/CurrencyPicker';
-import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
-import { deleteImages, removedImages, uploadFormPhotos } from '@/lib/imageUpload';
-import { usePhotoPicker } from '@/hooks/usePhotoPicker';
-import { PhotoPickerStep, type PhotoItem } from '@/components/redeemy/PhotoPickerStep';
-import { createCredit, updateCredit } from '@/lib/firestoreCredits';
+import { ExpiryField } from '@/components/redeemy/ExpiryField';
+import { FormStep } from '@/components/redeemy/FormStep';
 import { MissingItem } from '@/components/redeemy/MissingItem';
-import { parseAmountToAgot } from '@/constants/currencies';
-import { formatCurrency } from '@/lib/formatCurrency';
-import { useAuthStore } from '@/stores/authStore';
-import { useCreditsStore } from '@/stores/creditsStore';
-import { useUIStore } from '@/stores/uiStore';
-import { showToast } from '@/stores/toastStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { exitScreen } from '@/lib/exitScreen';
-import { AppSwitch } from '@/components/redeemy/AppSwitch';
-import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
-import { CreditStatus, type Credit } from '@/types/creditTypes';
-import { DEFAULT_CATEGORY_ID, CATEGORIES } from '@/constants/categories';
+import { NotesField } from '@/components/redeemy/NotesField';
+import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
+import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
+import { StoreAutocomplete } from '@/components/redeemy/StoreAutocomplete';
+import { SummaryStep } from '@/components/redeemy/SummaryStep';
+import { CATEGORIES, DEFAULT_CATEGORY_ID } from '@/constants/categories';
 import { getCategoryForStore } from '@/data/israeliStores';
-import { useSettingsStore, CURRENCY_SYMBOLS, type CurrencyCode } from '@/stores/settingsStore';
-import { formatDate } from '@/lib/formatDate';
-import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { useExpiryText } from '@/hooks/useExpiryText';
+import { itemImages, useFormPhotos } from '@/hooks/useFormPhotos';
+import { useItemSave } from '@/hooks/useItemSave';
+import { useStepForm } from '@/hooks/useStepForm';
+import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
+import { createCredit, updateCredit } from '@/lib/firestoreCredits';
+import { agotToInput, formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
+import { saveItem } from '@/lib/saveItem';
+import { useCreditsStore } from '@/stores/creditsStore';
+import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
+import { CreditStatus, type Credit } from '@/types/creditTypes';
 
-// ---------------------------------------------------------------------------
-// Step types
-// ---------------------------------------------------------------------------
+type StepId = 'storeName' | 'category' | 'amount' | 'expiryDate' | 'photo' | 'summary';
 
-type StepId =
-  | 'storeName'
-  | 'category'
-  | 'amount'
-  | 'expiryDate'
-  | 'photo'
-  | 'summary';
-
-function getSteps(categoryChosen = false): StepId[] {
-  const steps: StepId[] = ['storeName'];
-  if (categoryChosen) steps.push('category');
-  steps.push('amount', 'expiryDate', 'photo', 'summary');
-  return steps;
-}
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-function makeStyles(colors: AppColors, isRTL: boolean) {
-  return StyleSheet.create({
-    stepScroll: { flex: 1 },
-    stepContent: { padding: 24, paddingBottom: 16, flexGrow: 1 },
-    stepTitle: {
-      fontSize: 26,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      alignSelf: 'flex-start',
-      marginBottom: 16,
-    },
-    stepSubtitle: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      alignSelf: 'flex-start',
-      marginBottom: 32,
-    },
-    continueBtn: {
-      height: 54,
-      borderRadius: 14,
-      backgroundColor: colors.primary,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: 4,
-    },
-    continueBtnDisabled: { backgroundColor: colors.separator },
-    continueBtnText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
-    // Store name step
-    // (uses StoreAutocomplete)
-    // Amount step
-    amountInputContainer: {
-      height: 64,
-      flexDirection: 'row',
-      direction: 'ltr',
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      backgroundColor: colors.background,
-      gap: 6,
-    },
-    amountSymbol: {
-      fontSize: 20,
-      fontWeight: '500',
-      color: colors.textSecondary,
-    },
-    amountInput: {
-      flex: 1,
-      fontSize: 28,
-      fontWeight: '500',
-      color: colors.textPrimary,
-      textAlign: 'left',
-    },
-    amountError: { fontSize: 13, color: colors.danger, marginTop: 8, alignSelf: 'flex-start' },
-    // Expiry date step
-    noExpiryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 14,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.separator,
-      marginTop: 8,
-    },
-    noExpiryLabel: { fontSize: 15, color: colors.textPrimary },
-    summaryPhotoBadge: {
-      position: 'absolute',
-      bottom: 8,
-      end: 8,
-      backgroundColor: 'rgba(0,0,0,0.6)',
-      borderRadius: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    summaryPhotoBadgeText: { fontSize: 13, color: '#FFFFFF', fontWeight: '600' },
-    // Summary step
-    summaryPhoto: {
-      width: '100%',
-      height: 200,
-      borderRadius: 16,
-      backgroundColor: colors.separator,
-      marginBottom: 24,
-    },
-    summaryCard: {
-      borderRadius: 16,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      overflow: 'hidden',
-      // Force LTR so we can control label/value positioning manually
-      direction: 'ltr',
-    },
-    summaryRow: {
-      // row-reverse in LTR context = right-to-left: label on right, value on left
-      flexDirection: isRTL ? 'row-reverse' : 'row',
-      alignItems: 'center',
-      paddingVertical: 14,
-      paddingHorizontal: 16,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.separator,
-      gap: 12,
-    },
-    summaryRowLast: { borderBottomWidth: 0 },
-    summaryLabel: {
-      fontSize: 13,
-      color: colors.textTertiary,
-      fontWeight: '500',
-      width: 72,
-      // RTL: label column is on the right → right-align text to hug the right edge
-      textAlign: isRTL ? 'right' : 'left',
-    },
-    summaryValue: {
-      flex: 1,
-      fontSize: 15,
-      color: colors.textPrimary,
-      fontWeight: '500',
-      // Always left-align: in RTL the value column is on the physical left
-      textAlign: 'left',
-    },
-    summaryAmountValue: {
-      fontSize: 22,
-      fontWeight: '700',
-      color: colors.primary,
-    },
-    categoryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 20,
-      padding: 14,
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.separator,
-    },
-    categoryRowContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    categoryRowTitle: {
-      fontSize: 15,
-      color: colors.textPrimary,
-      fontWeight: '500',
-    },
-    categoryRowLabel: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      fontWeight: '400',
-    },
-    notesLabel: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      alignSelf: 'flex-start',
-      marginTop: 20,
-      marginBottom: 4,
-    },
-    notesInput: {
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-      minHeight: 80,
-      textAlignVertical: 'top',
-      marginTop: 12,
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Main screen
-// ---------------------------------------------------------------------------
+// The category is guessed from the store, so it is opened from the store step and not asked
+const STEPS: StepId[] = ['storeName', 'amount', 'expiryDate', 'photo', 'summary'];
+const FALLBACK = '/(tabs)';
 
 export default function AddCreditScreen() {
   const { t } = useTranslation();
   const { creditId } = useLocalSearchParams<{ creditId?: string }>();
   const ready = useCreditsStore((s) => !creditId || s.credits.some((item) => item.id === creditId));
-  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  // The form is filled once, when it opens, so an edit must wait for its item
   if (!ready) return <MissingItem feature="credits" message={t('credit.notFound')} />;
-  return <AddCreditForm />;
+  return <AddCreditForm creditId={creditId} />;
 }
 
-function AddCreditForm() {
-  const router = useRouter();
-  const { creditId } = useLocalSearchParams<{ creditId?: string }>();
-  const isEditing = !!creditId;
-  const colors = useAppTheme();
+function AddCreditForm({ creditId }: { creditId?: string }) {
   const { t } = useTranslation();
-  const isRTL = I18nManager.isRTL;
-  const dateFormat = useSettingsStore((s) => s.dateFormat);
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const expiryText = useExpiryText();
+  const [existing] = useState(() => useCreditsStore.getState().credits.find((c) => c.id === creditId));
 
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const familyId = useSettingsStore((s) => s.familyId);
-  const addCreditToStore = useCreditsStore((s) => s.addCredit);
-  const removeCredit = useCreditsStore((s) => s.removeCredit);
-  const updateCreditInStore = useCreditsStore((s) => s.updateCredit);
-  const existingCredit = useCreditsStore((s) =>
-    creditId ? s.credits.find((c) => c.id === creditId) : undefined
-  );
-  const allCredits = useCreditsStore((s) => s.credits);
+  const [storeName, setStoreName] = useState(existing?.storeName ?? '');
+  const [chosenCategory, setCategory] = useState(existing?.category);
+  const [amountInput, setAmountInput] = useState(agotToInput(existing?.amount));
+  // Credits from before currencies existed are in shekels, whatever the setting is now
+  const [currency, setCurrency] = useState(() => (existing ? existing.currency ?? 'ILS' : useSettingsStore.getState().currency));
+  const [expiry, setExpiry] = useState(() => initialExpiry(existing && { date: existing.expirationDate, noExpiry: !existing.expirationDate }));
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const photos = useFormPhotos(itemImages(existing));
 
-
-  // Form state
-  const [storeName, setStoreName] = useState('');
-  const [category, setCategory] = useState(DEFAULT_CATEGORY_ID);
-  const [amountInput, setAmountInput] = useState('');
-  const [currency, setCurrency] = useState<CurrencyCode>(
-    () => useSettingsStore.getState().currency
-  );
-  const [noExpiry, setNoExpiry] = useState(false);
-  const [expirationDate, setExpirationDate] = useState<Date>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d;
-  });
-  const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [amountError, setAmountError] = useState('');
-
-  // Step state
-  const [currentStepId, setCurrentStepId] = useState<StepId>('storeName');
-  const [categoryChosen, setCategoryChosen] = useState(false);
-  const { fadeAnim, slideAnim, animateTransition } = useStepAnimation();
-  const summaryScrollRef = useRef<ScrollView>(null);
-
-  const steps = useMemo(() => getSteps(categoryChosen), [categoryChosen]);
-  const currentStepIndex = steps.indexOf(currentStepId);
-
-  useFormExitConfirmation(
-    !isEditing && !saving && (storeName.trim().length > 0 || currentStepIndex > 0),
-  );
-
-  // Pre-fill for edit mode
-  useEffect(() => {
-    if (!isEditing || !existingCredit) return;
-    setStoreName(existingCredit.storeName);
-    setAmountInput((existingCredit.amount / 100).toFixed(2));
-    // Records from before currencies existed are shown in ILS everywhere.
-    setCurrency(existingCredit.currency ?? 'ILS');
-    setCategory(existingCredit.category);
-    if (existingCredit.expirationDate) {
-      const d =
-        normalizeTimestampOrNow(existingCredit.expirationDate);
-      setExpirationDate(d);
-      setNoExpiry(false);
-    } else {
-      setNoExpiry(true);
-    }
-    if (existingCredit.notes) setNotes(existingCredit.notes);
-    const existingImages = existingCredit.images ?? (existingCredit.imageUrl ? [{ url: existingCredit.imageUrl, thumbnailUrl: existingCredit.thumbnailUrl ?? existingCredit.imageUrl }] : []);
-    if (existingImages.length > 0) {
-      setPhotoItems(existingImages.map((img) => ({ type: 'existing' as const, image: img })));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Auto-detect category when a store is selected from autocomplete.
-  // Priority: 1) most recent credit for this store, 2) store→category map.
-  function handleSelectStoreSuggestion(selectedName: string) {
-    const match = [...allCredits]
-      .filter((c) => c.storeName.toLowerCase() === selectedName.toLowerCase())
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt as Date).getTime() -
-          new Date(a.createdAt as Date).getTime()
-      )[0];
-    if (match) {
-      setCategory(match.category);
-      return;
-    }
-    const mapped = getCategoryForStore(selectedName);
-    if (mapped) setCategory(mapped);
+  function changeStore(name: string) {
+    setStoreName(name);
+    if (chosenCategory === DEFAULT_CATEGORY_ID) setCategory(undefined); // Let the new name decide
   }
 
-  // Also resolve category when continuing from storeName step manually (without selecting a suggestion).
-  function applyStoreCategoryIfNeeded(name: string) {
-    if (category !== DEFAULT_CATEGORY_ID) return; // already customised
-    const mapped = getCategoryForStore(name);
-    if (mapped) setCategory(mapped);
-  }
+  const category = chosenCategory ?? guessCategory(storeName);
+  const categoryIcon = CATEGORIES.find((c) => c.id === category)?.icon;
+  const amount = parseAmountToAgot(amountInput);
+  const symbol = CURRENCY_SYMBOLS[currency];
 
-  function handleTapCategoryRow() {
-    if (!storeName.trim()) return;
-    animateTransition('forward', () => {
-      setCategoryChosen(true);
-      setCurrentStepId('category');
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Navigation
-  // ---------------------------------------------------------------------------
-
-  const goNext = useCallback(() => {
-    const nextIndex = currentStepIndex + 1;
-    if (nextIndex < steps.length) {
-      animateTransition('forward', () => setCurrentStepId(steps[nextIndex]));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStepIndex, steps]);
-
-  function goBack() {
-    if (currentStepIndex > 0) {
-      if (currentStepId === 'category') setCategoryChosen(false);
-      animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
-    } else {
-      exitScreen();
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Validation helpers
-  // ---------------------------------------------------------------------------
-
-  function validateCurrentStep(): boolean {
-    switch (currentStepId) {
-      case 'amount': {
-        const agot = parseAmountToAgot(amountInput);
-        if (!amountInput.trim()) {
-          setAmountError(t('addCredit.validation.amountRequired'));
-          return false;
-        }
-        if (isNaN(agot)) {
-          setAmountError(t('addCredit.validation.amountInvalid'));
-          return false;
-        }
-        setAmountError('');
-        return true;
-      }
-      case 'expiryDate': {
-        return true;
-      }
-      default:
-        return true;
-    }
-  }
-
-  function handleContinue() {
-    if (!validateCurrentStep()) return;
-    if (currentStepId === 'storeName' && storeName.trim() !== existingCredit?.storeName) {
-      applyStoreCategoryIfNeeded(storeName);
-    }
-    goNext();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Can continue check (live)
-  // ---------------------------------------------------------------------------
-
-  const canContinue = useMemo(() => {
-    switch (currentStepId) {
-      case 'storeName': return storeName.trim().length > 0;
-      case 'category': return true;
-      case 'amount': {
-        const agot = parseAmountToAgot(amountInput);
-        return amountInput.trim().length > 0 && !isNaN(agot);
-      }
-      case 'expiryDate': return true;
-      case 'photo': return photoItems.length > 0;
-      default: return false;
-    }
-  }, [currentStepId, storeName, amountInput, noExpiry, expirationDate, photoItems]);
-
-  // ---------------------------------------------------------------------------
-  // Photo helpers
-  // ---------------------------------------------------------------------------
-
-  const MAX_PHOTOS = 3;
-
-  const { fromCamera: handleCamera, fromGallery: handleGallery, cropOverlay } = usePhotoPicker({
-    maxPhotos: MAX_PHOTOS,
-    currentCount: photoItems.length,
-    onAdd: (uri) =>
-      setPhotoItems((prev) => (prev.length < MAX_PHOTOS ? [...prev, { type: 'local', uri }] : prev)),
+  const { saving, save } = useItemSave('credit', !!existing, FALLBACK);
+  const form = useStepForm<StepId>({
+    steps: STEPS,
+    isEditing: !!existing,
+    values: [storeName, chosenCategory, amountInput, currency, expiry, notes, photos.items],
+    saving,
+    fallback: FALLBACK,
   });
 
-  function handleRemovePhoto(index: number) {
-    setPhotoItems((prev) => prev.filter((_, i) => i !== index));
-  }
+  const answered: Record<StepId, boolean> = {
+    storeName: storeName.trim().length > 0,
+    category: true,
+    amount: amount > 0,
+    expiryDate: isExpiryAnswered(expiry),
+    photo: true,
+    summary: storeName.trim().length > 0 && amount > 0 && isExpiryAnswered(expiry),
+  };
 
-  function handleAddPhoto() {
-    if (photoItems.length >= MAX_PHOTOS) return;
-    Alert.alert(
-      t('common.choosePhotoSource'),
-      undefined,
-      [
-        { text: t('addCredit.takePhoto'), onPress: handleCamera },
-        { text: t('addCredit.chooseGallery'), onPress: handleGallery },
-        { text: t('common.cancel'), style: 'cancel' },
-      ]
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Save
-  // ---------------------------------------------------------------------------
-
-  async function handleSave() {
-    if (!currentUser) return;
-    if (useUIStore.getState().offlineMode) {
-      Alert.alert(t('offline.title'), t('offline.cannotSave'), [{ text: t('common.ok') }]);
-      return;
-    }
-    if (photoItems.length === 0) {
-      Alert.alert(t('common.error'), t('addCredit.validation.photoRequired'));
-      return;
-    }
-
-    const agot = parseAmountToAgot(amountInput);
-    if (!storeName.trim()) {
-      Alert.alert(t('common.error'), t('addCredit.validation.storeRequired'));
-      return;
-    }
-    if (isNaN(agot)) {
-      Alert.alert(t('common.error'), t('addCredit.validation.amountInvalid'));
-      return;
-    }
-    const { creditReminderDays } = useSettingsStore.getState();
-    setSaving(true);
-
-    if (isEditing && existingCredit) {
-      try {
-        const finalExpiry = noExpiry ? undefined : expirationDate;
-        const changes: Partial<Credit> = {
+  function handleSave() {
+    const store = useCreditsStore.getState();
+    void save(() =>
+      saveItem<Credit>({
+        existing,
+        details: {
           storeName: storeName.trim(),
-          amount: agot,
+          amount,
           currency,
           category,
-          expirationDate: finalExpiry,
-          reminderDays: creditReminderDays,
+          expirationDate: expiry.noExpiry ? undefined : expiry.date ?? undefined,
+          reminderDays: useSettingsStore.getState().creditReminderDays,
           notes: notes.trim(),
-          updatedAt: new Date(),
-        };
-        const before = existingCredit.images ?? [];
-        const removed = removedImages(before, photoItems);
-        if (removed.length > 0 || photoItems.some((item) => item.type === 'local')) {
-          changes.images = await uploadFormPhotos(photoItems, 'credits', existingCredit.id);
-        }
-        updateCreditInStore(existingCredit.id, changes);
-        await updateCredit(existingCredit.id, changes);
-        void deleteImages(removed);
-        showToast(t('toasts.updated.credit'));
-        exitScreen();
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        updateCreditInStore(existingCredit.id, existingCredit as Partial<Credit>);
-        setSaving(false);
-        Alert.alert(t('addCredit.error.save'), errMsg || t('addCredit.error.saveMessage'));
-      }
-      return;
-    }
-
-    // Create new credit
-    const tempId = `temp-${Date.now()}`;
-    const optimisticCredit: Credit = {
-      id: tempId,
-      userId: currentUser.uid,
-      storeName: storeName.trim(),
-      amount: agot,
-      currency,
-      category,
-      expirationDate: noExpiry ? undefined : expirationDate,
-      reminderDays: creditReminderDays,
-      notes: notes.trim(),
-      status: CreditStatus.ACTIVE,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    } as unknown as Credit;
-    addCreditToStore(optimisticCredit);
-
-    try {
-      const finalExpiry = noExpiry ? undefined : expirationDate;
-      const displayName = currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member';
-      const newCreditId = await createCredit({
-        userId: currentUser.uid,
-        storeName: storeName.trim(),
-        amount: agot,
-        currency,
-        category,
-        expirationDate: finalExpiry,
-        reminderDays: creditReminderDays,
-        notes: notes.trim(),
-        status: CreditStatus.ACTIVE,
-        ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
-      });
-      if (photoItems.length > 0) {
-        try {
-          const uploadedImages = await uploadFormPhotos(photoItems, 'credits', newCreditId);
-          await updateCredit(newCreditId, { images: uploadedImages }, { silent: true });
-        } catch {
-          Alert.alert(t('addCredit.error.photo'));
-        }
-      }
-      removeCredit(tempId);
-      showToast(t('toasts.created.credit'));
-      exitScreen();
-    } catch (err) {
-      console.error('Save error:', err);
-      const errMsg = err instanceof Error ? err.message : String(err);
-      removeCredit(tempId);
-      setSaving(false);
-      Alert.alert(t('addCredit.error.save'), errMsg || t('addCredit.error.saveMessage'));
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Step renderers
-  // ---------------------------------------------------------------------------
-
-  function renderStoreNameStep() {
-    const categoryObj = CATEGORIES.find((c) => c.id === category);
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addCredit.step.storeName')}</Text>
-        <StoreAutocomplete
-          value={storeName}
-          onChange={setStoreName}
-          onSelectSuggestion={handleSelectStoreSuggestion}
-          autoFocus
-        />
-        <TouchableOpacity style={styles.categoryRow} onPress={handleTapCategoryRow}>
-          <Text style={styles.categoryRowTitle}>{t('addCredit.category')}</Text>
-          <View style={styles.categoryRowContent}>
-            {categoryObj && <Ionicons name={categoryObj.icon} size={18} color={colors.textSecondary} />}
-            <Text style={styles.categoryRowLabel}>{t('category.' + category)}</Text>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-          </View>
-        </TouchableOpacity>
-      </ScrollView>
+          // Saving a redeemed or expired credit brings it back
+          status: CreditStatus.ACTIVE,
+          redeemedAt: undefined,
+          expiredAt: undefined,
+        },
+        photos: { folder: 'credits', before: photos.before, items: photos.items },
+        store: { add: store.addCredit, update: store.updateCredit, remove: store.removeCredit },
+        create: createCredit,
+        update: updateCredit,
+      }),
     );
   }
 
-  function renderCategoryStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addCredit.step.category')}</Text>
-        <CategorySelector
-          categories={CATEGORIES}
-          selected={category}
-          onSelect={setCategory}
-          labelFor={(id) => t('category.' + id)}
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderAmountStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addCredit.step.amount')}</Text>
-        <View style={styles.amountInputContainer}>
-          <Text style={styles.amountSymbol}>{CURRENCY_SYMBOLS[currency]}</Text>
-          <TextInput
-            style={styles.amountInput}
-            placeholder="0.00"
-            placeholderTextColor={colors.textTertiary}
-            keyboardType="decimal-pad"
-            value={amountInput}
-            onChangeText={(v) => {
-              setAmountInput(v);
-              setAmountError('');
-            }}
-            autoFocus
+  function renderStep() {
+    switch (form.step) {
+      case 'storeName':
+        return (
+          <FormStep title={t('addCredit.step.storeName')}>
+            <StoreAutocomplete value={storeName} onChange={changeStore} autoFocus />
+            <CategoryRow icon={categoryIcon} label={t(`category.${category}`)} onPress={() => form.openStep('category')} />
+          </FormStep>
+        );
+      case 'category':
+        return (
+          <FormStep title={t('addCredit.step.category')}>
+            <CategorySelector categories={CATEGORIES} selected={category} onSelect={setCategory} labelFor={(id) => t(`category.${id}`)} />
+          </FormStep>
+        );
+      case 'amount':
+        return (
+          <FormStep title={t('addCredit.step.amount')}>
+            <AmountInput value={amountInput} onChange={setAmountInput} symbol={symbol} label={t('addCredit.step.amount')} autoFocus />
+            <CurrencyPicker value={currency} onChange={setCurrency} />
+          </FormStep>
+        );
+      case 'expiryDate':
+        return (
+          <FormStep title={t('addCredit.step.expiryDate')}>
+            <ExpiryField value={expiry} onChange={setExpiry} label={t('addCredit.step.expiryDate')} quickMonths={[3, 6, 12, 24, 60]} />
+          </FormStep>
+        );
+      case 'photo':
+        return (
+          <PhotoPickerStep title={t('addCredit.step.photo')} photos={photos}>
+            <NotesField label={t('addCredit.codeOrNote')} placeholder={t('addCredit.notesPlaceholder')} value={notes} onChange={setNotes} />
+          </PhotoPickerStep>
+        );
+      case 'summary':
+        return (
+          <SummaryStep
+            title={t('addCredit.step.summary')}
+            photos={photos.items}
+            rows={[
+              { label: t('addCredit.summary.store'), value: storeName.trim(), onEdit: () => form.openStep('storeName') },
+              {
+                label: t('addCredit.summary.amount'),
+                value: answered.amount ? formatCurrency(amount, symbol) : '',
+                emphasis: true,
+                onEdit: () => form.openStep('amount'),
+              },
+              { label: t('common.category'), value: t(`category.${category}`), icon: categoryIcon, onEdit: () => form.openStep('category') },
+              { label: t('addCredit.summary.expiry'), value: expiryText(expiry), onEdit: () => form.openStep('expiryDate') },
+              { label: t('common.photos'), value: String(photos.items.length || t('common.none')), onEdit: () => form.openStep('photo') },
+              { label: t('addCredit.codeOrNote'), value: notes.trim() || t('common.none'), onEdit: () => form.openStep('photo') },
+            ]}
           />
-        </View>
-        {!!amountError && <Text style={styles.amountError}>{amountError}</Text>}
-        <CurrencyPicker value={currency} onChange={setCurrency} />
-      </ScrollView>
-    );
-  }
-
-  function renderExpiryDateStep() {
-    return (
-      <ScrollView
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.stepTitle}>{t('addCredit.step.expiryDate')}</Text>
-
-        {!noExpiry && (
-          <StepDatePicker
-            value={expirationDate}
-            onChange={setExpirationDate}
-            isActive={currentStepId === 'expiryDate'}
-            autoOpenOnAndroid={false}
-            minimumDate={new Date()}
-          />
-        )}
-
-        <View style={styles.noExpiryRow}>
-          <Text style={styles.noExpiryLabel}>{t('addCredit.noExpiry')}</Text>
-          <AppSwitch
-            value={noExpiry}
-            onValueChange={setNoExpiry}
-          />
-        </View>
-      </ScrollView>
-    );
-  }
-
-  function renderPhotoStep() {
-    return (
-      <PhotoPickerStep
-        title={t('addCredit.step.photo')}
-        photosHint={t('addCredit.photosHint')}
-        photoItems={photoItems}
-        onAddPhoto={handleAddPhoto}
-        onRemovePhoto={handleRemovePhoto}
-      />
-    );
-  }
-
-  function renderSummaryStep() {
-    const agot = parseAmountToAgot(amountInput);
-    const categoryObj = CATEGORIES.find((c) => c.id === category);
-
-    return (
-      <ScrollView
-        ref={summaryScrollRef}
-        style={styles.stepScroll}
-        contentContainerStyle={styles.stepContent}
-      >
-        <Text style={styles.stepTitle}>{t('addCredit.step.summary')}</Text>
-        <Text style={styles.stepSubtitle}>{t('addCredit.stepSub.summary')}</Text>
-
-        {photoItems.length > 0 && (() => {
-          const first = photoItems[0];
-          const uri = first.type === 'local' ? first.uri : first.image.url;
-          return (
-            <View style={{ marginBottom: 24 }}>
-              <Image source={{ uri }} style={styles.summaryPhoto} contentFit="cover" placeholder={{ blurhash: 'L6PZfSi_.AyE_3t7t7R**0o#DgR4' }} />
-              {photoItems.length > 1 && (
-                <View style={styles.summaryPhotoBadge}>
-                  <Ionicons name="images-outline" size={13} color="#FFFFFF" />
-                  <Text style={styles.summaryPhotoBadgeText}>{photoItems.length}</Text>
-                </View>
-              )}
-            </View>
-          );
-        })()}
-
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addCredit.summary.store')}</Text>
-            <Text style={styles.summaryValue}>{storeName}</Text>
-          </View>
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addCredit.summary.amount')}</Text>
-            <Text style={[styles.summaryValue, styles.summaryAmountValue]}>
-              {!isNaN(agot) ? formatCurrency(agot, CURRENCY_SYMBOLS[currency]) : amountInput}
-            </Text>
-          </View>
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addCredit.summary.category')}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-              {categoryObj && (
-                <Ionicons name={categoryObj.icon} size={16} color={colors.textSecondary} />
-              )}
-              <Text style={styles.summaryValue}>{t('category.' + category)}</Text>
-            </View>
-          </View>
-
-          <View style={[styles.summaryRow, styles.summaryRowLast]}>
-            <Text style={styles.summaryLabel}>{t('addCredit.summary.expiry')}</Text>
-            <Text style={styles.summaryValue}>
-              {noExpiry
-                ? t('addCredit.summary.noExpiry')
-                : formatDate(expirationDate, dateFormat)}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.notesLabel}>{t('addCredit.summary.notes')}</Text>
-        <TextInput
-          style={styles.notesInput}
-          placeholder={t('addCredit.notesPlaceholder')}
-          placeholderTextColor={colors.textTertiary}
-          multiline
-          value={notes}
-          onChangeText={setNotes}
-          returnKeyType="done"
-          onFocus={() => {
-            const sub = Keyboard.addListener('keyboardDidShow', () => {
-              summaryScrollRef.current?.scrollToEnd({ animated: true });
-              sub.remove();
-            });
-          }}
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderCurrentStep() {
-    switch (currentStepId) {
-      case 'storeName': return renderStoreNameStep();
-      case 'category': return renderCategoryStep();
-      case 'amount': return renderAmountStep();
-      case 'expiryDate': return renderExpiryDateStep();
-      case 'photo': return renderPhotoStep();
-      case 'summary': return renderSummaryStep();
+        );
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Footer button
-  // ---------------------------------------------------------------------------
-
-  function renderFooterButton() {
-    if (currentStepId === 'summary') {
-      return (
-        <TouchableOpacity
-          style={styles.continueBtn}
-          onPress={handleSave}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.continueBtnText}>{t('addCredit.save')}</Text>
-          )}
-        </TouchableOpacity>
-      );
-    }
-    return (
-      <TouchableOpacity
-        style={[styles.continueBtn, !canContinue && styles.continueBtnDisabled]}
-        onPress={handleContinue}
-        disabled={!canContinue}
-        activeOpacity={canContinue ? 0.8 : 1}
-      >
-        <Text style={styles.continueBtnText}>{t('addCredit.continue')}</Text>
-      </TouchableOpacity>
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Header title
-  // ---------------------------------------------------------------------------
-
-  const headerTitle = isEditing ? t('addCredit.titleEdit') : t('addCredit.title');
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
-
+  const photoStepEmpty = photos.items.length === 0 && !notes.trim();
   return (
     <StepFormScreen
-      title={headerTitle}
-      onBack={goBack}
-      isFirstStep={currentStepIndex === 0}
-      totalSteps={steps.length}
-      currentStepIndex={currentStepIndex}
-      fadeAnim={fadeAnim}
-      slideAnim={slideAnim}
-      footerButton={renderFooterButton()}
-      onSave={isEditing && storeName.trim() && !isNaN(parseAmountToAgot(amountInput)) ? handleSave : undefined}
-      isSaving={saving}
-      extras={cropOverlay ?? undefined}
+      title={t(existing ? 'addCredit.titleEdit' : 'addCredit.title')}
+      form={form}
+      canContinue={answered[form.step]}
+      continueLabel={form.step === 'photo' && photoStepEmpty ? t('common.continueWithoutPhoto') : undefined}
+      saveLabel={t('common.save')}
+      onSave={handleSave}
+      saving={saving}
+      overlay={photos.cropOverlay}
     >
-      {renderCurrentStep()}
+      {renderStep()}
     </StepFormScreen>
   );
+}
+
+/** What this user chose for the store last time, or the usual category of a known store. */
+function guessCategory(storeName: string): string {
+  const name = storeName.trim().toLowerCase();
+  if (!name) return DEFAULT_CATEGORY_ID;
+  const [latest] = useCreditsStore
+    .getState()
+    .credits.filter((c) => c.storeName.trim().toLowerCase() === name)
+    .sort((a, b) => new Date(b.createdAt as Date).getTime() - new Date(a.createdAt as Date).getTime());
+  return latest?.category ?? getCategoryForStore(name) ?? DEFAULT_CATEGORY_ID;
 }

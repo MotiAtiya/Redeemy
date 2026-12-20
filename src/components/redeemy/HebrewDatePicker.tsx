@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { sheetWidth } from '@/constants/layout';
 import { textStart } from '@/lib/textStart';
+import { SheetBackdrop } from './SheetBackdrop';
 import {
   hebrewDayLabel,
   hebrewMonthLabel,
@@ -81,7 +82,7 @@ export function HebrewDatePicker({ value, onChange }: Props) {
             key={field}
             style={[
               styles.field,
-              { borderColor: problem ? colors.danger : colors.separator, backgroundColor: colors.background },
+              { borderColor: problem ? colors.danger : colors.border, backgroundColor: colors.surface },
             ]}
             onPress={() => setOpen(field)}
             accessibilityRole="button"
@@ -101,17 +102,18 @@ export function HebrewDatePicker({ value, onChange }: Props) {
         </Text>
       )}
 
-      <Modal visible={open !== null} transparent animationType="fade" onRequestClose={() => setOpen(null)}>
-        <TouchableOpacity
-          style={styles.overlay}
-          activeOpacity={1}
-          onPress={() => setOpen(null)}
-          accessibilityLabel={t('common.cancel')}
-        />
+      <Modal
+        visible={open !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpen(null)}
+        aria-label={open ? t(`addOccasion.hebrewInput.${open}`) : undefined}
+      >
+        <SheetBackdrop onPress={() => setOpen(null)} />
         <View style={[styles.sheet, sheetWidth, { backgroundColor: colors.surface }]}>
           {open && (
             <>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>{t(`addOccasion.hebrewInput.${open}`)}</Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t(`addOccasion.hebrewInput.${open}`)}</Text>
               {/* A new list for each field, so it starts from the top */}
               <ScrollView key={open} style={styles.scroll} contentContainerStyle={styles.grid}>
                 {options(open).map((option) => (
@@ -120,8 +122,8 @@ export function HebrewDatePicker({ value, onChange }: Props) {
                       style={[
                         styles.option,
                         {
-                          borderColor: option.selected ? colors.primary : colors.separator,
-                          backgroundColor: option.selected ? colors.primarySurface : colors.background,
+                          borderColor: option.selected ? colors.primary : colors.border,
+                          backgroundColor: option.selected ? colors.primarySurface : colors.surface,
                         },
                       ]}
                       onPress={() => choose(option.fields)}
@@ -150,7 +152,6 @@ const styles = StyleSheet.create({
   fieldName: { fontSize: 12, fontWeight: '500' },
   fieldValue: { fontSize: 18, fontWeight: '600' },
   problem: { fontSize: 14, lineHeight: 20, marginTop: 10, ...textStart },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: {
     maxHeight: '70%',
     borderTopLeftRadius: 20,
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingBottom: 40 },
   cell: { padding: 4 },
-  option: { minHeight: 48, borderWidth: 1.5, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
+  option: { minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   optionLabel: { fontSize: 16, fontWeight: '600' },
-  optionNote: { fontSize: 11 },
+  optionNote: { fontSize: 12 },
 });

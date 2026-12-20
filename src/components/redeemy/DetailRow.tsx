@@ -1,59 +1,55 @@
-import type { ComponentProps, ReactNode } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '@/hooks/useAppTheme';
+import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { textStart } from '@/lib/textStart';
 
-type IoniconsName = ComponentProps<typeof Ionicons>['name'];
-
-interface Props {
-  icon: IoniconsName;
-  label: string;
-  value: ReactNode;
-  showSeparator?: boolean;
-  /** Use for multi-line text values (notes) — left-aligns the text content */
-  multiline?: boolean;
+/** Holds the rows of a detail screen, with a line between them. */
+export function DetailCard({ children }: { children: ReactNode }) {
+  const colors = useAppTheme();
+  const isDark = useIsDark();
+  const rows = Children.toArray(children);
+  if (rows.length === 0) return null;
+  return (
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.separator : 'transparent' }]}>
+      {rows.map((row, index) => (
+        <Fragment key={index}>
+          {index > 0 && <View style={[styles.separator, { backgroundColor: colors.separator }]} />}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  );
 }
 
-/**
- * Single detail row with icon + label + value, used in subscription/credit/warranty detail screens.
- * Optionally renders a hairline separator below.
- */
-export function DetailRow({ icon, label, value, showSeparator = false, multiline = false }: Props) {
-  const colors = useAppTheme();
+interface Props {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value: string;
+  /** Shown at the end of the row, e.g. a copy button. */
+  action?: ReactNode;
+}
 
+/** One fact about an item: icon, label and value. */
+export function DetailRow({ icon, label, value, action }: Props) {
+  const colors = useAppTheme();
   return (
-    <>
-      <View style={styles.row}>
-        <Ionicons name={icon} size={18} color={colors.textTertiary} />
-        <View style={styles.content}>
-          <Text style={[styles.label, { color: colors.textTertiary }]}>{label}</Text>
-          {typeof value === 'string' ? (
-            <Text
-              style={[
-                styles.value,
-                { color: colors.textPrimary },
-                multiline && textStart,
-              ]}
-            >
-              {value}
-            </Text>
-          ) : (
-            value
-          )}
-        </View>
+    <View style={styles.row}>
+      <Ionicons name={icon} size={20} color={colors.textSecondary} />
+      <View style={styles.content}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+        <Text style={[styles.value, { color: colors.textPrimary }]}>{value}</Text>
       </View>
-      {showSeparator && (
-        <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-      )}
-    </>
+      {action}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', padding: 14, gap: 12 },
+  card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
   content: { flex: 1, gap: 2 },
-  label: { fontSize: 12, fontWeight: '500', alignSelf: 'flex-start' },
-  value: { fontSize: 15, alignSelf: 'flex-start' },
-  separator: { height: 1, marginStart: 44 },
+  label: { fontSize: 13, fontWeight: '500', alignSelf: 'flex-start' },
+  value: { fontSize: 16, lineHeight: 22, ...textStart },
+  separator: { height: 1, marginStart: 46 },
 });

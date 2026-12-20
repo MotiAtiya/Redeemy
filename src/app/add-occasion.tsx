@@ -1,571 +1,147 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useStepAnimation } from '@/hooks/useStepAnimation';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  I18nManager,
-  Keyboard,
-  Platform,
-} from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
-import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
+import { useLocalSearchParams } from 'expo-router';
+import { ChoiceCards } from '@/components/redeemy/ChoiceCards';
+import { ChoiceChips } from '@/components/redeemy/ChoiceChips';
+import { FormField } from '@/components/redeemy/FormField';
+import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
+import { FormSwitch } from '@/components/redeemy/FormSwitch';
 import { HebrewDatePicker } from '@/components/redeemy/HebrewDatePicker';
-import { createOccasion, updateOccasion } from '@/lib/firestoreOccasions';
 import { MissingItem } from '@/components/redeemy/MissingItem';
-import { dependsOnAdarCustom, toHebrewDate, formatHebrewDate } from '@/lib/hebrewDate';
+import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
+import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
+import { SummaryStep } from '@/components/redeemy/SummaryStep';
+import { OCCASION_TYPES, OCCASION_TYPE_ICONS } from '@/constants/occasionTypeIcons';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { useItemSave } from '@/hooks/useItemSave';
+import { useStepForm } from '@/hooks/useStepForm';
+import { normalizeTimestampOrNow } from '@/lib/dateUtils';
+import { createOccasion, updateOccasion } from '@/lib/firestoreOccasions';
+import { formatDate } from '@/lib/formatDate';
+import { dependsOnAdarCustom, formatHebrewDate, toHebrewDate } from '@/lib/hebrewDate';
 import { hebrewDateFields, resolveHebrewDate, type HebrewDateFields } from '@/lib/hebrewDateInput';
-import { useAuthStore } from '@/stores/authStore';
+import { saveItem } from '@/lib/saveItem';
+import { textStart } from '@/lib/textStart';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { useUIStore } from '@/stores/uiStore';
-import { showToast } from '@/stores/toastStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { exitScreen } from '@/lib/exitScreen';
-import { textStart } from '@/lib/textStart';
-import { ChoiceChips } from '@/components/redeemy/ChoiceChips';
-import { AppSwitch } from '@/components/redeemy/AppSwitch';
-import { useFormExitConfirmation } from '@/hooks/useFormExitConfirmation';
-import { formatDate } from '@/lib/formatDate';
 import type { AdarCustom, Occasion, OccasionType } from '@/types/occasionTypes';
-import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
 
-// ---------------------------------------------------------------------------
-// Steps
-// ---------------------------------------------------------------------------
+type StepId = 'type' | 'label' | 'name' | 'date' | 'summary';
+type Calendar = 'gregorian' | 'hebrew';
 
-type StepId = 'type' | 'name' | 'label' | 'date' | 'summary';
-
-function getSteps(type: OccasionType): StepId[] {
-  if (type === 'other') return ['type', 'label', 'name', 'date', 'summary'];
-  return ['type', 'name', 'date', 'summary'];
-}
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-function makeStyles(colors: AppColors, isRTL: boolean) {
-  return StyleSheet.create({
-    stepScroll: { flex: 1 },
-    stepContent: { padding: 24, paddingBottom: 16, flexGrow: 1 },
-    stepTitle: {
-      fontSize: 26,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      alignSelf: 'flex-start',
-      marginBottom: 16,
-    },
-    stepSub: {
-      fontSize: 15,
-      color: colors.textSecondary,
-      alignSelf: 'flex-start',
-      marginBottom: 2,
-    },
-    adarCustom: { marginTop: 20, gap: 10 },
-    adarCustomTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, ...textStart },
-    adarCustomNote: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, ...textStart },
-    calendarChoice: { marginBottom: 20 },
-    gregorianEquivalent: { fontSize: 14, lineHeight: 20, color: colors.textSecondary, marginTop: 14, ...textStart },
-    continueBtn: {
-      height: 54,
-      borderRadius: 14,
-      backgroundColor: colors.primary,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: 4,
-    },
-    continueBtnDisabled: { backgroundColor: colors.separator },
-    continueBtnText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
-
-    // Choice cards (type step)
-    choiceCards: { gap: 12 },
-    choiceCard: {
-      borderWidth: 2,
-      borderRadius: 20,
-      padding: 18,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 14,
-      borderColor: colors.separator,
-      backgroundColor: colors.surface,
-    },
-    choiceCardSelected: {
-      borderColor: colors.primary,
-      backgroundColor: colors.primarySurface,
-    },
-    choiceCardIcon: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: colors.background,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    choiceCardIconSelected: { backgroundColor: colors.primarySurface },
-    choiceCardLabel: {
-      fontSize: 18,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    choiceCardLabelSelected: { color: colors.primary },
-
-    // Name step
-    nameInput: {
-      height: 56,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      fontSize: 18,
-      fontWeight: '500',
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-      marginBottom: 12,
-    },
-
-    nameNoteLabel: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      alignSelf: 'flex-start',
-      marginBottom: 6,
-      marginTop: 8,
-    },
-    nameNoteInput: {
-      height: 48,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      fontSize: 15,
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-    },
-
-    // Hebrew date step
-    toggleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 14,
-      gap: 12,
-    },
-    hebrewDateBadge: {
-      marginTop: 12,
-      padding: 16,
-      borderRadius: 14,
-      backgroundColor: colors.primarySurface,
-      borderWidth: 1,
-      borderColor: colors.primary,
-      gap: 4,
-    },
-    hebrewDateLabel: { fontSize: 13, color: colors.primary, fontWeight: '500', alignSelf: 'flex-start' },
-    hebrewDateValue: { fontSize: 20, fontWeight: '700', color: colors.primary, alignSelf: 'flex-start' },
-    separator: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.separator,
-      marginVertical: 4,
-    },
-
-    // Summary
-    summaryCard: {
-      borderRadius: 16,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      overflow: 'hidden',
-      direction: 'ltr',
-    },
-    summaryRow: {
-      flexDirection: isRTL ? 'row-reverse' : 'row',
-      alignItems: 'center',
-      paddingVertical: 14,
-      paddingHorizontal: 16,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.separator,
-      gap: 12,
-    },
-    summaryRowLast: { borderBottomWidth: 0 },
-    summaryLabel: {
-      fontSize: 13,
-      color: colors.textTertiary,
-      fontWeight: '500',
-      width: 72,
-      textAlign: isRTL ? 'right' : 'left',
-    },
-    summaryValue: {
-      flex: 1,
-      fontSize: 15,
-      color: colors.textPrimary,
-      fontWeight: '500',
-      textAlign: 'left',
-    },
-    notesLabel: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      alignSelf: 'flex-start',
-      marginTop: 20,
-      marginBottom: 4,
-    },
-    notesInput: {
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-      minHeight: 80,
-      textAlignVertical: 'top',
-      marginTop: 12,
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Main screen
-// ---------------------------------------------------------------------------
+const FALLBACK = '/(tabs)/occasions';
 
 export default function AddOccasionScreen() {
   const { t } = useTranslation();
   const { occasionId } = useLocalSearchParams<{ occasionId?: string }>();
   const ready = useOccasionsStore((s) => !occasionId || s.occasions.some((item) => item.id === occasionId));
-  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  // The form is filled once, when it opens, so an edit must wait for its item
   if (!ready) return <MissingItem feature="occasions" message={t('occasion.notFound')} />;
-  return <AddOccasionForm />;
+  return <AddOccasionForm occasionId={occasionId} />;
 }
 
-function AddOccasionForm() {
-  const router = useRouter();
-  const { occasionId } = useLocalSearchParams<{ occasionId?: string }>();
-  const isEditing = !!occasionId;
+function AddOccasionForm({ occasionId }: { occasionId?: string }) {
   const colors = useAppTheme();
   const { t } = useTranslation();
-  const isRTL = I18nManager.isRTL;
   const dateFormat = useSettingsStore((s) => s.dateFormat);
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const [existing] = useState(() => useOccasionsStore.getState().occasions.find((o) => o.id === occasionId));
 
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const familyId = useSettingsStore((s) => s.familyId);
-  const addOccasionToStore = useOccasionsStore((s) => s.addOccasion);
-  const removeOccasionFromStore = useOccasionsStore((s) => s.removeOccasion);
-  const updateOccasionInStore = useOccasionsStore((s) => s.updateOccasion);
-  const existingOccasion = useOccasionsStore((s) =>
-    occasionId ? s.occasions.find((o) => o.id === occasionId) : undefined
-  );
-
-  // Form state
-  const [occasionType, setOccasionType] = useState<OccasionType>('birthday');
-  const [name, setName] = useState('');
-  const [nameNote, setNameNote] = useState('');
-  const [customLabel, setCustomLabel] = useState('');
-  const [eventDate, setEventDate] = useState(new Date(new Date().getFullYear() - 1, 0, 1));
-  const [dateChosen, setDateChosen] = useState(false);
-  const [afterSunset, setAfterSunset] = useState(false);
+  const [type, setType] = useState<OccasionType>(existing?.type ?? 'birthday');
+  const [customLabel, setCustomLabel] = useState(existing?.customLabel ?? '');
+  const [name, setName] = useState(existing?.name ?? '');
+  const [nameNote, setNameNote] = useState(existing?.nameNote ?? '');
+  const [eventDate, setEventDate] = useState<Date | null>(() => existing ? normalizeTimestampOrNow(existing.eventDate) : null);
+  const [afterSunset, setAfterSunset] = useState(existing?.afterSunset ?? false);
   // Which calendar the date is entered in. The Hebrew fields are used only for 'hebrew'.
-  const [calendar, setCalendar] = useState<'gregorian' | 'hebrew'>('gregorian');
+  const [calendar, setCalendar] = useState<Calendar>('gregorian');
   const [hebrewFields, setHebrewFields] = useState<HebrewDateFields>({});
-  const [remindByHebrewDate, setRemindByHebrewDate] = useState(false);
-  // A date entered in Hebrew is also kept by the Hebrew calendar.
+  const [remindByHebrewDate, setRemindByHebrewDate] = useState(existing?.useHebrewDate ?? false);
+  const [adarCustom, setAdarCustom] = useState<AdarCustom>(existing?.adarCustom ?? 'both');
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+
+  const isOther = type === 'other';
+  // A date entered in Hebrew is also kept by the Hebrew calendar
   const useHebrewDate = calendar === 'hebrew' || remindByHebrewDate;
-  const [adarCustom, setAdarCustom] = useState<AdarCustom>('both');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
+  const dateAnswered = !!eventDate && (calendar === 'gregorian' || !!resolveHebrewDate(hebrewFields).date);
+  const hebrewDate = useHebrewDate && eventDate && dateAnswered ? toHebrewDate(eventDate, afterSunset) : null;
+  const hebrewDateText = hebrewDate ? formatHebrewDate(hebrewDate) : '';
+  const asksAdarCustom = !!hebrewDate && dependsOnAdarCustom(type, hebrewDate);
 
-  // Step state
-  const steps = useMemo(() => getSteps(occasionType), [occasionType]);
-  const [currentStepId, setCurrentStepId] = useState<StepId>('type');
-  const currentStepIndex = steps.indexOf(currentStepId);
-  const { fadeAnim, slideAnim, animateTransition } = useStepAnimation();
-  const summaryScrollRef = useRef<ScrollView>(null);
+  const { saving, save } = useItemSave('occasion', !!existing, FALLBACK);
+  const form = useStepForm<StepId>({
+    steps: ['type', ...(isOther ? (['label'] as const) : []), 'name', 'date', 'summary'],
+    isEditing: !!existing,
+    values: [type, customLabel, name, nameNote, eventDate, afterSunset, hebrewFields, useHebrewDate, adarCustom, notes],
+    saving,
+    fallback: FALLBACK,
+  });
 
-  useFormExitConfirmation(
-    !isEditing && !saving && (name.trim().length > 0 || currentStepIndex > 0),
-  );
+  const hasLabel = !isOther || customLabel.trim().length > 0;
+  const hasName = name.trim().length > 0;
+  const answered: Record<StepId, boolean> = {
+    type: true,
+    label: hasLabel,
+    name: hasName,
+    date: dateAnswered,
+    summary: hasLabel && hasName && dateAnswered,
+  };
 
-  // Pre-fill for edit mode
-  useEffect(() => {
-    if (!isEditing || !existingOccasion) return;
-    setOccasionType(existingOccasion.type);
-    setName(existingOccasion.name);
-    if (existingOccasion.nameNote) setNameNote(existingOccasion.nameNote);
-    if (existingOccasion.customLabel) setCustomLabel(existingOccasion.customLabel);
-    const d = normalizeTimestampOrNow(existingOccasion.eventDate);
-    setEventDate(d);
-    setDateChosen(true);
-    setAfterSunset(existingOccasion.afterSunset);
-    setRemindByHebrewDate(existingOccasion.useHebrewDate);
-    if (existingOccasion.adarCustom) setAdarCustom(existingOccasion.adarCustom);
-    if (existingOccasion.notes) setNotes(existingOccasion.notes);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Computed Hebrew date (for saving/summary — respects useHebrewDate + afterSunset)
-  const hebrewDate = useMemo(() => {
-    if (!useHebrewDate) return null;
-    try { return toHebrewDate(eventDate, afterSunset); } catch { return null; }
-  }, [eventDate, afterSunset, useHebrewDate]);
-
-  const asksAdarCustom = !!hebrewDate && dependsOnAdarCustom(occasionType, hebrewDate);
-
-  const hebrewDateDisplay = useMemo(() => {
-    if (!hebrewDate) return null;
-    try { return formatHebrewDate(hebrewDate); } catch { return null; }
-  }, [hebrewDate]);
-
-  function changeCalendar(next: 'gregorian' | 'hebrew') {
-    if (next === 'hebrew' && dateChosen) setHebrewFields(hebrewDateFields(toHebrewDate(eventDate, afterSunset)));
-    setCalendar(next);
+  function chooseType(next: OccasionType) {
+    setType(next);
+    // A yahrzeit is kept by the Hebrew date, so a new one is entered that way unless the user already chose
+    if (!existing && !eventDate) setCalendar(next === 'yahrzeit' ? 'hebrew' : 'gregorian');
   }
 
-  function changeGregorianDate(date: Date) {
-    setEventDate(date);
-    setDateChosen(true);
+  function changeCalendar(next: Calendar) {
+    if (next === 'hebrew' && eventDate) setHebrewFields(hebrewDateFields(toHebrewDate(eventDate, afterSunset)));
+    setCalendar(next);
   }
 
   function changeHebrewDate(fields: HebrewDateFields) {
     setHebrewFields(fields);
     const { date } = resolveHebrewDate(fields);
     if (!date) return;
-    changeGregorianDate(date.greg());
+    setEventDate(date.greg());
     setAfterSunset(false); // The Hebrew date is already exact
   }
 
-  const dateComplete = calendar === 'gregorian' || !!resolveHebrewDate(hebrewFields).date;
-
-  // ---------------------------------------------------------------------------
-  // Navigation
-  // ---------------------------------------------------------------------------
-
-  const goNext = useCallback(() => {
-    const nextIndex = currentStepIndex + 1;
-    if (nextIndex < steps.length) {
-      animateTransition('forward', () => setCurrentStepId(steps[nextIndex]));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStepIndex, steps]);
-
-  function goBack() {
-    if (currentStepIndex > 0) {
-      animateTransition('back', () => setCurrentStepId(steps[currentStepIndex - 1]));
-    } else {
-      exitScreen();
-    }
-  }
-
-  function handleContinue() { goNext(); }
-
-  // ---------------------------------------------------------------------------
-  // Can continue
-  // ---------------------------------------------------------------------------
-
-  const formComplete = dateComplete && name.trim().length > 0 && (occasionType !== 'other' || customLabel.trim().length > 0);
-
-  const canContinue = useMemo(() => {
-    switch (currentStepId) {
-      case 'type':
-        return true;
-      case 'name':
-        return name.trim().length > 0;
-      case 'label':
-        return customLabel.trim().length > 0;
-      case 'date':
-        return dateComplete;
-      default:
-        return false;
-    }
-  }, [currentStepId, name, customLabel, occasionType, dateComplete]);
-
-  // ---------------------------------------------------------------------------
-  // Save
-  // ---------------------------------------------------------------------------
-
-  async function handleSave() {
-    if (!currentUser) return;
-    if (useUIStore.getState().offlineMode) {
-      Alert.alert(t('offline.title'), t('offline.cannotSave'));
-      return;
-    }
-    if (!formComplete) {
-      Alert.alert(t('common.error'), t('common.missingDetails'));
-      return;
-    }
-    setSaving(true);
-
-    const displayName = currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member';
-    // Cleared optional fields must be sent as undefined so an edit removes them.
-    const details = {
-      type: occasionType,
-      name: name.trim(),
-      eventDate,
-      afterSunset,
-      useHebrewDate,
-      customLabel: occasionType === 'other' ? customLabel.trim() || undefined : undefined,
-      nameNote: nameNote.trim() || undefined,
-      hebrewDateStr: hebrewDateDisplay || undefined,
-      hebrewDay: hebrewDate?.getDate(),
-      hebrewMonth: hebrewDate?.getMonth(),
-      adarCustom: asksAdarCustom ? adarCustom : undefined,
-      notes: notes.trim() || undefined,
-    };
-
-    if (isEditing && existingOccasion) {
-      try {
-        // Ownership fields are never part of an edit: the item stays its creator's.
-        updateOccasionInStore(existingOccasion.id, details);
-        await updateOccasion(existingOccasion.id, details);
-        showToast(t('toasts.updated.occasion'));
-        exitScreen();
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        updateOccasionInStore(existingOccasion.id, existingOccasion as Partial<Occasion>);
-        setSaving(false);
-        Alert.alert(t('addOccasion.error.save'), errMsg || t('addOccasion.error.saveMessage'));
-      }
-      return;
-    }
-
-    const data: Omit<Occasion, 'id' | 'createdAt' | 'updatedAt'> = {
-      userId: currentUser.uid,
-      ...details,
-      ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
-    };
-
-    const tempId = `temp-${Date.now()}`;
-    const optimistic: Occasion = {
-      ...data,
-      id: tempId,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    addOccasionToStore(optimistic);
-
-    try {
-      await createOccasion(data);
-      removeOccasionFromStore(tempId);
-      showToast(t('toasts.created.occasion'));
-      exitScreen();
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      removeOccasionFromStore(tempId);
-      setSaving(false);
-      Alert.alert(t('addOccasion.error.save'), errMsg || t('addOccasion.error.saveMessage'));
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Step renderers
-  // ---------------------------------------------------------------------------
-
-  type OccasionChoice = {
-    type: OccasionType;
-    icon: React.ComponentProps<typeof Ionicons>['name'];
-    label: string;
-  };
-
-  function renderTypeStep() {
-    const choices: OccasionChoice[] = [
-      { type: 'birthday', icon: 'gift-outline', label: t('occasions.types.birthday') },
-      { type: 'anniversary', icon: 'heart-outline', label: t('occasions.types.anniversary') },
-      { type: 'yahrzeit', icon: 'flame-outline', label: t('occasions.types.yahrzeit') },
-      { type: 'other', icon: 'star-outline', label: t('occasions.types.other') },
-    ];
-
-    return (
-      <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent}>
-        <Text style={styles.stepTitle}>{t('addOccasion.step.type')}</Text>
-        <View style={styles.choiceCards}>
-          {choices.map((c) => {
-            const selected = occasionType === c.type;
-            return (
-              <Pressable
-                key={c.type}
-                style={[styles.choiceCard, selected && styles.choiceCardSelected]}
-                onPress={() => setOccasionType(c.type)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-              >
-                <View style={[styles.choiceCardIcon, selected && styles.choiceCardIconSelected]}>
-                  <Ionicons name={c.icon} size={24} color={selected ? colors.primary : colors.textSecondary} />
-                </View>
-                <Text style={[styles.choiceCardLabel, selected && styles.choiceCardLabelSelected]}>
-                  {c.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </ScrollView>
+  function handleSave() {
+    if (!eventDate) return;
+    const store = useOccasionsStore.getState();
+    void save(() =>
+      saveItem<Occasion>({
+        existing,
+        details: {
+          type,
+          name: name.trim(),
+          eventDate,
+          afterSunset,
+          useHebrewDate,
+          customLabel: isOther ? customLabel.trim() : undefined,
+          nameNote: nameNote.trim() || undefined,
+          hebrewDateStr: hebrewDateText || undefined,
+          hebrewDay: hebrewDate?.getDate(),
+          hebrewMonth: hebrewDate?.getMonth(),
+          adarCustom: asksAdarCustom ? adarCustom : undefined,
+          notes: notes.trim() || undefined,
+        },
+        store: { add: store.addOccasion, update: store.updateOccasion, remove: store.removeOccasion },
+        create: createOccasion,
+        update: updateOccasion,
+      }),
     );
   }
 
-  function renderNameStep() {
-    return (
-      <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.stepTitle}>{t('addOccasion.step.name')}</Text>
-        <TextInput
-          style={styles.nameInput}
-          placeholder={t('addOccasion.namePlaceholder')}
-          placeholderTextColor={colors.textTertiary}
-          value={name}
-          onChangeText={setName}
-          autoFocus
-          autoCapitalize="words"
-          returnKeyType="next"
-        />
-        <Text style={styles.nameNoteLabel}>{`${t('addOccasion.nameNote.label')} (${t('addOccasion.nameNote.optional')})`}</Text>
-        <TextInput
-          style={styles.nameNoteInput}
-          placeholder={t('addOccasion.nameNote.placeholder')}
-          placeholderTextColor={colors.textTertiary}
-          value={nameNote}
-          onChangeText={setNameNote}
-          autoCapitalize="sentences"
-          returnKeyType="done"
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderLabelStep() {
-    return (
-      <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.stepTitle}>{t('addOccasion.step.label')}</Text>
-        <TextInput
-          style={styles.nameInput}
-          placeholder={t('addOccasion.customLabelPlaceholder')}
-          placeholderTextColor={colors.textTertiary}
-          value={customLabel}
-          onChangeText={setCustomLabel}
-          autoFocus
-          autoCapitalize="sentences"
-          returnKeyType="done"
-        />
-      </ScrollView>
-    );
-  }
+  const noteLabel = t('common.optional', { label: t('addOccasion.nameNote.label') });
+  const secondary = [styles.text, { color: colors.textSecondary }];
 
   function renderDateStep() {
     return (
-      <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.stepTitle}>{t('addOccasion.step.date')}</Text>
-        <View style={styles.calendarChoice}>
-          <ChoiceChips<'gregorian' | 'hebrew'>
+      <FormStep title={t('addOccasion.step.date')}>
+        <View style={styles.calendar}>
+          <ChoiceChips<Calendar>
+            label={t('addOccasion.step.date')}
             options={[
               { value: 'gregorian', label: t('addOccasion.calendarGregorian') },
               { value: 'hebrew', label: t('addOccasion.calendarHebrew') },
@@ -578,176 +154,155 @@ function AddOccasionForm() {
         {calendar === 'hebrew' ? (
           <>
             <HebrewDatePicker value={hebrewFields} onChange={changeHebrewDate} />
-            {dateComplete && (
-              <Text style={styles.gregorianEquivalent}>
+            {dateAnswered && eventDate && (
+              <Text style={[secondary, styles.gregorian]}>
                 {t('addOccasion.hebrewInput.gregorian', { date: formatDate(eventDate, dateFormat) })}
               </Text>
             )}
           </>
         ) : (
           <>
-            <Text style={styles.stepSub}>{formatDate(eventDate, dateFormat)}</Text>
-            <StepDatePicker
-              value={eventDate}
-              onChange={changeGregorianDate}
-              isActive={currentStepId === 'date'}
-              // The calendar choice comes first; don't cover it with the system dialog
-              autoOpenOnAndroid={false}
-              maximumDate={new Date()}
-            />
-
-            <View style={styles.toggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' }}>
-                  {t('addOccasion.useHebrewDate')}
-                </Text>
-              </View>
-              <AppSwitch value={remindByHebrewDate} onValueChange={setRemindByHebrewDate} />
-            </View>
-
+            <StepDatePicker value={eventDate} onChange={setEventDate} label={t('addOccasion.step.date')} maximumDate={new Date()} />
+            <FormSwitch label={t('addOccasion.useHebrewDate')} value={remindByHebrewDate} onChange={setRemindByHebrewDate} />
             {remindByHebrewDate && (
-              <>
-                <View style={styles.separator} />
-                <View style={styles.toggleRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' }}>
-                      {t('addOccasion.afterSunset')}
-                    </Text>
-                  </View>
-                  <AppSwitch value={afterSunset} onValueChange={setAfterSunset} />
-                </View>
-
-                {hebrewDateDisplay && (
-                  <View style={styles.hebrewDateBadge}>
-                    <Text style={styles.hebrewDateLabel}>{t('addOccasion.hebrewDateConfirm')}</Text>
-                    <Text style={styles.hebrewDateValue}>{hebrewDateDisplay}</Text>
-                  </View>
-                )}
-              </>
+              <FormSwitch label={t('addOccasion.afterSunset')} value={afterSunset} onChange={setAfterSunset} />
+            )}
+            {!!hebrewDateText && (
+              <View style={[styles.hebrewDate, { backgroundColor: colors.primarySurface }]}>
+                <Text style={[styles.text, { color: colors.textSecondary }]}>{t('addOccasion.hebrewDateConfirm')}</Text>
+                <Text style={[styles.hebrewDateText, { color: colors.primary }]}>{hebrewDateText}</Text>
+              </View>
             )}
           </>
         )}
 
-        {dateComplete && asksAdarCustom && (
-          <View style={styles.adarCustom}>
-            <Text style={styles.adarCustomTitle}>{t('addOccasion.adar.title')}</Text>
+        {asksAdarCustom && (
+          <>
+            <FieldLabel>{t('addOccasion.adar.title')}</FieldLabel>
             <ChoiceChips<AdarCustom>
+              label={t('addOccasion.adar.title')}
               options={(['first', 'second', 'both'] as const).map((value) => ({ value, label: t(`occasions.adar.${value}`) }))}
               selected={adarCustom}
               onSelect={setAdarCustom}
             />
-            <Text style={styles.adarCustomNote}>{t('addOccasion.adar.note')}</Text>
-          </View>
+            <Text style={[secondary, styles.adarNote]}>{t('addOccasion.adar.note')}</Text>
+          </>
         )}
-      </ScrollView>
+      </FormStep>
     );
   }
 
-  function renderSummaryStep() {
-    const typeLabel = t(`occasions.types.${occasionType}`);
-    return (
-      <ScrollView ref={summaryScrollRef} style={styles.stepScroll} contentContainerStyle={styles.stepContent}>
-        <Text style={styles.stepTitle}>{t('addOccasion.step.summary')}</Text>
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addOccasion.summary.type')}</Text>
-            <Text style={styles.summaryValue}>{typeLabel}</Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addOccasion.summary.name')}</Text>
-            <Text style={styles.summaryValue}>
-              {name}{nameNote ? ` (${nameNote})` : ''}{occasionType === 'other' && customLabel ? ` — ${customLabel}` : ''}
-            </Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{t('addOccasion.summary.date')}</Text>
-            <Text style={styles.summaryValue}>{formatDate(eventDate, dateFormat)}</Text>
-          </View>
-          <View style={[styles.summaryRow, styles.summaryRowLast]}>
-            <Text style={styles.summaryLabel}>{t('addOccasion.summary.reminder')}</Text>
-            <Text style={styles.summaryValue}>
-              {useHebrewDate && hebrewDateDisplay
-                ? t('addOccasion.summary.hebrewReminder', { date: hebrewDateDisplay })
-                : t('addOccasion.summary.gregorianReminder')}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.notesLabel}>{t('addOccasion.summary.notes')}</Text>
-        <TextInput
-          style={styles.notesInput}
-          placeholder={t('addOccasion.notesPlaceholder')}
-          placeholderTextColor={colors.textTertiary}
-          multiline
-          value={notes}
-          onChangeText={setNotes}
-          returnKeyType="done"
-          onFocus={() => {
-            const sub = Keyboard.addListener('keyboardDidShow', () => {
-              summaryScrollRef.current?.scrollToEnd({ animated: true });
-              sub.remove();
-            });
-          }}
-        />
-      </ScrollView>
-    );
-  }
-
-  function renderCurrentStep() {
-    switch (currentStepId) {
-      case 'type': return renderTypeStep();
-      case 'name': return renderNameStep();
-      case 'label': return renderLabelStep();
-      case 'date': return renderDateStep();
-      case 'summary': return renderSummaryStep();
+  function renderStep() {
+    switch (form.step) {
+      case 'type':
+        return (
+          <FormStep title={t('addOccasion.step.type')}>
+            <ChoiceCards
+              label={t('addOccasion.step.type')}
+              options={OCCASION_TYPES.map((value) => ({ value, title: t(`occasions.types.${value}`), icon: OCCASION_TYPE_ICONS[value] }))}
+              selected={type}
+              onSelect={chooseType}
+            />
+          </FormStep>
+        );
+      case 'label':
+        return (
+          <FormStep title={t('addOccasion.step.label')}>
+            <FormField
+              value={customLabel}
+              onChangeText={setCustomLabel}
+              label={t('addOccasion.step.label')}
+              placeholder={t('addOccasion.customLabelPlaceholder')}
+              autoFocus
+              autoCapitalize="sentences"
+              returnKeyType="next"
+              onSubmitEditing={hasLabel ? form.goNext : undefined}
+            />
+          </FormStep>
+        );
+      case 'name':
+        return (
+          <FormStep title={t('addOccasion.step.name')}>
+            <FormField
+              value={name}
+              onChangeText={setName}
+              label={t('addOccasion.step.name')}
+              placeholder={t('addOccasion.namePlaceholder')}
+              autoFocus
+              autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={hasName ? form.goNext : undefined}
+            />
+            <FieldLabel>{noteLabel}</FieldLabel>
+            <FormField
+              value={nameNote}
+              onChangeText={setNameNote}
+              label={noteLabel}
+              placeholder={t('addOccasion.nameNote.placeholder')}
+              autoCapitalize="sentences"
+              returnKeyType="done"
+            />
+          </FormStep>
+        );
+      case 'date':
+        return renderDateStep();
+      case 'summary': {
+        const editDate = () => form.openStep('date');
+        return (
+          <SummaryStep
+            title={t('addOccasion.step.summary')}
+            rows={[
+              {
+                label: t('addOccasion.summary.type'),
+                value: t(`occasions.types.${type}`),
+                icon: OCCASION_TYPE_ICONS[type],
+                onEdit: () => form.openStep('type'),
+              },
+              isOther
+                ? { label: t('addOccasion.step.label'), value: customLabel.trim(), onEdit: () => form.openStep('label') }
+                : null,
+              {
+                label: t('addOccasion.summary.name'),
+                value: hasName && nameNote.trim() ? `${name.trim()} (${nameNote.trim()})` : name.trim(),
+                onEdit: () => form.openStep('name'),
+              },
+              { label: t('addOccasion.summary.date'), value: dateAnswered && eventDate ? formatDate(eventDate, dateFormat) : '', onEdit: editDate },
+              dateAnswered
+                ? {
+                    label: t('addOccasion.summary.reminder'),
+                    value: hebrewDateText
+                      ? t('addOccasion.summary.hebrewReminder', { date: hebrewDateText })
+                      : t('addOccasion.summary.gregorianReminder'),
+                    onEdit: editDate,
+                  }
+                : null,
+            ]}
+            notes={{ placeholder: t('addOccasion.notesPlaceholder'), value: notes, onChange: setNotes }}
+          />
+        );
+      }
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // Footer button
-  // ---------------------------------------------------------------------------
-
-  function renderFooterButton() {
-
-    if (currentStepId === 'summary') {
-      return (
-        <TouchableOpacity style={styles.continueBtn} onPress={handleSave} disabled={saving} accessibilityRole="button">
-          {saving
-            ? <ActivityIndicator color="#FFFFFF" />
-            : <Text style={styles.continueBtnText}>{t('addOccasion.save')}</Text>}
-        </TouchableOpacity>
-      );
-    }
-
-    return (
-      <TouchableOpacity
-        style={[styles.continueBtn, !canContinue && styles.continueBtnDisabled]}
-        onPress={handleContinue}
-        disabled={!canContinue}
-        activeOpacity={canContinue ? 0.8 : 1}
-        accessibilityRole="button"
-      >
-        <Text style={styles.continueBtnText}>{t('addOccasion.continue')}</Text>
-      </TouchableOpacity>
-    );
-  }
-
-  const headerTitle = isEditing ? t('addOccasion.titleEdit') : t('addOccasion.title');
 
   return (
     <StepFormScreen
-      title={headerTitle}
-      onBack={goBack}
-      isFirstStep={currentStepIndex === 0}
-      totalSteps={steps.length}
-      currentStepIndex={currentStepIndex}
-      fadeAnim={fadeAnim}
-      slideAnim={slideAnim}
-      footerButton={renderFooterButton()}
-      onSave={isEditing && formComplete ? handleSave : undefined}
-      isSaving={saving}
+      title={t(existing ? 'addOccasion.titleEdit' : 'addOccasion.title')}
+      form={form}
+      canContinue={answered[form.step]}
+      saveLabel={t('common.save')}
+      onSave={handleSave}
+      saving={saving}
     >
-      {renderCurrentStep()}
+      {renderStep()}
     </StepFormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  calendar: { marginBottom: 20 },
+  text: { fontSize: 14, lineHeight: 20, ...textStart },
+  gregorian: { marginTop: 14 },
+  hebrewDate: { marginTop: 12, padding: 16, borderRadius: 14, gap: 4 },
+  hebrewDateText: { fontSize: 20, fontWeight: '700', ...textStart },
+  adarNote: { marginTop: 10 },
+});

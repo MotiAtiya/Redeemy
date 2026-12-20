@@ -2,33 +2,37 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppTheme } from '@/hooks/useAppTheme';
 
 interface Props<T extends string | number> {
+  /** The question, for screen readers. */
+  label: string;
   options: { value: T; label: string }[];
-  selected: T;
+  selected: T | null;
   onSelect: (value: T) => void;
+  /** Chips as wide as their text, over as many lines as needed. Otherwise they share one line. */
+  wrap?: boolean;
 }
 
-/** A row of short options, one of them chosen. */
-export function ChoiceChips<T extends string | number>({ options, selected, onSelect }: Props<T>) {
+/** Short options, one of them chosen. */
+export function ChoiceChips<T extends string | number>({ label, options, selected, onSelect, wrap = false }: Props<T>) {
   const colors = useAppTheme();
   return (
-    <View style={styles.row} accessibilityRole="radiogroup">
-      {options.map(({ value, label }) => {
-        const isSelected = value === selected;
+    <View style={[styles.row, wrap && styles.wrap]} accessibilityRole="radiogroup" aria-label={label}>
+      {options.map((option) => {
+        const isSelected = option.value === selected;
         return (
           <TouchableOpacity
-            key={value}
+            key={option.value}
             style={[
               styles.chip,
-              {
-                borderColor: isSelected ? colors.primary : colors.separator,
-                backgroundColor: isSelected ? colors.primary : colors.background,
-              },
+              !wrap && styles.shared,
+              isSelected
+                ? { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySurface }
+                : { margin: 1, borderColor: colors.border, backgroundColor: colors.surface },
             ]}
-            onPress={() => onSelect(value)}
+            onPress={() => onSelect(option.value)}
             accessibilityRole="radio"
             aria-checked={isSelected}
           >
-            <Text style={[styles.text, { color: isSelected ? '#FFFFFF' : colors.textSecondary }]}>{label}</Text>
+            <Text style={[styles.text, { color: isSelected ? colors.primary : colors.textPrimary }]}>{option.label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -37,14 +41,17 @@ export function ChoiceChips<T extends string | number>({ options, selected, onSe
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8 },
+  row: { flexDirection: 'row', gap: 6 },
+  wrap: { flexWrap: 'wrap' },
   chip: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+    minHeight: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
+  shared: { flex: 1, paddingHorizontal: 6 },
   text: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
 });

@@ -1,63 +1,46 @@
 import type { ComponentProps } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 
-type IoniconsName = ComponentProps<typeof Ionicons>['name'];
-
-interface CategoryItem {
-  id: string;
-  icon: IoniconsName;
-}
-
 interface Props {
-  categories: CategoryItem[];
+  categories: { id: string; icon: ComponentProps<typeof Ionicons>['name'] }[];
   selected: string;
   onSelect: (id: string) => void;
-  /** Returns display label for a given category id */
   labelFor: (id: string) => string;
 }
 
-/**
- * Reusable 3-column category grid used in add-credit, add-warranty, add-subscription.
- */
+/** A grid of categories, one of them chosen. */
 export function CategorySelector({ categories, selected, onSelect, labelFor }: Props) {
   const colors = useAppTheme();
-
+  const { t } = useTranslation();
   return (
-    <View style={styles.grid}>
-      {categories.map((cat) => {
-        const isSelected = cat.id === selected;
+    <View style={styles.grid} accessibilityRole="radiogroup" aria-label={t('common.category')}>
+      {categories.map(({ id, icon }) => {
+        const isSelected = id === selected;
         return (
-          <Pressable
-            key={cat.id}
-            style={[
-              styles.cell,
-              { borderColor: colors.separator, backgroundColor: colors.background },
-              isSelected && { borderColor: colors.primary, backgroundColor: colors.primarySurface },
-            ]}
-            onPress={() => onSelect(cat.id)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: isSelected }}
-          >
-            <View style={styles.cellInner}>
-              <Ionicons
-                name={cat.icon}
-                size={26}
-                color={isSelected ? colors.primary : colors.textSecondary}
-              />
+          <View key={id} style={styles.cell}>
+            <Pressable
+              style={[
+                styles.card,
+                isSelected
+                  ? { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySurface }
+                  : { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+              ]}
+              onPress={() => onSelect(id)}
+              accessibilityRole="radio"
+              aria-checked={isSelected}
+            >
+              <Ionicons name={icon} size={26} color={isSelected ? colors.primary : colors.textSecondary} />
               <Text
-                style={[
-                  styles.label,
-                  { color: colors.textSecondary },
-                  isSelected && { color: colors.primary, fontWeight: '700' },
-                ]}
+                style={[styles.label, { color: isSelected ? colors.primary : colors.textPrimary }, isSelected && styles.labelSelected]}
                 numberOfLines={2}
               >
-                {labelFor(cat.id)}
+                {labelFor(id)}
               </Text>
-            </View>
-          </Pressable>
+            </Pressable>
+          </View>
         );
       })}
     </View>
@@ -65,21 +48,9 @@ export function CategorySelector({ categories, selected, onSelect, labelFor }: P
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  cell: {
-    width: '30%',
-    aspectRatio: 1,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  cellInner: { alignItems: 'center', gap: 6 },
-  label: {
-    fontSize: 11,
-    fontWeight: '500',
-    textAlign: 'center',
-    paddingHorizontal: 4,
-  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -5 },
+  cell: { width: `${100 / 3}%`, padding: 5 },
+  card: { height: 96, borderRadius: 14, justifyContent: 'center', alignItems: 'center', gap: 6, padding: 4 },
+  label: { fontSize: 12, fontWeight: '500', textAlign: 'center' },
+  labelSelected: { fontWeight: '700' },
 });

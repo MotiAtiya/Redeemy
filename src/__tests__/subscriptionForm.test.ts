@@ -69,6 +69,11 @@ it('keeps a billing day of 31 when edited in a shorter month', () => {
   expect(save({ nextCharge: day(2026, 7, 5) }, sub).billingDayOfMonth).toBe(5);
 });
 
+it('saving an ended subscription again brings it back', () => {
+  const ended = { ...save(), status: 'cancelled', cancelledAt: day(2026, 1, 1), expiredAt: day(2026, 1, 1) } as Subscription;
+  expect(resave(ended)).toMatchObject({ status: 'active', cancelledAt: undefined, expiredAt: undefined });
+});
+
 it('an edit does not confirm an overdue manual renewal', () => {
   const sub = { ...save({ billing: 'annual', term: 'fixed' }), nextBillingDate: day(2026, 6, 1) };
   expect(resave(sub).nextBillingDate).toEqual(day(2026, 6, 1));

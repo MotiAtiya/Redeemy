@@ -1,255 +1,77 @@
-import { useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { CreditCard } from '@/components/redeemy/CreditCard';
-import { SearchBar } from '@/components/redeemy/SearchBar';
-import { EmptyState } from '@/components/redeemy/EmptyState';
-import { sortCreditsHome, filterActiveCredits, type HomeSortKey } from '@/lib/creditUtils';
-import { useCreditsStore } from '@/stores/creditsStore';
+import { IconButton } from '@/components/redeemy/IconButton';
+import { ListScreen } from '@/components/redeemy/ListScreen';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useListFilter } from '@/hooks/useListFilter';
+import { filterActiveCredits, sortCreditsHome, type HomeSortKey } from '@/lib/creditUtils';
+import { useCreditsStore } from '@/stores/creditsStore';
 import { CreditStatus } from '@/types/creditTypes';
-import type { AppColors } from '@/constants/colors';
-
-type SortKey = HomeSortKey;
-
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 12,
-    },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    title: { fontSize: 28, fontWeight: '700', color: colors.textPrimary },
-    sortMenu: {
-      position: 'absolute',
-      top: 56,
-      end: 16,
-      backgroundColor: colors.surfaceElevated,
-      borderRadius: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 8,
-      elevation: 6,
-      zIndex: 10,
-      minWidth: 160,
-      overflow: 'hidden',
-    },
-    sortOption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-    },
-    sortOptionActive: { backgroundColor: colors.background },
-    sortOptionText: { fontSize: 14, color: colors.textPrimary },
-    sortOptionTextActive: { color: colors.primary, fontWeight: '600' },
-    filterChips: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
-    filterChip: {
-      paddingVertical: 6,
-      paddingHorizontal: 14,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      backgroundColor: colors.surface,
-      alignSelf: 'flex-start',
-    },
-    filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    filterChipText: { fontSize: 13, color: colors.textSecondary },
-    filterChipTextActive: { color: '#FFFFFF', fontWeight: '600' },
-    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    creditsList: { flex: 1 },
-    listContent: { paddingTop: 4, paddingBottom: 100 },
-    listContentEmpty: { flex: 1 },
-    fab: {
-      position: 'absolute',
-      bottom: 28,
-      end: 20,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: colors.primary,
-      justifyContent: 'center',
-      alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-  });
-}
 
 export default function CreditsScreen() {
   const router = useRouter();
   const colors = useAppTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
-
-  const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-    { key: 'expiration', label: t('credits.sort.expiration') },
-    { key: 'amount',     label: t('credits.sort.amount')     },
-    { key: 'storeName',  label: t('credits.sort.storeAZ')    },
-    { key: 'createdAt',  label: t('credits.sort.recent')     },
-  ];
-
   const credits = useCreditsStore((s) => s.credits);
   const isLoading = useCreditsStore((s) => s.isLoading);
   const searchQuery = useCreditsStore((s) => s.searchQuery);
   const setSearchQuery = useCreditsStore((s) => s.setSearchQuery);
+  const [sortKey, setSortKey] = useState<HomeSortKey>('expiration');
 
-  const [sortKey, setSortKey] = useState<SortKey>('expiration');
-  const [showSortMenu, setShowSortMenu] = useState(false);
-
-  const availableCategories = useMemo(
+  const categories = useMemo(
     () => [...new Set(credits.filter((c) => c.status === CreditStatus.ACTIVE).map((c) => c.category))],
-    [credits]
+    [credits],
   );
-  const [selectedCategory, toggleCategory] = useListFilter(availableCategories);
-
-  const filteredCredits = useMemo(
-    () => sortCreditsHome(filterActiveCredits(credits, searchQuery, selectedCategory), sortKey),
-    [credits, searchQuery, sortKey, selectedCategory]
+  const [category, toggleCategory] = useListFilter(categories);
+  const items = useMemo(
+    () => sortCreditsHome(filterActiveCredits(credits, searchQuery, category), sortKey),
+    [credits, searchQuery, category, sortKey],
   );
-
-  function openAddCredit() { router.push('/add-credit'); }
-
-  const hasActiveCredits = useMemo(
-    () => credits.some((c) => c.status === CreditStatus.ACTIVE),
-    [credits]
-  );
-
-  function renderEmpty() {
-    if (isLoading) return null;
-    if (hasActiveCredits) {
-      return (
-        <EmptyState
-          icon="search-outline"
-          iconSize={48}
-          title={t('credits.noResults')}
-        />
-      );
-    }
-    return (
-      <EmptyState
-        icon="wallet-outline"
-        title={t('credits.empty.title')}
-        subtitle={t('credits.empty.subtitle')}
-        actionLabel={t('credits.empty.action')}
-        onAction={openAddCredit}
-      />
-    );
-  }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View>
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{t('credits.title')}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-            <TouchableOpacity onPress={() => router.push('/stores')}>
-              <Ionicons name="storefront-outline" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setShowSortMenu((s) => !s)}>
-              <Ionicons name="swap-vertical-outline" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {showSortMenu && (
-          <View style={styles.sortMenu}>
-            {SORT_OPTIONS.map((opt) => (
-              <TouchableOpacity
-                key={opt.key}
-                style={[styles.sortOption, sortKey === opt.key && styles.sortOptionActive]}
-                onPress={() => { setSortKey(opt.key); setShowSortMenu(false); }}
-              >
-                <Text style={[styles.sortOptionText, sortKey === opt.key && styles.sortOptionTextActive]}>
-                  {opt.label}
-                </Text>
-                {sortKey === opt.key && (
-                  <Ionicons name="checkmark" size={16} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder={t('credits.search')} />
-
-        {availableCategories.length > 1 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterChips}
-          >
-            {[null, ...availableCategories].map((item) => {
-              const isActive = item === selectedCategory;
-              return (
-                <TouchableOpacity
-                  key={item ?? 'all'}
-                  style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => toggleCategory(item)}
-                >
-                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                    {item != null ? t('category.' + item) : t('credits.filter.all')}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-      </View>
-
-      {isLoading && credits.length === 0 && (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      )}
-
-      <FlatList
-        data={filteredCredits}
-        keyExtractor={(item) => item.id}
-        style={styles.creditsList}
-        renderItem={({ item }) => (
-          <CreditCard credit={item} onPress={() => router.push(`/credit/${item.id}`)} />
-        )}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={[
-          styles.listContent,
-          filteredCredits.length === 0 && styles.listContentEmpty,
-        ]}
-        showsVerticalScrollIndicator={false}
-      />
-
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={openAddCredit}
-        accessibilityRole="button"
-        accessibilityLabel={t('credits.empty.action')}
-      >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </TouchableOpacity>
-    </SafeAreaView>
+    <ListScreen
+      title={t('credits.title')}
+      headerAction={
+        <IconButton
+          icon="storefront-outline"
+          label={t('stores.title')}
+          size={22}
+          color={colors.textSecondary}
+          onPress={() => router.push('/stores')}
+        />
+      }
+      sort={{
+        options: [
+          { key: 'expiration', label: t('credits.sort.expiration') },
+          { key: 'amount', label: t('credits.sort.amount') },
+          { key: 'storeName', label: t('credits.sort.storeAZ') },
+          { key: 'createdAt', label: t('credits.sort.recent') },
+        ],
+        selected: sortKey,
+        onSelect: setSortKey,
+      }}
+      search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t('credits.search') }}
+      filter={{
+        values: categories,
+        selected: category,
+        toggle: toggleCategory,
+        labelFor: (id) => t('category.' + id),
+        allLabel: t('credits.filter.all'),
+      }}
+      items={items}
+      renderItem={(credit) => <CreditCard credit={credit} onPress={() => router.push(`/credit/${credit.id}`)} />}
+      isLoading={isLoading}
+      hasItems={categories.length > 0}
+      noResults={t('credits.noResults')}
+      empty={{
+        icon: 'wallet-outline',
+        title: t('credits.empty.title'),
+        subtitle: t('credits.empty.subtitle'),
+        action: t('credits.empty.action'),
+      }}
+      onAdd={() => router.push('/add-credit')}
+    />
   );
 }

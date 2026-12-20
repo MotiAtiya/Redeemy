@@ -1,32 +1,28 @@
 import type { ReactNode } from 'react';
-import { TouchableOpacity, View, StyleSheet } from 'react-native';
-import { useAppTheme } from '@/hooks/useAppTheme';
+import { TouchableOpacity, StyleSheet } from 'react-native';
+import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 
 interface Props {
   onPress: () => void;
-  dimmed?: boolean;
-  accessibilityLabel?: string;
+  /** Everything the card shows: a label replaces the content for screen readers. */
+  accessibilityLabel: string;
   children: ReactNode;
 }
 
-/**
- * Shared card shell used by CreditCard, WarrantyCard, and SubscriptionCard.
- * Provides the shadow/border/margin container and optional dimmed state.
- */
-export function BaseCard({ onPress, dimmed = false, accessibilityLabel, children }: Props) {
+/** The shell of a card in a list. */
+export function BaseCard({ onPress, accessibilityLabel, children }: Props) {
   const colors = useAppTheme();
-
+  const isDark = useIsDark();
   return (
     <TouchableOpacity
-      style={[styles.card, { backgroundColor: colors.surface }, dimmed && styles.cardDimmed]}
+      // Shadows don't show on a dark page, so the edge is drawn there
+      style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.separator : 'transparent' }]}
       onPress={onPress}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <View style={styles.content}>
-        {children}
-      </View>
+      {children}
     </TouchableOpacity>
   );
 }
@@ -34,6 +30,7 @@ export function BaseCard({ onPress, dimmed = false, accessibilityLabel, children
 const styles = StyleSheet.create({
   card: {
     borderRadius: 14,
+    borderWidth: 1,
     marginHorizontal: 16,
     marginBottom: 10,
     shadowColor: '#000',
@@ -41,12 +38,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 4,
     elevation: 2,
-  },
-  cardDimmed: { opacity: 0.75 },
-  content: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 13,
     gap: 12,
+    minHeight: 84,
   },
 });

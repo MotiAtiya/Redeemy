@@ -13,9 +13,9 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   onSelectSuggestion?: (storeName: string) => void;
-  hasError?: boolean;
   autoFocus?: boolean;
   storeList?: string[];
+  placeholder?: string;
 }
 
 const MAX_SUGGESTIONS = 100;
@@ -40,9 +40,9 @@ export function StoreAutocomplete({
   value,
   onChange,
   onSelectSuggestion,
-  hasError,
   autoFocus,
   storeList,
+  placeholder,
 }: Props) {
   const { t } = useTranslation();
   const credits = useCreditsStore((s) => s.credits);
@@ -81,8 +81,8 @@ export function StoreAutocomplete({
         onChange(item.value);
         onSelectSuggestion?.(item.value);
       }}
-      placeholder={t('addCredit.storeName')}
-      hasError={hasError}
+      placeholder={placeholder ?? t('addCredit.storePlaceholder')}
+      label={t('addCredit.storeName')}
       autoFocus={autoFocus}
       autoCapitalize="words"
     />

@@ -1,286 +1,91 @@
 import { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { ListScreen } from '@/components/redeemy/ListScreen';
 import { SubscriptionCard } from '@/components/redeemy/SubscriptionCard';
-import { SearchBar } from '@/components/redeemy/SearchBar';
-import { EmptyState } from '@/components/redeemy/EmptyState';
-import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
-import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { useListFilter } from '@/hooks/useListFilter';
-import { formatMultiCurrencyTotal } from '@/lib/formatCurrency';
-import { matchesSearch } from '@/lib/search';
-import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
-import { daysUntilBilling, computeMonthlyTotalByCurrency, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
 import { knownSubscriptionCategory } from '@/constants/subscriptionCategories';
-import type { AppColors } from '@/constants/colors';
+import { useListFilter } from '@/hooks/useListFilter';
+import { compareAmounts, formatMultiCurrencyTotal } from '@/lib/formatCurrency';
+import { matchesSearch } from '@/lib/search';
+import { computeMonthlyTotalByCurrency, daysUntilBilling, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
+import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
+import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
+import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
 
-type SortOption = 'billingDate' | 'serviceAZ' | 'amount' | 'recent';
+type SortKey = 'billingDate' | 'serviceAZ' | 'amount' | 'recent';
 
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 4,
-    },
-    title: { fontSize: 28, fontWeight: '700', color: colors.textPrimary },
-    totalAmount: { fontSize: 18, fontWeight: '600', color: colors.primary, paddingHorizontal: 16, marginBottom: 8, alignSelf: 'flex-start' },
-    sortMenu: {
-      position: 'absolute',
-      top: 56,
-      end: 16,
-      backgroundColor: colors.surfaceElevated,
-      borderRadius: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 8,
-      elevation: 6,
-      zIndex: 10,
-      minWidth: 180,
-      overflow: 'hidden',
-    },
-    sortOption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-    },
-    sortOptionActive: { backgroundColor: colors.background },
-    sortOptionText: { fontSize: 14, color: colors.textPrimary },
-    sortOptionTextActive: { color: colors.primary, fontWeight: '600' },
-    filterChips: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
-    filterChip: {
-      paddingVertical: 6,
-      paddingHorizontal: 14,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      backgroundColor: colors.surface,
-      alignSelf: 'flex-start',
-    },
-    filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    filterChipText: { fontSize: 13, color: colors.textSecondary },
-    filterChipTextActive: { color: '#FFFFFF', fontWeight: '600' },
-    listContent: { paddingTop: 4, paddingBottom: 100 },
-    listContentEmpty: { flex: 1 },
-    fab: {
-      position: 'absolute',
-      bottom: 28,
-      end: 20,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: colors.primary,
-      justifyContent: 'center',
-      alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-  });
-}
-
-function sortSubscriptions(subs: Subscription[], option: SortOption): Subscription[] {
-  return [...subs].sort((a, b) => {
-    switch (option) {
-      case 'billingDate':
-        return daysUntilBilling(a) - daysUntilBilling(b);
-      case 'serviceAZ':
-        return a.serviceName.localeCompare(b.serviceName, 'he');
-      case 'amount':
-        return normalizeToMonthlyAgorot(b) - normalizeToMonthlyAgorot(a);
-      case 'recent':
-        return b.createdAt.getTime() - a.createdAt.getTime();
-    }
-  });
-}
+const COMPARE: Record<SortKey, (a: Subscription, b: Subscription) => number> = {
+  // A free subscription is never charged, so it has no date to sort by
+  billingDate: (a, b) => Number(a.isFree) - Number(b.isFree) || daysUntilBilling(a) - daysUntilBilling(b),
+  serviceAZ: (a, b) => a.serviceName.localeCompare(b.serviceName, 'he'),
+  amount: (a, b) =>
+    compareAmounts(
+      { amount: normalizeToMonthlyAgorot(a), currency: a.currency },
+      { amount: normalizeToMonthlyAgorot(b), currency: b.currency },
+    ),
+  recent: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+};
 
 export default function SubscriptionsScreen() {
   const router = useRouter();
-  const colors = useAppTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
-
-  const currencySymbols = CURRENCY_SYMBOLS;
-
   const subscriptions = useSubscriptionsStore((s) => s.subscriptions);
   const isLoading = useSubscriptionsStore((s) => s.isLoading);
-
-  const [sortOption, setSortOption] = useState<SortOption>('billingDate');
-  const [showSortMenu, setShowSortMenu] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey>('billingDate');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const SORT_OPTIONS: { key: SortOption; label: string }[] = [
-    { key: 'billingDate', label: t('subscriptions.sort.billingDate') },
-    { key: 'serviceAZ',   label: t('subscriptions.sort.serviceAZ')   },
-    { key: 'amount',      label: t('subscriptions.sort.amount')      },
-    { key: 'recent',      label: t('subscriptions.sort.recent')      },
-  ];
-
-  const activeSubscriptions = useMemo(
-    () => subscriptions.filter((s) => s.status === SubscriptionStatus.ACTIVE),
-    [subscriptions]
+  const active = useMemo(() => subscriptions.filter((s) => s.status === SubscriptionStatus.ACTIVE), [subscriptions]);
+  const categories = useMemo(() => {
+    const ids = [...new Set(active.map((s) => knownSubscriptionCategory(s.category)))];
+    return ids.sort((a, b) => Number(a === 'other') - Number(b === 'other'));
+  }, [active]);
+  const [category, toggleCategory] = useListFilter(categories);
+  const items = useMemo(
+    () => active
+      .filter((s) =>
+        (!category || knownSubscriptionCategory(s.category) === category) &&
+        matchesSearch(searchQuery, [s.serviceName, s.notes]))
+      .sort(COMPARE[sortKey]),
+    [active, searchQuery, category, sortKey],
   );
-
-  const availableCategories = useMemo(() => {
-    const cats = [...new Set(activeSubscriptions.map((s) => knownSubscriptionCategory(s.category)))];
-    return cats.sort((a, b) => {
-      if (a === 'other') return 1;
-      if (b === 'other') return -1;
-      return 0;
-    });
-  }, [activeSubscriptions]);
-  const [selectedCategory, toggleCategory] = useListFilter(availableCategories);
-
-  const monthlyTotalByCurrency = useMemo(
-    () => computeMonthlyTotalByCurrency(activeSubscriptions),
-    [activeSubscriptions]
-  );
-
-  const filtered = useMemo(
-    () => sortSubscriptions(
-      activeSubscriptions.filter((s) =>
-        (!selectedCategory || knownSubscriptionCategory(s.category) === selectedCategory) &&
-        matchesSearch(searchQuery, [s.serviceName, s.notes])
-      ),
-      sortOption
-    ),
-    [activeSubscriptions, searchQuery, selectedCategory, sortOption]
-  );
-
-  const totalFormatted = formatMultiCurrencyTotal(monthlyTotalByCurrency, currencySymbols);
-
-  function renderEmpty() {
-    if (isLoading) return null;
-    if (activeSubscriptions.length > 0) {
-      return (
-        <EmptyState
-          icon="search-outline"
-          iconSize={48}
-          title={t('subscriptions.noResults')}
-        />
-      );
-    }
-    return (
-      <EmptyState
-        icon="repeat-outline"
-        title={t('subscriptions.empty.title')}
-        subtitle={t('subscriptions.empty.subtitle')}
-        actionLabel={t('subscriptions.empty.action')}
-        onAction={() => router.push('/add-subscription')}
-      />
-    );
-  }
+  const total = useMemo(() => formatMultiCurrencyTotal(computeMonthlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View>
-        <View style={styles.header}>
-          <Text style={styles.title}>{t('subscriptions.title')}</Text>
-          <TouchableOpacity onPress={() => setShowSortMenu((s) => !s)}>
-            <Ionicons name="swap-vertical-outline" size={22} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
-
-        {activeSubscriptions.length > 0 && (
-          <Text style={styles.totalAmount}>
-            {totalFormatted
-              ? t('subscriptions.monthlyTotal', { amount: totalFormatted })
-              : t('subscriptions.allFree')}
-          </Text>
-        )}
-
-        {showSortMenu && (
-          <View style={styles.sortMenu}>
-            {SORT_OPTIONS.map((opt) => (
-              <TouchableOpacity
-                key={opt.key}
-                style={[styles.sortOption, sortOption === opt.key && styles.sortOptionActive]}
-                onPress={() => { setSortOption(opt.key); setShowSortMenu(false); }}
-              >
-                <Text style={[styles.sortOptionText, sortOption === opt.key && styles.sortOptionTextActive]}>
-                  {opt.label}
-                </Text>
-                {sortOption === opt.key && (
-                  <Ionicons name="checkmark" size={16} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder={t('subscriptions.search')} />
-
-        {availableCategories.length > 1 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterChips}
-          >
-            {[null, ...availableCategories].map((item) => {
-              const isActive = item === selectedCategory;
-              return (
-                <TouchableOpacity
-                  key={item ?? 'all'}
-                  style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => toggleCategory(item)}
-                >
-                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                    {item ? t('subscriptions.category.' + item) : t('subscriptions.filter.all')}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-      </View>
-
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <SubscriptionCard
-            subscription={item}
-            onPress={() =>
-              router.push({ pathname: '/subscription/[id]', params: { id: item.id } })
-            }
-          />
-        )}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={[
-          styles.listContent,
-          filtered.length === 0 && styles.listContentEmpty,
-        ]}
-        showsVerticalScrollIndicator={false}
-      />
-
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => router.push('/add-subscription')}
-        accessibilityRole="button"
-        accessibilityLabel={t('subscriptions.empty.action')}
-      >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </TouchableOpacity>
-    </SafeAreaView>
+    <ListScreen
+      title={t('subscriptions.title')}
+      subtitle={active.length === 0
+        ? undefined
+        : total ? t('subscriptions.monthlyTotal', { amount: total }) : t('subscriptions.allFree')}
+      sort={{
+        options: [
+          { key: 'billingDate', label: t('subscriptions.sort.billingDate') },
+          { key: 'serviceAZ', label: t('subscriptions.sort.serviceAZ') },
+          { key: 'amount', label: t('subscriptions.sort.amount') },
+          { key: 'recent', label: t('subscriptions.sort.recent') },
+        ],
+        selected: sortKey,
+        onSelect: setSortKey,
+      }}
+      search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t('subscriptions.search') }}
+      filter={{
+        values: categories,
+        selected: category,
+        toggle: toggleCategory,
+        labelFor: (id) => t('subscriptions.category.' + id),
+        allLabel: t('subscriptions.filter.all'),
+      }}
+      items={items}
+      renderItem={(sub) => <SubscriptionCard subscription={sub} onPress={() => router.push(`/subscription/${sub.id}`)} />}
+      isLoading={isLoading}
+      hasItems={active.length > 0}
+      noResults={t('subscriptions.noResults')}
+      empty={{
+        icon: 'repeat-outline',
+        title: t('subscriptions.empty.title'),
+        subtitle: t('subscriptions.empty.subtitle'),
+        action: t('subscriptions.empty.action'),
+      }}
+      onAdd={() => router.push('/add-subscription')}
+    />
   );
 }

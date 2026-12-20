@@ -61,14 +61,13 @@ export function AlertHost() {
   }
 
   return (
-    <Modal key={id} visible transparent animationType="fade" onRequestClose={cancel}>
+    <Modal key={id} visible transparent animationType="fade" onRequestClose={cancel} aria-label={title}>
       <View style={styles.center}>
-        <TouchableOpacity
+        {/* A plain View: the dialog moves focus to the first thing that can be focused, and that should be a button */}
+        <View
           style={[StyleSheet.absoluteFill, styles.backdrop]}
-          activeOpacity={1}
-          onPress={cancel}
-          accessible={false}
-          focusable={false}
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={cancel}
         />
         <View
           style={[styles.card, { backgroundColor: colors.surfaceElevated }]}
@@ -82,13 +81,15 @@ export function AlertHost() {
             {ordered.map((button, index) => {
               const isCancel = button.style === 'cancel';
               const isDestructive = button.style === 'destructive';
+              // One way forward stands out; a list of equal choices stays quiet
+              const isMain = !isCancel && !isDestructive && others.length === 1;
               return (
                 <TouchableOpacity
                   key={index}
                   style={[
                     styles.button,
                     sideBySide && styles.buttonHalf,
-                    { backgroundColor: isCancel ? colors.separator : colors.primarySurface },
+                    { backgroundColor: isCancel ? colors.separator : isMain ? colors.primary : colors.primarySurface },
                     isDestructive && { backgroundColor: colors.urgencyRedSurface },
                   ]}
                   onPress={() => press(button)}
@@ -97,8 +98,8 @@ export function AlertHost() {
                   <Text
                     style={[
                       styles.buttonText,
-                      { color: isCancel ? colors.textPrimary : colors.primary },
-                      isDestructive && { color: colors.danger },
+                      { color: isCancel ? colors.textPrimary : isMain ? colors.onPrimary : colors.primary },
+                      isDestructive && { color: colors.urgencyRed },
                     ]}
                   >
                     {button.text}

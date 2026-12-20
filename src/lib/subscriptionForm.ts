@@ -143,7 +143,10 @@ export function subscriptionDetails(
     category: form.category,
     notes: form.notes.trim() || undefined,
     currency: isFree ? undefined : form.currency,
-    status: existing?.status ?? SubscriptionStatus.ACTIVE,
+    // Saving an ended subscription brings it back
+    status: SubscriptionStatus.ACTIVE,
+    cancelledAt: undefined,
+    expiredAt: undefined,
     reminderDays,
 
     isFree,

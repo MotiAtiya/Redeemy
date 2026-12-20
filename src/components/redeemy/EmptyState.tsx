@@ -1,55 +1,35 @@
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import type { AppColors } from '@/constants/colors';
-
-type IoniconName = ComponentProps<typeof Ionicons>['name'];
+import { PrimaryButton } from './PrimaryButton';
 
 interface Props {
-  icon: IoniconName;
-  iconSize?: number;
+  icon: ComponentProps<typeof Ionicons>['name'];
   title: string;
   subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
 }
 
-export function EmptyState({ icon, iconSize = 56, title, subtitle, actionLabel, onAction }: Props) {
+export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: Props) {
   const colors = useAppTheme();
-  const styles = makeStyles(colors);
   return (
     <View style={styles.container}>
-      <Ionicons name={icon} size={iconSize} color={colors.textTertiary} />
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      {actionLabel && onAction ? (
-        <TouchableOpacity style={styles.action} onPress={onAction}>
-          <Text style={styles.actionText}>{actionLabel}</Text>
-        </TouchableOpacity>
-      ) : null}
+      <View style={[styles.circle, { backgroundColor: colors.primarySurface }]}>
+        <Ionicons name={icon} size={32} color={colors.primary} />
+      </View>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+      {!!subtitle && <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
+      {actionLabel && onAction && <PrimaryButton label={actionLabel} onPress={onAction} style={styles.action} />}
     </View>
   );
 }
 
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    container: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 40,
-      gap: 12,
-    },
-    title: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-    subtitle: { fontSize: 14, color: colors.textTertiary, textAlign: 'center', lineHeight: 20 },
-    action: {
-      marginTop: 8,
-      paddingVertical: 12,
-      paddingHorizontal: 24,
-      backgroundColor: colors.primary,
-      borderRadius: 10,
-    },
-    actionText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  });
-}
+const styles = StyleSheet.create({
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40, gap: 12 },
+  circle: { width: 80, height: 80, borderRadius: 40, justifyContent: 'center', alignItems: 'center' },
+  title: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  subtitle: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  action: { marginTop: 8, paddingHorizontal: 28 },
+});

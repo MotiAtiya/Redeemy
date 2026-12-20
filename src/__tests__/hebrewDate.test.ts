@@ -7,7 +7,6 @@ import {
   getNextOccasionDates,
   getOccasionYears,
   toHebrewDate,
-  toHebrewNumerals,
   type OccasionDateFields,
 } from '@/lib/hebrewDate';
 import type { Occasion } from '@/types/occasionTypes';
@@ -45,40 +44,7 @@ function gregorianOccasion(eventDate: Date, type: OccasionDateFields['type'] = '
 afterEach(() => jest.useRealTimers());
 
 // ---------------------------------------------------------------------------
-// toHebrewNumerals
 // ---------------------------------------------------------------------------
-
-describe('toHebrewNumerals', () => {
-  it.each([
-    [1,   'א'],
-    [5,   'ה'],
-    [9,   'ט'],
-    [10,  'י'],
-    [14,  'יד'],
-    [20,  'כ'],
-    [100, 'ק'],
-    [400, 'ת'],
-    [500, 'תק'],
-  ])('converts %i to %s', (num, expected) => {
-    expect(toHebrewNumerals(num)).toBe(expected);
-  });
-
-  it('converts 15 to טו (avoids writing God\'s name)', () => {
-    expect(toHebrewNumerals(15)).toBe('טו');
-  });
-
-  it('converts 16 to טז (avoids writing God\'s name)', () => {
-    expect(toHebrewNumerals(16)).toBe('טז');
-  });
-
-  it('converts 5784 to התשפד', () => {
-    expect(toHebrewNumerals(5784)).toBe('התשפד');
-  });
-
-  it('converts 5785 to התשפה', () => {
-    expect(toHebrewNumerals(5785)).toBe('התשפה');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Conversion
@@ -86,22 +52,22 @@ describe('toHebrewNumerals', () => {
 
 describe('toHebrewDate + formatHebrewDate', () => {
   it.each([
-    ['Passover 5784', day(2024, 4, 23), 'טו בניסן התשפד'],
-    ['Rosh Hashanah 5787', day(2026, 9, 12), 'א בתשרי התשפז'],
-    ['Israeli Declaration of Independence', day(1948, 5, 14), 'ה באייר התשח'],
+    ['Passover 5784', day(2024, 4, 23), 'ט״ו בניסן תשפ״ד'],
+    ['Rosh Hashanah 5787', day(2026, 9, 12), 'א׳ בתשרי תשפ״ז'],
+    ['Israeli Declaration of Independence', day(1948, 5, 14), 'ה׳ באייר תש״ח'],
   ])('%s', (_name, date, expected) => {
     expect(formatHebrewDate(toHebrewDate(date, false))).toBe(expected);
   });
 
   it('moves to the next Hebrew day after sunset (Rabin was murdered on the evening of 4 Nov 1995, 12 Cheshvan)', () => {
-    expect(formatHebrewDate(toHebrewDate(day(1995, 11, 4), true))).toBe('יב בחשוון התשנו');
+    expect(formatHebrewDate(toHebrewDate(day(1995, 11, 4), true))).toBe('י״ב בחשוון תשנ״ו');
   });
 
   it('names Adar by the kind of year', () => {
     const label = (date: Date) => formatHebrewDate(toHebrewDate(date, false));
-    expect(label(day(2025, 3, 14))).toBe('יד באדר התשפה'); // Purim, regular year
-    expect(label(day(2024, 3, 24))).toBe('יד באדר ב׳ התשפד'); // Purim, leap year
-    expect(label(day(2024, 2, 23))).toBe('יד באדר א׳ התשפד'); // Purim Katan
+    expect(label(day(2025, 3, 14))).toBe('י״ד באדר תשפ״ה'); // Purim, regular year
+    expect(label(day(2024, 3, 24))).toBe('י״ד באדר ב׳ תשפ״ד'); // Purim, leap year
+    expect(label(day(2024, 2, 23))).toBe('י״ד באדר א׳ תשפ״ד'); // Purim Katan
   });
 });
 
@@ -171,7 +137,7 @@ describe('Adar occasions', () => {
 
   it('shows the right Adar although the saved text is wrong', () => {
     const saved = { ...hebrewOccasion('birthday', PURIM_5783), hebrewDateStr: 'יד באדר א׳ התשפג' };
-    expect(formatOccasionHebrewDate(saved)).toBe('יד באדר התשפג');
+    expect(formatOccasionHebrewDate(saved)).toBe('י״ד באדר תשפ״ג');
   });
 });
 
@@ -204,7 +170,7 @@ describe('occasions on the 30th', () => {
     const occasion = hebrewOccasion('yahrzeit', ADAR_I_30);
     const first = getNextOccasionDates(occasion, 5).map(text);
     expect(getNextOccasionDates(occasion, 5).map(text)).toEqual(first);
-    expect(formatOccasionHebrewDate(occasion)).toBe('ל באדר א׳ התשפד');
+    expect(formatOccasionHebrewDate(occasion)).toBe('ל׳ באדר א׳ תשפ״ד');
   });
 });
 
@@ -274,7 +240,7 @@ describe('stored data', () => {
       hebrewDay: 14,
       hebrewMonth: 12,
     };
-    expect(formatOccasionHebrewDate(occasion)).toBe('יד באדר התשפג');
+    expect(formatOccasionHebrewDate(occasion)).toBe('י״ד באדר תשפ״ג');
     expect(text(getNextOccasionDate(occasion))).toBe(text(day(2027, 3, 23)));
   });
 
@@ -287,12 +253,12 @@ describe('stored data', () => {
       hebrewDay: 1,
       hebrewMonth: 7,
     };
-    expect(formatOccasionHebrewDate(occasion)).toBe('א בתשרי התשפד');
+    expect(formatOccasionHebrewDate(occasion)).toBe('א׳ בתשרי תשפ״ד');
   });
 
   it('works out the Hebrew date of a record without stored components', () => {
     const occasion = { ...hebrewOccasion('birthday', day(2025, 3, 14)), hebrewDay: undefined, hebrewMonth: undefined };
-    expect(formatOccasionHebrewDate(occasion)).toBe('יד באדר התשפה');
+    expect(formatOccasionHebrewDate(occasion)).toBe('י״ד באדר תשפ״ה');
   });
 });
 

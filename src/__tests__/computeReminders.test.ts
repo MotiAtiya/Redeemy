@@ -58,6 +58,17 @@ describe('credits, warranties and documents', () => {
     const d = { id: 'd', userId: 'me', type: 'passport', ownerName: 'Dana', expirationDate: new Date(2026, 8, 1) } as Document;
     expect(summary(run({ documents: [d] }))).toEqual([['document:d:soon', '2026-8-2 9:30'], ['document:d:last', '2026-9-1 9:30']]);
   });
+  it('has nothing for a document without an expiry', () => {
+    const d = { id: 'd', userId: 'me', type: 'passport', ownerName: 'Dana', noExpiry: true, expirationDate: new Date(2099, 11, 31) } as Document;
+    expect(run({ documents: [d] })).toEqual([]);
+  });
+  it('an item added after its reminder day is reminded about a day before', () => {
+    const late = credit({ createdAt: new Date(2026, 5, 15, 9, 45), expirationDate: new Date(2026, 5, 20) });
+    expect(summary(run({ credits: [late] }))).toEqual([['credit:c:soon', '2026-6-19 9:30'], ['credit:c:last', '2026-6-20 9:30']]);
+    expect(run({ credits: [late] })[0].body).toContain('"count":1');
+    // Added in time: the day that passed was already used
+    expect(run({ credits: [{ ...late, createdAt: new Date(2026, 4, 1) }] })).toHaveLength(1);
+  });
   it('is empty when notifications are off', () => {
     expect(run({ credits: [credit()] }, { notificationsEnabled: false })).toEqual([]);
   });
@@ -152,7 +163,7 @@ it('keeps both reminders when a Hebrew date falls twice in one Gregorian year', 
         { ...getSettingsForHebrewCase() }, { now: new Date(), language: 'he', t: (k) => k, formatAmount: () => '' },
       );
       expect(new Set(r.map((x) => x.key)).size).toBe(r.length);
-      expect(r).toHaveLength(2);
+      expect(r).toHaveLength(4); // the eve and the day itself, twice
       return r;
     });
     const sameYear = [0, 2, 4, 6].some((i) => keys[i].date.getFullYear() === keys[i + 1].date.getFullYear());

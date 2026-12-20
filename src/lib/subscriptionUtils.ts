@@ -35,6 +35,19 @@ export function getNextBillingDate(sub: Subscription): Date {
     : thisMonth;
 }
 
+/**
+ * When money is next taken, or null when nothing will be: a free or ended
+ * subscription, one that waits for "did you renew?", and one that ends before
+ * its next charge.
+ */
+export function getNextChargeDate(sub: Subscription): Date | null {
+  if (sub.isFree || sub.status !== SubscriptionStatus.ACTIVE || subscriptionNeedsRenewalConfirmation(sub)) return null;
+  const next = getNextBillingDate(sub);
+  if (sub.renewalType !== 'manual' || isSpecialPeriodActive(sub)) return next;
+  const end = getCurrentCommitmentEnd(sub);
+  return end && calendarDaysUntil(next, end) >= 0 ? null : next;
+}
+
 /** Calendar days until `date`, or 0 if it already passed. */
 function daysLeftUntil(date: Date): number {
   return Math.max(0, calendarDaysUntil(date));
@@ -290,34 +303,23 @@ export function subscriptionNeedsRenewalConfirmation(sub: Subscription): boolean
 }
 
 /**
- * Returns the patch to write when the user confirms renewal — pushes the
- * relevant commitment-end date forward by one cycle:
- *
- *   ANNUAL                   → nextBillingDate += 12 months
- *   MONTHLY + commitment     → commitmentEndDate += commitmentMonths
- *
- * Also clears notification IDs so the listener reschedules them for the new
- * cycle. Returns null when no advance is possible (caller should not have
- * shown the prompt in that case).
+ * Where the next term would end: one more term after the one that is over, and
+ * never in the past. Only a suggestion, the user says what was actually agreed.
  */
-export function advanceRenewalCycle(sub: Subscription): Partial<Subscription> | null {
-  if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL) {
-    if (!sub.nextBillingDate) return null;
-    const current = normalizeTimestampOrNow(sub.nextBillingDate);
-    return {
-      nextBillingDate: extendTerm(sub, current, 12),
-      notificationIds: [],
-      renewalNotificationId: undefined,
-    };
-  }
-  if (sub.billingCycle === SubscriptionBillingCycle.MONTHLY) {
-    if (!sub.hasFixedPeriod || !sub.commitmentEndDate) return null;
-    const current = normalizeTimestampOrNow(sub.commitmentEndDate);
-    return {
-      commitmentEndDate: extendTerm(sub, current, sub.commitmentMonths ?? 12),
-      notificationIds: [],
-      renewalNotificationId: undefined,
-    };
-  }
-  return null;
+export function suggestedRenewalEnd(sub: Subscription): Date | null {
+  const end = getCurrentCommitmentEnd(sub);
+  if (!end) return null;
+  const term = sub.billingCycle === SubscriptionBillingCycle.ANNUAL ? 12 : sub.commitmentMonths ?? 12;
+  let months = term;
+  while (calendarDaysUntil(extendTerm(sub, end, months)) <= 0) months += term;
+  return extendTerm(sub, end, months);
+}
+
+/** What to store when the user renewed until `end`. */
+export function renewUntil(sub: Subscription, end: Date): Partial<Subscription> {
+  return {
+    ...(sub.billingCycle === SubscriptionBillingCycle.ANNUAL ? { nextBillingDate: end } : { commitmentEndDate: end }),
+    notificationIds: [],
+    renewalNotificationId: undefined,
+  };
 }

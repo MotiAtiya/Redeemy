@@ -1,8 +1,10 @@
-import { type ComponentProps, useEffect, useRef } from 'react';
+import { type ComponentProps, useRef } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { sheetWidth } from '@/constants/layout';
+import { SheetBackdrop } from './SheetBackdrop';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
@@ -16,28 +18,31 @@ export interface ActionItem {
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** Pass null to skip an action conditionally without changing the array structure */
+  /** Pass null to leave an action out. */
   actions: (ActionItem | null)[];
-  cancelLabel: string;
-  /** Runs after the Modal's native dismiss animation completes */
-  onDismiss?: () => void;
 }
 
 /**
- * Bottom action sheet modal used in subscription/credit/warranty detail screens.
+ * The "more actions" sheet of a detail screen. The chosen action runs once the
+ * sheet is closed: iOS can't open a dialog or another screen while it closes.
  */
-export function ActionModal({ visible, onClose, actions, cancelLabel, onDismiss }: Props) {
+export function ActionModal({ visible, onClose, actions }: Props) {
   const colors = useAppTheme();
-  const prevVisibleRef = useRef(visible);
+  const { t } = useTranslation();
+  const chosen = useRef<(() => void) | null>(null);
 
-  // Modal.onDismiss is iOS-only — fire it manually on Android after the slide animation.
-  useEffect(() => {
-    if (prevVisibleRef.current && !visible && onDismiss && Platform.OS === 'android') {
-      const timer = setTimeout(onDismiss, 300);
-      return () => clearTimeout(timer);
-    }
-    prevVisibleRef.current = visible;
-  }, [visible, onDismiss]);
+  function choose(action: () => void) {
+    chosen.current = action;
+    onClose();
+    // Modal.onDismiss does not exist on Android, so wait for the slide instead
+    if (Platform.OS === 'android') setTimeout(runChosen, 300);
+  }
+
+  function runChosen() {
+    const action = chosen.current;
+    chosen.current = null;
+    action?.();
+  }
 
   return (
     <Modal
@@ -45,28 +50,24 @@ export function ActionModal({ visible, onClose, actions, cancelLabel, onDismiss 
       transparent
       animationType="slide"
       onRequestClose={onClose}
-      onDismiss={onDismiss}
+      onDismiss={runChosen}
+      aria-label={t('common.moreActions')}
     >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      />
+      <SheetBackdrop onPress={onClose} />
       <View style={[styles.sheet, sheetWidth, { backgroundColor: colors.surface }]}>
         <View style={[styles.handle, { backgroundColor: colors.separator }]} />
-        {actions.map((action, idx) =>
-          action ? (
-            <TouchableOpacity key={idx} style={styles.button} onPress={action.onPress}>
-              <Ionicons name={action.icon} size={22} color={action.color} />
-              <Text style={[styles.label, { color: action.color }]}>{action.label}</Text>
-            </TouchableOpacity>
-          ) : null
-        )}
+        {actions.map((action) => action && (
+          <TouchableOpacity key={action.label} style={styles.button} onPress={() => choose(action.onPress)} accessibilityRole="button">
+            <Ionicons name={action.icon} size={22} color={action.color} />
+            <Text style={[styles.label, { color: action.color }]}>{action.label}</Text>
+          </TouchableOpacity>
+        ))}
         <TouchableOpacity
-          style={[styles.cancelButton, { backgroundColor: colors.background }]}
+          style={[styles.cancelButton, { backgroundColor: colors.neutralSurface }]}
           onPress={onClose}
+          accessibilityRole="button"
         >
-          <Text style={[styles.cancelText, { color: colors.textPrimary }]}>{cancelLabel}</Text>
+          <Text style={[styles.cancelText, { color: colors.textPrimary }]}>{t('common.cancel')}</Text>
         </TouchableOpacity>
       </View>
     </Modal>
@@ -74,7 +75,6 @@ export function ActionModal({ visible, onClose, actions, cancelLabel, onDismiss 
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

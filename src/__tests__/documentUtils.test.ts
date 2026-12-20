@@ -65,3 +65,9 @@ describe('getDocumentExpirationDate', () => {
     expect(getDocumentExpirationDate(makeDoc({ expirationDate: '2030-01-01' as unknown as Date }))).toBeInstanceOf(Date);
   });
 });
+
+it('a document without an expiry never expires, whatever date is stored', () => {
+  const doc = { noExpiry: true, expirationDate: new Date(2000, 0, 1) } as Document;
+  expect(getDocumentExpirationDate(doc)).toBeUndefined();
+  expect(documentNeedsRenewal(doc)).toBe(false);
+});

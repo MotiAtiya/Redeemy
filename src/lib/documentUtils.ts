@@ -2,17 +2,18 @@ import type { TFunction } from 'i18next';
 import { hasDayPassed, normalizeTimestampOrNow } from './dateUtils';
 import type { Document } from '@/types/documentTypes';
 
-/**
- * Returns the document's expirationDate as a Date (it may arrive as a
- * Firestore Timestamp during initial load).
- */
-export function getDocumentExpirationDate(doc: Document): Date {
-  return normalizeTimestampOrNow(doc.expirationDate);
+/** Stored as the expiry of a document that has none (see Document.noExpiry). */
+export const NO_EXPIRY_DATE = new Date(2099, 11, 31);
+
+/** The last day the document is valid, or undefined when it never expires. */
+export function getDocumentExpirationDate(doc: Document): Date | undefined {
+  return doc.noExpiry ? undefined : normalizeTimestampOrNow(doc.expirationDate);
 }
 
 /** True from the day after expirationDate — the document is valid through that whole day. */
 export function documentNeedsRenewal(doc: Document): boolean {
-  return hasDayPassed(getDocumentExpirationDate(doc));
+  const expirationDate = getDocumentExpirationDate(doc);
+  return !!expirationDate && hasDayPassed(expirationDate);
 }
 
 /** Localized document type, e.g. "ביטוח (רכב)". A custom type uses the name the user typed. */

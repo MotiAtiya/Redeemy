@@ -1,40 +1,37 @@
-import { useCallback, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  I18nManager,
-} from 'react-native';
+import { useMemo, useState, type ReactElement } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { BottomSheet } from '@/components/redeemy/BottomSheet';
 import { CreditCard } from '@/components/redeemy/CreditCard';
-import { SearchBar } from '@/components/redeemy/SearchBar';
-import { WarrantyCard } from '@/components/redeemy/WarrantyCard';
-import { SubscriptionCard } from '@/components/redeemy/SubscriptionCard';
 import { EmptyState } from '@/components/redeemy/EmptyState';
-import { useCreditsStore } from '@/stores/creditsStore';
-import { useWarrantiesStore } from '@/stores/warrantiesStore';
-import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { exitScreen } from '@/lib/exitScreen';
-import { sheetWidth } from '@/constants/layout';
-import { textStart } from '@/lib/textStart';
-import { sortCreditsHistory, filterHistoryCredits, dateRangeStart, type HistorySortKey, type HistoryDateRange } from '@/lib/creditUtils';
-import { normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
-import { normalizeTimestampOrNow } from '@/lib/dateUtils';
-import { matchesSearch } from '@/lib/search';
-import { isWarrantyExpired, warrantyMatchesSearch } from '@/lib/warrantyUtils';
+import { FilterChips } from '@/components/redeemy/FilterChips';
+import { IconButton } from '@/components/redeemy/IconButton';
+import { ListSectionTitle } from '@/components/redeemy/ListSectionTitle';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
+import { SearchBar } from '@/components/redeemy/SearchBar';
+import { SortMenu } from '@/components/redeemy/SortMenu';
+import { SubscriptionCard } from '@/components/redeemy/SubscriptionCard';
+import { WarrantyCard } from '@/components/redeemy/WarrantyCard';
 import { CATEGORIES } from '@/constants/categories';
-import { CreditStatus } from '@/types/creditTypes';
-import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { dateRangeStart, filterHistoryCredits, sortCreditsHistory, type HistoryDateRange, type HistorySortKey } from '@/lib/creditUtils';
+import { normalizeTimestampOrNow } from '@/lib/dateUtils';
+import { exitScreen } from '@/lib/exitScreen';
+import { compareAmounts } from '@/lib/formatCurrency';
+import { matchesSearch } from '@/lib/search';
+import { normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
+import { textStart } from '@/lib/textStart';
+import { isWarrantyExpired, warrantyMatchesSearch } from '@/lib/warrantyUtils';
+import { useCreditsStore } from '@/stores/creditsStore';
+import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
+import { useWarrantiesStore } from '@/stores/warrantiesStore';
+import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
-import type { AppColors } from '@/constants/colors';
+import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 
 type SortKey = HistorySortKey;
 type DateRange = HistoryDateRange;
@@ -58,108 +55,9 @@ interface FilterState {
   type: ItemType;
 }
 
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 12,
-      gap: 12,
-    },
-    title: { flex: 1, fontSize: 28, fontWeight: '700', color: colors.textPrimary, ...textStart },
-    headerActions: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-    activeFilters: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      paddingHorizontal: 16,
-      marginBottom: 8,
-    },
-    activeFilterChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingVertical: 5,
-      paddingHorizontal: 10,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.primary,
-      backgroundColor: colors.primarySurface,
-    },
-    activeFilterChipText: { fontSize: 12, color: colors.primary, fontWeight: '500' },
-    sectionHeader: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.textTertiary,
-      letterSpacing: 0.5,
-      marginStart: 16,
-      marginTop: 16,
-      marginBottom: 8,
-      alignSelf: 'flex-start',
-    },
-    scrollContent: { paddingBottom: 32 },
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-    filterSheet: {
-      ...sheetWidth,
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      padding: 20,
-      paddingBottom: 40,
-      gap: 12,
-    },
-    sheetHandle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.separator,
-      alignSelf: 'center',
-      marginBottom: 8,
-    },
-    sheetTitle: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 4, alignSelf: 'flex-start' },
-    filterSectionLabel: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      letterSpacing: 0.8,
-      marginTop: 4,
-      alignSelf: 'flex-start',
-    },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    filterChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingVertical: 7,
-      paddingHorizontal: 12,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      backgroundColor: colors.background,
-    },
-    filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    filterChipText: { fontSize: 13, color: colors.textSecondary },
-    filterChipTextActive: { color: '#FFFFFF', fontWeight: '600' },
-    doneButton: {
-      marginTop: 8,
-      height: 50,
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    doneButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  });
-}
-
 export default function HistoryScreen() {
   const router = useRouter();
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t, i18n } = useTranslation();
   const credits = useCreditsStore((s) => s.credits);
   const warranties = useWarrantiesStore((s) => s.warranties);
@@ -188,7 +86,8 @@ export default function HistoryScreen() {
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('redeemedAt');
   const [filters, setFilters] = useState<FilterState>({ categories: [], dateRange: 'allTime', type: 'all' });
-  const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
 
   // Redeemed credits
   const redeemedCredits = useMemo(
@@ -210,19 +109,14 @@ export default function HistoryScreen() {
     [credits, search, filters, sortKey]
   );
 
-  // Date range and category apply to every item type, like in filterHistoryCredits.
-  const matchesFilters = useCallback((endDate: Date, category: string | undefined) => {
-    const { dateRange, categories } = filters;
-    return endDate >= dateRangeStart(dateRange)
-      && (categories.length === 0 || (!!category && categories.includes(category)));
-  }, [filters]);
-
+  // A category filter means "credits of this category": the other types have categories of their own, or none
+  const creditsOnly = filters.categories.length > 0;
   // Closed by the user, or expired (see isWarrantyExpired)
   const { closedWarranties, expiredWarranties } = useMemo(() => {
     const ended = warranties
       .filter((w) =>
         (w.status === WarrantyStatus.CLOSED || isWarrantyExpired(w)) &&
-        matchesFilters(getWarrantyEndDate(w), w.category) &&
+        getWarrantyEndDate(w) >= dateRangeStart(filters.dateRange) &&
         warrantyMatchesSearch(w, search, i18n.language)
       )
       .sort((a, b) =>
@@ -235,7 +129,7 @@ export default function HistoryScreen() {
       closedWarranties: ended.filter((w) => w.status === WarrantyStatus.CLOSED),
       expiredWarranties: ended.filter((w) => w.status !== WarrantyStatus.CLOSED),
     };
-  }, [warranties, search, matchesFilters, sortKey, i18n.language]);
+  }, [warranties, search, filters.dateRange, sortKey, i18n.language]);
 
   // Subscriptions in a terminal state — CANCELLED (user cancelled) or
   // EXPIRED (user declined to renew a manual sub, Story 19.5).
@@ -243,19 +137,24 @@ export default function HistoryScreen() {
     const ended = subscriptions
       .filter((s) =>
         s.status !== SubscriptionStatus.ACTIVE &&
-        matchesFilters(getSubscriptionEndDate(s), s.category) &&
+        getSubscriptionEndDate(s) >= dateRangeStart(filters.dateRange) &&
         matchesSearch(search, [s.serviceName, s.notes])
       )
       .sort((a, b) => {
         if (sortKey === 'storeName') return a.serviceName.localeCompare(b.serviceName);
-        if (sortKey === 'amount') return normalizeToMonthlyAgorot(b) - normalizeToMonthlyAgorot(a);
+        if (sortKey === 'amount') {
+          return compareAmounts(
+            { amount: normalizeToMonthlyAgorot(a), currency: a.currency },
+            { amount: normalizeToMonthlyAgorot(b), currency: b.currency },
+          );
+        }
         return getSubscriptionEndDate(b).getTime() - getSubscriptionEndDate(a).getTime();
       });
     return {
       cancelledSubscriptions: ended.filter((s) => s.status === SubscriptionStatus.CANCELLED),
       expiredSubscriptions: ended.filter((s) => s.status === SubscriptionStatus.EXPIRED),
     };
-  }, [subscriptions, search, matchesFilters, sortKey]);
+  }, [subscriptions, search, filters.dateRange, sortKey]);
 
   const activeFilterChips = useMemo(() => {
     const chips: { key: string; label: string }[] = [];
@@ -273,7 +172,7 @@ export default function HistoryScreen() {
   }, [filters]);
 
   function removeFilterChip(key: string) {
-    if (key === 'type') setFilters((f) => ({ ...f, type: 'all' }));
+    if (key === 'type') setFilters((f) => ({ ...f, type: 'all', categories: [] }));
     else if (key === 'dateRange') setFilters((f) => ({ ...f, dateRange: 'allTime' }));
     else setFilters((f) => ({ ...f, categories: f.categories.filter((c) => c !== key) }));
   }
@@ -287,229 +186,152 @@ export default function HistoryScreen() {
     }));
   }
 
-  const showCredits       = filters.type !== 'warranties' && filters.type !== 'subscriptions';
-  const showWarranties    = filters.type !== 'credits' && filters.type !== 'subscriptions';
-  const showSubscriptions = filters.type !== 'credits' && filters.type !== 'warranties';
-  const hasActiveFilters = search.trim() !== '' || activeFilterChips.length > 0;
-  const isEmpty =
-    (showCredits ? redeemedCredits.length + expiredCredits.length : 0) === 0 &&
-    (showWarranties ? closedWarranties.length + expiredWarranties.length : 0) === 0 &&
-    (showSubscriptions ? cancelledSubscriptions.length + expiredSubscriptions.length : 0) === 0;
+  const isShown = (type: ItemType) => (filters.type === 'all' || filters.type === type) && (type === 'credits' || !creditsOnly);
+
+  const open = (feature: 'credit' | 'warranty' | 'subscription', id: string) => router.push(`/${feature}/${id}`);
+  const creditCard = (variant: 'redeemed' | 'expired') => (item: Credit) =>
+    <CreditCard key={item.id} credit={item} variant={variant} onPress={() => open('credit', item.id)} />;
+  const warrantyCard = (variant: 'closed' | 'expired') => (item: Warranty) =>
+    <WarrantyCard key={item.id} warranty={item} variant={variant} onPress={() => open('warranty', item.id)} />;
+  const subscriptionCard = (variant: 'cancelled' | 'expired') => (item: Subscription) =>
+    <SubscriptionCard key={item.id} subscription={item} variant={variant} onPress={() => open('subscription', item.id)} />;
+
+  const sections: { title: string; cards: ReactElement[] }[] = [
+    ...(isShown('credits')
+      ? [
+          { title: t('history.sectionCreditsRedeemed'), cards: redeemedCredits.map(creditCard('redeemed')) },
+          { title: t('history.sectionCreditsExpired'), cards: expiredCredits.map(creditCard('expired')) },
+        ]
+      : []),
+    ...(isShown('warranties')
+      ? [
+          { title: t('history.sectionWarrantiesClosed'), cards: closedWarranties.map(warrantyCard('closed')) },
+          { title: t('history.sectionWarrantiesExpired'), cards: expiredWarranties.map(warrantyCard('expired')) },
+        ]
+      : []),
+    ...(isShown('subscriptions')
+      ? [
+          { title: t('history.sectionSubscriptionsCancelled'), cards: cancelledSubscriptions.map(subscriptionCard('cancelled')) },
+          { title: t('history.sectionSubscriptionsExpired'), cards: expiredSubscriptions.map(subscriptionCard('expired')) },
+        ]
+      : []),
+  ].filter((section) => section.cards.length > 0);
+
+  const isFiltered = search.trim() !== '' || activeFilterChips.length > 0;
+  const sheetLabel = [styles.sheetLabel, { color: colors.textSecondary }];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => exitScreen()} hitSlop={8}>
-          <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>{t('history.title')}</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => {
-            const idx = SORT_OPTIONS.findIndex((o) => o.key === sortKey);
-            setSortKey(SORT_OPTIONS[(idx + 1) % SORT_OPTIONS.length].key);
-          }}>
-            <Ionicons name="swap-vertical-outline" size={22} color={colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowFilterSheet(true)}>
-            <Ionicons
-              name={activeFilterChips.length > 0 ? 'filter' : 'filter-outline'}
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
+      <ScreenHeader
+        title={t('history.title')}
+        onBack={() => exitScreen('/(tabs)/more')}
+        actions={
+          <>
+            <IconButton
+              icon="swap-vertical-outline"
+              label={t('common.sort')}
+              size={22}
+              color={colors.textSecondary}
+              onPress={() => setSortOpen(true)}
+              aria-haspopup="menu"
+              aria-expanded={sortOpen}
+            />
+            <IconButton
+              icon={activeFilterChips.length > 0 ? 'filter' : 'filter-outline'}
+              label={t('common.filter')}
               size={22}
               color={activeFilterChips.length > 0 ? colors.primary : colors.textSecondary}
+              onPress={() => setFiltersOpen(true)}
             />
-          </TouchableOpacity>
-        </View>
-      </View>
-
+          </>
+        }
+      />
       <SearchBar value={search} onChangeText={setSearch} placeholder={t('history.search')} />
 
       {activeFilterChips.length > 0 && (
         <View style={styles.activeFilters}>
           {activeFilterChips.map((chip) => (
-            <TouchableOpacity key={chip.key} style={styles.activeFilterChip} onPress={() => removeFilterChip(chip.key)}>
-              <Text style={styles.activeFilterChipText}>{chip.label}</Text>
-              <Ionicons name="close" size={12} color={colors.primary} />
+            <TouchableOpacity
+              key={chip.key}
+              style={[styles.activeFilter, { backgroundColor: colors.primarySurface }]}
+              onPress={() => removeFilterChip(chip.key)}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.removeFilter', { name: chip.label })}
+            >
+              <Text style={[styles.activeFilterText, { color: colors.primary }]}>{chip.label}</Text>
+              <Ionicons name="close" size={16} color={colors.primary} />
             </TouchableOpacity>
           ))}
         </View>
       )}
 
-      {isEmpty ? (
-        hasActiveFilters ? (
-          <EmptyState icon="search-outline" iconSize={48} title={t('history.noResults')} />
+      {sections.length === 0 ? (
+        isFiltered ? (
+          <EmptyState icon="search-outline" title={t('history.noResults')} />
         ) : (
-          <EmptyState
-            icon="time-outline"
-            title={t('history.empty.title')}
-            subtitle={t('history.empty.subtitle')}
-          />
+          <EmptyState icon="time-outline" title={t('history.empty.title')} subtitle={t('history.empty.subtitle')} />
         )
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-          {showCredits && redeemedCredits.length > 0 && (
-            <>
-              <Text style={styles.sectionHeader}>{t('history.sectionCreditsRedeemed').toUpperCase()}</Text>
-              <FlatList
-                data={redeemedCredits}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                  <CreditCard
-                    credit={item}
-                    variant="redeemed"
-                    onPress={() => router.push(`/credit/${item.id}`)}
-                  />
-                )}
-              />
-            </>
-          )}
-          {showCredits && expiredCredits.length > 0 && (
-            <>
-              <Text style={styles.sectionHeader}>{t('history.sectionCreditsExpired').toUpperCase()}</Text>
-              <FlatList
-                data={expiredCredits}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                  <CreditCard
-                    credit={item}
-                    variant="expired"
-                    onPress={() => router.push(`/credit/${item.id}`)}
-                  />
-                )}
-              />
-            </>
-          )}
-          {showWarranties && closedWarranties.length > 0 && (
-            <>
-              <Text style={styles.sectionHeader}>{t('history.sectionWarrantiesClosed').toUpperCase()}</Text>
-              <FlatList
-                data={closedWarranties}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                  <WarrantyCard
-                    warranty={item}
-                    variant="closed"
-                    onPress={() => router.push({ pathname: '/warranty/[id]', params: { id: item.id } })}
-                  />
-                )}
-              />
-            </>
-          )}
-          {showWarranties && expiredWarranties.length > 0 && (
-            <>
-              <Text style={styles.sectionHeader}>{t('history.sectionWarrantiesExpired').toUpperCase()}</Text>
-              <FlatList
-                data={expiredWarranties}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                  <WarrantyCard
-                    warranty={item}
-                    variant="expired"
-                    onPress={() => router.push({ pathname: '/warranty/[id]', params: { id: item.id } })}
-                  />
-                )}
-              />
-            </>
-          )}
-          {showSubscriptions && cancelledSubscriptions.length > 0 && (
-            <>
-              <Text style={styles.sectionHeader}>{t('history.sectionSubscriptionsCancelled').toUpperCase()}</Text>
-              <FlatList
-                data={cancelledSubscriptions}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                  <SubscriptionCard
-                    subscription={item}
-                    variant="cancelled"
-                    onPress={() => router.push({ pathname: '/subscription/[id]', params: { id: item.id } })}
-                  />
-                )}
-              />
-            </>
-          )}
-          {showSubscriptions && expiredSubscriptions.length > 0 && (
-            <>
-              <Text style={styles.sectionHeader}>{t('history.sectionSubscriptionsExpired').toUpperCase()}</Text>
-              <FlatList
-                data={expiredSubscriptions}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                  <SubscriptionCard
-                    subscription={item}
-                    variant="expired"
-                    onPress={() => router.push({ pathname: '/subscription/[id]', params: { id: item.id } })}
-                  />
-                )}
-              />
-            </>
-          )}
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {sections.map(({ title, cards }) => (
+            <View key={title}>
+              <ListSectionTitle title={title} count={cards.length} />
+              {cards}
+            </View>
+          ))}
         </ScrollView>
       )}
 
-      <Modal visible={showFilterSheet} transparent animationType="slide" onRequestClose={() => setShowFilterSheet(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowFilterSheet(false)} />
-        <View style={styles.filterSheet}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{t('history.filter.title')}</Text>
+      <BottomSheet visible={filtersOpen} title={t('history.filter.title')} onClose={() => setFiltersOpen(false)}>
+        <Text style={sheetLabel}>{t('history.filter.type')}</Text>
+        <FilterChips
+          wrap
+          chips={TYPE_OPTIONS.map(({ key, label }) => ({
+            key,
+            label,
+            isActive: filters.type === key,
+            // Categories belong to credits, so choosing another type drops them
+            onPress: () => setFilters((f) => ({ ...f, type: key, categories: key === 'credits' ? f.categories : [] })),
+          }))}
+        />
+        <Text style={sheetLabel}>{t('history.filter.dateRange')}</Text>
+        <FilterChips
+          wrap
+          chips={DATE_RANGE_OPTIONS.map(({ key, label }) => ({
+            key,
+            label,
+            isActive: filters.dateRange === key,
+            onPress: () => setFilters((f) => ({ ...f, dateRange: key })),
+          }))}
+        />
+        {filters.type === 'credits' && (
+          <>
+            <Text style={sheetLabel}>{t('history.filter.category')}</Text>
+            <FilterChips
+              wrap
+              chips={CATEGORIES.map(({ id }) => ({
+                key: id,
+                label: t(`category.${id}`),
+                isActive: filters.categories.includes(id),
+                onPress: () => toggleCategory(id),
+              }))}
+            />
+          </>
+        )}
+        <PrimaryButton label={t('history.filter.apply')} onPress={() => setFiltersOpen(false)} style={styles.apply} />
+      </BottomSheet>
 
-          <Text style={styles.filterSectionLabel}>{t('history.filter.type')}</Text>
-          <View style={styles.chipRow}>
-            {TYPE_OPTIONS.map((opt) => {
-              const isActive = filters.type === opt.key;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setFilters((f) => ({ ...f, type: opt.key }))}
-                >
-                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>{opt.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text style={styles.filterSectionLabel}>{t('history.filter.dateRange')}</Text>
-          <View style={styles.chipRow}>
-            {DATE_RANGE_OPTIONS.map((opt) => {
-              const isActive = filters.dateRange === opt.key;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setFilters((f) => ({ ...f, dateRange: opt.key }))}
-                >
-                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>{opt.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text style={styles.filterSectionLabel}>{t('history.filter.category')}</Text>
-          <View style={styles.chipRow}>
-            {CATEGORIES.map((cat) => {
-              const isActive = filters.categories.includes(cat.id);
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => toggleCategory(cat.id)}
-                >
-                  <Ionicons name={cat.icon} size={13} color={isActive ? '#FFFFFF' : colors.textSecondary} />
-                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>{t('category.' + cat.id)}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <TouchableOpacity style={styles.doneButton} onPress={() => setShowFilterSheet(false)}>
-            <Text style={styles.doneButtonText}>{t('history.filter.apply')}</Text>
-          </TouchableOpacity>
-        </View>
-      </Modal>
+      {sortOpen && <SortMenu options={SORT_OPTIONS} selected={sortKey} onSelect={setSortKey} onClose={() => setSortOpen(false)} />}
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { paddingBottom: 32 },
+  activeFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginBottom: 4 },
+  activeFilter: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18 },
+  activeFilterText: { fontSize: 13, fontWeight: '600' },
+  sheetLabel: { fontSize: 13, fontWeight: '600', marginTop: 8, ...textStart },
+  apply: { marginTop: 16 },
+});

@@ -1,0 +1,11 @@
+import type { TFunction } from 'i18next';
+import type { Occasion } from '@/types/occasionTypes';
+
+/** "יום ההולדת של נועה (אחותי)". For the 'other' type, with the user's own label. */
+export function getOccasionTitle(
+  occasion: Pick<Occasion, 'type' | 'name' | 'nameNote' | 'customLabel'>,
+  t: TFunction,
+): string {
+  const name = occasion.nameNote ? `${occasion.name} (${occasion.nameNote})` : occasion.name;
+  return t(`occasions.heroTitle.${occasion.type}`, { name, label: occasion.customLabel ?? '' });
+}

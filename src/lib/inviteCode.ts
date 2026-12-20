@@ -23,3 +23,11 @@ export function normalizeInviteCode(text: string): string {
 export function formatInviteCode(code: string): string {
   return code.length > GROUP ? `${code.slice(0, GROUP)}-${code.slice(GROUP)}` : code;
 }
+
+/** How long a code still works, in hours and minutes. Null when it no longer does. */
+export function inviteTimeLeft(expiresAt: Date, now: number): { hours: number; minutes: number } | null {
+  const ms = expiresAt.getTime() - now;
+  if (!(ms > 0)) return null;
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}

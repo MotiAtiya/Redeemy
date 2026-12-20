@@ -2,15 +2,11 @@ import { useState, useMemo } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
-  Modal,
   ScrollView,
-  I18nManager,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker, { type DateTimePickerEvent } from '@/components/redeemy/DateTimePicker';
@@ -23,10 +19,11 @@ import { SUBSCRIPTION_REMINDER_PRESETS } from '@/constants/subscriptionReminders
 import { OCCASION_REMINDER_PRESETS } from '@/constants/occasionReminders';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
-import { AppSwitch } from '@/components/redeemy/AppSwitch';
-import { sheetWidth } from '@/constants/layout';
 import { textStart } from '@/lib/textStart';
-import { usePushToggle } from '@/hooks/usePush';
+import { pushNoteKey, usePushToggle } from '@/hooks/usePush';
+import { BottomSheet } from '@/components/redeemy/BottomSheet';
+import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
+import { RowSeparator, SectionTitle, SettingsCard, SettingsRow, SwitchRow } from '@/components/redeemy/SettingsList';
 import i18n from '@/lib/i18n';
 import type { AppColors } from '@/constants/colors';
 
@@ -34,77 +31,26 @@ function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     container: { paddingHorizontal: 16, paddingBottom: 32 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 12,
-      gap: 8,
-    },
-    headerTitle: {
-      flexShrink: 1,
-      fontSize: 17,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    sectionLabel: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      letterSpacing: 0.8,
-      marginBottom: 8,
-      marginStart: 4,
-      alignSelf: 'flex-start',
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      overflow: 'hidden',
-      marginBottom: 20,
-    },
-    separator: { height: 1, backgroundColor: colors.separator, marginStart: 16 },
     sectionSeparator: { height: 1, backgroundColor: colors.separator },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: 16,
-      gap: 12,
-    },
-    rowLabel: { fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' },
-    rowSubtitle: { fontSize: 13, color: colors.textTertiary, marginEnd: 4 },
-    pushNote: { fontSize: 13, color: colors.textTertiary, textAlign: 'left', paddingHorizontal: 16, paddingBottom: 16 },
-    rowLabelDisabled: { color: colors.textTertiary },
-    // Notif-time bottom sheet (the one non-DaysPickerSheet modal)
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-    sheet: {
-      ...sheetWidth,
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      padding: 20,
-      paddingBottom: 40,
-    },
-    sheetHandle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.separator,
-      alignSelf: 'center',
-      marginBottom: 16,
-    },
-    sheetTitle: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      marginBottom: 16,
-      alignSelf: 'flex-start',
+    note: { fontSize: 13, color: colors.textTertiary, ...textStart },
+    pushNote: { paddingHorizontal: 16, paddingBottom: 16 },
+    offNote: { marginHorizontal: 4, marginBottom: 8 },
+    badgeDot: {
+      position: 'absolute',
+      top: -2,
+      end: -2,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      borderWidth: 1.5,
+      borderColor: colors.surface,
+      backgroundColor: colors.danger,
     },
   });
 }
 
 export default function NotificationSettingsScreen() {
-  const router = useRouter();
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
   // In a browser reminders come from the server, per browser, once a day
@@ -220,16 +166,6 @@ export default function NotificationSettingsScreen() {
     if (enabled) void requestNotificationPermission();
   }
 
-  const pushNoteKey = push.failed
-    ? 'notificationSettings.push.failed'
-    : push.state === 'needs-install'
-      ? 'notificationSettings.push.needsInstall'
-      : push.state === 'denied'
-        ? 'notificationSettings.push.denied'
-        : push.state === 'unsupported'
-          ? 'notificationSettings.push.unsupported'
-          : 'notificationSettings.push.daily';
-
   function handleNotifTimeChange(event: DateTimePickerEvent, date?: Date) {
     // Android shows its own dialog: close first, or re-rendering opens it again
     if (Platform.OS === 'android') setShowNotifTimeSheet(false);
@@ -239,62 +175,43 @@ export default function NotificationSettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScreenHeader title={t('notificationSettings.title')} onBack={() => exitScreen('/(tabs)/more')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => exitScreen()} accessibilityRole="button" accessibilityLabel="Go back">
-            <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t('notificationSettings.title')}</Text>
-        </View>
-
-        {/* General card */}
-        <View style={styles.card}>
-          {/* Master toggle */}
-          <View style={styles.row}>
-            <Ionicons name="notifications-outline" size={20} color={colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>{t('notificationSettings.enable')}</Text>
-            </View>
-            <AppSwitch
-              value={notificationsEnabled}
-              onValueChange={handleMasterToggle}
-              disabled={isWeb && (push.busy || (push.state !== 'on' && push.state !== 'off'))}
-            />
-          </View>
-
+        <SettingsCard>
+          <SwitchRow
+            icon="notifications-outline"
+            label={t('notificationSettings.enable')}
+            value={notificationsEnabled}
+            onValueChange={handleMasterToggle}
+            disabled={isWeb && (push.busy || (push.state !== 'on' && push.state !== 'off'))}
+          />
           {isWeb ? (
             // Empty until the browser was checked, so no wrong text flashes
-            <Text style={styles.pushNote}>{push.state === null ? ' ' : t(pushNoteKey)}</Text>
+            <Text style={[styles.note, styles.pushNote]} aria-live="polite">
+              {push.state === null ? ' ' : t(pushNoteKey(push.failed ? 'failed' : push.state))}
+            </Text>
           ) : (
-          <>
-          <View style={styles.separator} />
-
-          {/* Notification time */}
-          <TouchableOpacity
-            style={[styles.row, !notificationsEnabled && { opacity: 0.4 }]}
-            onPress={() => notificationsEnabled && setShowNotifTimeSheet(true)}
-            accessibilityRole="button"
-          >
-            <Ionicons name="time-outline" size={20} color={colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowLabel, !notificationsEnabled && styles.rowLabelDisabled]}>
-                {t('notificationSettings.notifTime')}
-              </Text>
-            </View>
-            <Text style={styles.rowSubtitle}>{formatNotifTime(notificationHour, notificationMinute)}</Text>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-          </TouchableOpacity>
-          </>
+            <>
+              <RowSeparator />
+              <SettingsRow
+                icon="time-outline"
+                label={t('notificationSettings.notifTime')}
+                value={formatNotifTime(notificationHour, notificationMinute)}
+                onPress={() => setShowNotifTimeSheet(true)}
+                disabled={!notificationsEnabled}
+              />
+            </>
           )}
-        </View>
+        </SettingsCard>
 
-        {/* Auto reminders card */}
-        <Text style={styles.sectionLabel}>{t('notificationSettings.autoReminders')}</Text>
-        <View style={[styles.card, !notificationsEnabled && { opacity: 0.4 }]}>
+        <SectionTitle>{t('notificationSettings.autoReminders')}</SectionTitle>
+        {!notificationsEnabled && !(isWeb && push.state === null) && (
+          <Text style={[styles.note, styles.offNote]}>{t('notificationSettings.turnOnToChange')}</Text>
+        )}
+        <SettingsCard>
           <ReminderSection
             enabled={notificationsEnabled}
-            typeLabel={t('notificationSettings.credits').toUpperCase()}
+            typeLabel={t('notificationSettings.credits')}
             reminderIcon="card-outline"
             reminderLabel={t('notificationSettings.reminderBefore')}
             reminderSheetTitle={t('notificationSettings.sheetTitleCredit')}
@@ -311,7 +228,7 @@ export default function NotificationSettingsScreen() {
 
           <ReminderSection
             enabled={notificationsEnabled}
-            typeLabel={t('notificationSettings.warranties').toUpperCase()}
+            typeLabel={t('notificationSettings.warranties')}
             reminderIcon="shield-checkmark-outline"
             reminderLabel={t('notificationSettings.reminderBefore')}
             reminderSheetTitle={t('notificationSettings.sheetTitleWarranty')}
@@ -328,7 +245,7 @@ export default function NotificationSettingsScreen() {
 
           <ReminderSection
             enabled={notificationsEnabled}
-            typeLabel={t('notificationSettings.subscriptions').toUpperCase()}
+            typeLabel={t('notificationSettings.subscriptions')}
             reminderIcon="repeat-outline"
             reminderLabel={t('notificationSettings.reminderBeforeBilling')}
             reminderSheetTitle={t('notificationSettings.sheetTitleSubscription')}
@@ -345,7 +262,7 @@ export default function NotificationSettingsScreen() {
 
           <ReminderSection
             enabled={notificationsEnabled}
-            typeLabel={t('notificationSettings.occasions').toUpperCase()}
+            typeLabel={t('notificationSettings.occasions')}
             reminderIcon="heart-outline"
             reminderLabel={t('notificationSettings.reminderBeforeOccasion')}
             reminderSheetTitle={t('notificationSettings.sheetTitleOccasion')}
@@ -362,7 +279,7 @@ export default function NotificationSettingsScreen() {
 
           <ReminderSection
             enabled={notificationsEnabled}
-            typeLabel={t('notificationSettings.documents').toUpperCase()}
+            typeLabel={t('notificationSettings.documents')}
             reminderIcon="documents-outline"
             reminderLabel={t('notificationSettings.reminderBeforeExpiry')}
             reminderSheetTitle={t('notificationSettings.sheetTitleDocument')}
@@ -374,54 +291,47 @@ export default function NotificationSettingsScreen() {
             switchValue={documentExpiryAlert}
             onSwitchChange={setDocumentExpiryAlert}
           />
-        </View>
+        </SettingsCard>
 
-        {/* App icon badge */}
         {!isWeb && (
-        <>
-        <Text style={styles.sectionLabel}>{t('notificationSettings.appIconBadge.section')}</Text>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <View style={{ width: 22, height: 22 }}>
-              <Ionicons name="notifications-outline" size={22} color={colors.textSecondary} />
-              <View style={{ position: 'absolute', top: -3, end: -5, minWidth: 13, height: 13, borderRadius: 7, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.surface, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={{ fontSize: 8, fontWeight: '700', color: '#fff' }}>3</Text>
-              </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>{t('notificationSettings.appIconBadge.label')}</Text>
-              <Text style={[styles.rowSubtitle, textStart]}>{t('notificationSettings.appIconBadge.subtitle')}</Text>
-            </View>
-            <AppSwitch
-              value={appIconBadge}
-              onValueChange={setAppIconBadge}
-            />
-          </View>
-        </View>
-        </>
+          <>
+            <SectionTitle>{t('notificationSettings.appIconBadge.section')}</SectionTitle>
+            <SettingsCard>
+              <SwitchRow
+                icon={
+                  <View>
+                    <Ionicons name="notifications-outline" size={20} color={colors.textSecondary} />
+                    <View style={styles.badgeDot} />
+                  </View>
+                }
+                label={t('notificationSettings.appIconBadge.label')}
+                subtitle={t('notificationSettings.appIconBadge.subtitle')}
+                value={appIconBadge}
+                onValueChange={setAppIconBadge}
+              />
+            </SettingsCard>
+          </>
         )}
       </ScrollView>
 
-      {/* Notification Time bottom sheet — keeps its own inline impl since it's
-          a time picker (DateTimePicker), not a list of preset days. */}
       {Platform.OS === 'android' && showNotifTimeSheet && (
         <DateTimePicker value={notifTimeDate} mode="time" display="default" onChange={handleNotifTimeChange} />
       )}
-      <Modal visible={showNotifTimeSheet && Platform.OS !== 'android'} transparent animationType="slide" onRequestClose={() => setShowNotifTimeSheet(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowNotifTimeSheet(false)} />
-        <View style={styles.sheet}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{t('more.notifTime.title')}</Text>
-          <DateTimePicker
-            value={notifTimeDate}
-            mode="time"
-            display="spinner"
-            onChange={handleNotifTimeChange}
-            style={{ width: '100%' }}
-            textColor={colors.textPrimary}
-          />
-        </View>
-      </Modal>
+      <BottomSheet
+        visible={showNotifTimeSheet && Platform.OS !== 'android'}
+        title={t('more.notifTime.title')}
+        onClose={() => setShowNotifTimeSheet(false)}
+      >
+        <DateTimePicker
+          value={notifTimeDate}
+          mode="time"
+          display="spinner"
+          onChange={handleNotifTimeChange}
+          style={{ width: '100%' }}
+          textColor={colors.textPrimary}
+          accessibilityLabel={t('more.notifTime.title')}
+        />
+      </BottomSheet>
     </SafeAreaView>
   );
 }

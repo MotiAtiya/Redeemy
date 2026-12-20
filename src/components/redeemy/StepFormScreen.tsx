@@ -1,155 +1,97 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  StyleSheet,
-  Platform,
-  Animated,
-  I18nManager,
-} from 'react-native';
+import { Animated, I18nManager, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { StepProgressBar } from '@/components/redeemy/StepProgressBar';
+import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useContentWidth } from '@/hooks/useContentWidth';
 import { useKeyboardPadding } from '@/hooks/useKeyboardPadding';
+import type { StepForm } from '@/hooks/useStepForm';
+import { IconButton } from './IconButton';
+import { PrimaryButton } from './PrimaryButton';
+import { StepProgressBar } from './StepProgressBar';
 
 const STEP_SETTLE_MS = 400;
 
 interface Props {
   title: string;
-  onBack: () => void;
-  /** When true, back button shows 'close'; otherwise shows chevron-back/forward */
-  isFirstStep?: boolean;
-  totalSteps: number;
-  currentStepIndex: number;
-  /** Animation values returned by useStepAnimation */
-  fadeAnim: Animated.Value;
-  slideAnim: Animated.Value;
-  /** The footer button (or null for steps with self-contained navigation) */
-  footerButton?: ReactNode;
-  /** The current step content */
+  /** From useStepForm. */
+  form: StepForm;
+  /** Whether this step is answered (on the summary: whether everything is). */
+  canContinue: boolean;
+  /** Replaces "Continue", e.g. where a step may be left empty. */
+  continueLabel?: string;
+  saveLabel: string;
+  onSave: () => void;
+  saving: boolean;
+  /** Rendered above the form, e.g. the photo cropper. */
+  overlay?: ReactNode;
+  /** The current step. */
   children: ReactNode;
-  /** Extra nodes rendered before the main layout (e.g. CropModal) */
-  extras?: ReactNode;
-  /** Toast overlay rendered over everything */
-  toast?: ReactNode;
-  /** When provided, shows a save icon in the header (edit mode quick-save) */
-  onSave?: () => void;
-  isSaving?: boolean;
 }
 
-/**
- * Shared shell for add-credit, add-warranty, add-subscription multi-step forms.
- * Handles: SafeAreaView, header, animated step area, keyboard-aware footer.
- */
-export function StepFormScreen({
-  title,
-  onBack,
-  isFirstStep = false,
-  totalSteps,
-  currentStepIndex,
-  fadeAnim,
-  slideAnim,
-  footerButton,
-  children,
-  extras,
-  toast,
-  onSave,
-  isSaving = false,
-}: Props) {
+/** The frame of the five add / edit forms: header, animated step, progress and the main button. */
+export function StepFormScreen({ title, form, canContinue, continueLabel, saveLabel, onSave, saving, overlay, children }: Props) {
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
+  const { t } = useTranslation();
+  const contentWidth = useContentWidth();
   const keyboardPadding = useKeyboardPadding();
 
   // "Save" appears exactly where "Continue" was. Ignore taps until the new step
-  // has settled, or a double tap would save without showing the summary.
-  const [settledStep, setSettledStep] = useState(currentStepIndex);
+  // has settled, so a double tap doesn't save without showing the summary.
+  const [settledStep, setSettledStep] = useState(form.step);
   useEffect(() => {
-    const timer = setTimeout(() => setSettledStep(currentStepIndex), STEP_SETTLE_MS);
+    const timer = setTimeout(() => setSettledStep(form.step), STEP_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [currentStepIndex]);
-  const contentWidth = useContentWidth();
+  }, [form.step]);
 
-  const backIcon = isFirstStep
-    ? 'close'
-    : isRTL ? 'chevron-forward' : 'chevron-back';
+  const label = form.isSummary ? saveLabel : form.isVisit ? t('common.confirm') : (continueLabel ?? t('common.continue'));
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface }]} edges={['top']}>
-      {extras}
-
-      {/* Header */}
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.surface }]} edges={['top']}>
+      {overlay}
       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
-        <TouchableOpacity style={styles.headerBack} onPress={onBack} hitSlop={8}>
-          <Ionicons
-            name={backIcon}
-            size={24}
-            color={colors.textPrimary}
-          />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-          {title}
-        </Text>
-        {onSave ? (
-          <TouchableOpacity style={styles.headerRight} onPress={onSave} disabled={isSaving} hitSlop={8}>
-            {isSaving
-              ? <ActivityIndicator size="small" color={colors.primary} />
-              : <Ionicons name="checkmark" size={26} color={colors.primary} />
-            }
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.headerRight} />
-        )}
+        <IconButton
+          icon={form.isStart ? 'close' : I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'}
+          label={t(form.isStart ? 'common.close' : 'common.back')}
+          onPress={form.goBack}
+        />
+        <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
+        {/* As wide as the button, to keep the title in the middle */}
+        <View style={styles.headerEnd} />
       </View>
 
-      {/* Keyboard-aware wrapper */}
-      <Animated.View style={[styles.flex, { paddingBottom: keyboardPadding }]}>
-        {/* Animated step content */}
+      <Animated.View style={[styles.fill, { paddingBottom: keyboardPadding }]}>
         <Animated.View
-          style={[
-            { flex: 1, width: contentWidth },
-            { opacity: fadeAnim, transform: [{ translateX: slideAnim }] },
-          ]}
+          style={[styles.fill, { width: contentWidth, opacity: form.fadeAnim, transform: [{ translateX: form.slideAnim }] }]}
         >
           {children}
         </Animated.View>
-
-        {/* Footer: progress bar + optional button */}
         <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.separator }]}>
-          <StepProgressBar totalSteps={totalSteps} currentStep={currentStepIndex} />
-          <View pointerEvents={settledStep === currentStepIndex ? 'auto' : 'none'}>{footerButton}</View>
+          {form.showsProgress
+            ? <StepProgressBar totalSteps={form.stepCount} currentStep={form.index} />
+            : <View style={styles.noProgress} />}
+          <View pointerEvents={settledStep === form.step ? 'auto' : 'none'}>
+            <PrimaryButton label={label} onPress={form.isSummary ? onSave : form.goNext} disabled={!canContinue} loading={saving} />
+          </View>
         </View>
       </Animated.View>
-
-      {toast}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  flex: { flex: 1 },
+  fill: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 52,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 16,
+    borderBottomWidth: 1,
   },
-  headerBack: { width: 40, justifyContent: 'center' },
-  headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  headerRight: { width: 40 },
-  footer: {
-    paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 8 : 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  title: { flex: 1, fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  headerEnd: { width: 24 },
+  footer: { paddingHorizontal: 20, paddingBottom: Platform.OS === 'ios' ? 12 : 16, borderTopWidth: 1 },
+  noProgress: { height: 12 },
 });

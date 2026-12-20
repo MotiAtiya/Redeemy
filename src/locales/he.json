@@ -1,12 +1,10 @@
 {
   "tabs": {
     "credits": "זיכויים",
-    "stores": "חנויות",
     "warranties": "אחריויות",
     "subscriptions": "מנויים",
     "occasions": "אירועים",
     "documents": "מסמכים",
-    "history": "היסטוריה",
     "more": "עוד"
   },
   "credits": {
@@ -15,7 +13,7 @@
       "expiration": "תפוגה",
       "amount": "סכום",
       "storeAZ": "חנות א-ת",
-      "recent": "אחרונים"
+      "recent": "נוספו לאחרונה"
     },
     "search": "חיפוש לפי חנות או הערות…",
     "filter": {
@@ -49,22 +47,22 @@
     "sectionWarrantiesClosed": "אחריויות שמומשו",
     "sectionWarrantiesExpired": "אחריויות שפג תוקפן",
     "sectionSubscriptionsCancelled": "מנויים שבוטלו",
-    "sectionSubscriptionsExpired": "מנויים שפג תוקפם",
+    "sectionSubscriptionsExpired": "מנויים שהסתיימו",
     "dateRange": {
       "thisMonth": "החודש",
       "last3Months": "3 חודשים אחרונים",
       "thisYear": "השנה",
-      "allTime": "כל הזמן"
+      "allTime": "כל התקופות"
     },
     "sort": {
-      "recentlyRedeemed": "לאחרונה מומשו",
+      "recentlyRedeemed": "מהחדש לישן",
       "storeAZ": "שם חנות א-ת",
       "amountHighLow": "סכום (גבוה לנמוך)"
     },
     "search": "חיפוש בהיסטוריה…",
     "noResults": "לא נמצאו פריטים",
     "filter": {
-      "title": "סנן היסטוריה",
+      "title": "סינון ההיסטוריה",
       "dateRange": "טווח תאריכים",
       "type": "סוג",
       "typeAll": "הכל",
@@ -72,7 +70,7 @@
       "typeWarranties": "אחריויות",
       "typeSubscriptions": "מנויים",
       "category": "קטגוריה",
-      "apply": "החל סינון"
+      "apply": "הצגת התוצאות"
     },
     "empty": {
       "title": "ההיסטוריה ריקה",
@@ -96,34 +94,25 @@
     "theme": {
       "light": "בהיר",
       "dark": "כהה",
-      "system": "ברירת מחדל",
+      "system": "לפי המכשיר",
       "title": "מראה"
     },
     "language": {
       "label": "שפה",
       "title": "שפה",
-      "system": "ברירת מחדל של המערכת",
+      "system": "לפי המכשיר",
       "english": "English",
       "hebrew": "עברית",
       "restartTitle": "נדרשת הפעלה מחדש",
       "restartMessage": "האפליקציה תופעל מחדש כדי להחיל את שינוי השפה.",
-      "restartNow": "הפעל מחדש",
-      "ok": "אישור"
+      "restartNow": "הפעלה מחדש"
     },
     "dateFormat": {
       "label": "פורמט תאריך",
       "title": "פורמט תאריך"
     },
-    "defaultReminder": {
-      "label": "תזכורת ברירת מחדל",
-      "title": "תזכורת ברירת מחדל"
-    },
     "notifTime": {
-      "label": "שעת התראה",
       "title": "שעת התראה"
-    },
-    "expiryNotification": {
-      "label": "התראה ביום הפקיעה"
     },
     "currency": {
       "label": "מטבע ברירת מחדל",
@@ -131,10 +120,10 @@
       "ILS": "שקל ישראלי",
       "USD": "דולר אמריקאי",
       "EUR": "יורו",
-      "GBP": "פאונד בריטי"
+      "GBP": "לירה שטרלינג"
     },
     "about": {
-      "tagline": "לא שוכחים זיכויים",
+      "tagline": "כל מה שחשוב לזכור, במקום אחד",
       "version": "גרסה {{version}}",
       "contact": "צרו קשר במייל",
       "rateUs": "דרגו אותנו",
@@ -146,8 +135,8 @@
     "signOut": {
       "button": "התנתקות",
       "title": "התנתקות",
-      "message": "האם אתה בטוח שברצונך להתנתק?",
-      "error": "לא ניתן להתנתק. נסה שנית."
+      "message": "הנתונים שלכם שמורים, ותוכלו להתחבר שוב בכל עת.",
+      "error": "לא ניתן להתנתק. נסו שוב."
     },
     "editName": {
       "label": "שינוי שם",
@@ -159,44 +148,42 @@
       "title": "שינוי סיסמה",
       "current": "סיסמה נוכחית",
       "new": "סיסמה חדשה",
-      "confirm": "אשר סיסמה חדשה",
+      "confirm": "אימות הסיסמה החדשה",
       "save": "עדכון סיסמה",
-      "currentRequired": "נדרשת סיסמה נוכחית",
+      "currentRequired": "הזינו את הסיסמה הנוכחית",
       "wrongPassword": "הסיסמה הנוכחית שגויה",
       "successTitle": "הסיסמה עודכנה",
-      "successMessage": "הסיסמה שלך שונתה בהצלחה."
+      "successMessage": "הסיסמה שלכם שונתה."
     },
     "deleteData": {
-      "sectionLabel": "אזור סכנה",
-      "button": "מחק את כל הנתונים",
+      "sectionLabel": "מחיקת נתונים",
+      "button": "מחיקת כל הנתונים",
       "title": "מחיקת כל הנתונים",
-      "message": "פעולה זו תמחק לצמיתות את כל הזיכויים שלך ולא ניתן לבטל אותה.",
-      "confirm": "מחק הכל",
+      "message": "כל הזיכויים, המנויים, האחריויות, האירועים והמסמכים שהוספתם יימחקו לצמיתות, גם אצל בני המשפחה. אי אפשר לבטל את הפעולה.",
+      "confirm": "מחיקת הכל",
       "successTitle": "בוצע",
       "successMessage": "כל הנתונים נמחקו בהצלחה.",
-      "error": "לא ניתן למחוק את הנתונים. נסה שנית."
+      "error": "לא ניתן למחוק את הנתונים. נסו שוב."
     }
   },
   "account": {
     "title": "חשבון",
     "deleteAccount": {
       "button": "מחיקת חשבון",
-      "title": "מחיקת חשבון",
-      "message": "פעולה זו תמחק לצמיתות את חשבונך וכל הנתונים (זיכויים, אחריויות). לא ניתן לבטל פעולה זו.",
-      "confirm": "מחק את חשבוני",
-      "passwordTitle": "אימות זהות",
-      "passwordMessage": "הזינו את הסיסמה הנוכחית שלכם לאישור מחיקת החשבון.",
+      "confirm": "מחיקת החשבון",
+      "passwordTitle": "מחיקת החשבון",
+      "passwordMessage": "החשבון וכל מה שהוספתם יימחקו לצמיתות, גם אצל בני המשפחה, ואי אפשר לשחזר אותם. כדי לאשר, הזינו את הסיסמה.",
       "passwordPlaceholder": "סיסמה נוכחית",
-      "passwordRequired": "נדרשת סיסמה למחיקת החשבון",
+      "passwordRequired": "הזינו את הסיסמה כדי למחוק את החשבון",
       "wrongPassword": "סיסמה שגויה",
-      "error": "לא ניתן למחוק את החשבון. התנתק וחזור להתחבר, ולאחר מכן נסה שנית.",
-      "leaveFamilyFailed": "לא ניתן לעזוב את המשפחה, ולכן לא נמחק דבר. בדוק את החיבור ונסה שוב.",
+      "error": "לא ניתן למחוק את החשבון. התנתקו, התחברו מחדש ונסו שוב.",
+      "leaveFamilyFailed": "לא ניתן לעזוב את המשפחה, ולכן לא נמחק דבר. בדקו את החיבור ונסו שוב.",
       "reauthTitle": "אישור מחיקה",
-      "reauthMessage": "חשבונך וכל הנתונים יימחקו לצמיתות. להמשיך?"
+      "reauthMessage": "החשבון וכל מה שהוספתם יימחקו לצמיתות, גם אצל בני המשפחה. להמשיך?"
     }
   },
   "auth": {
-    "tagline": "לא שוכחים זיכויים",
+    "tagline": "כל מה שחשוב לזכור, במקום אחד",
     "or": "או",
     "displayName": "שם מלא",
     "email": "אימייל",
@@ -204,37 +191,36 @@
     "signIn": {
       "title": "התחברות",
       "button": "התחברות",
-      "noAccount": "אין לך חשבון?",
+      "noAccount": "אין לכם חשבון?",
       "createLink": "צרו חשבון",
       "forgotPassword": "שכחתי סיסמה"
     },
     "forgotPassword": {
       "title": "איפוס סיסמה",
-      "description": "הכניסו את האימייל שלכם ונשלח לכם קישור לאיפוס הסיסמה.",
-      "button": "שלח קישור לאיפוס",
+      "description": "הזינו את האימייל שלכם ונשלח לכם קישור לאיפוס הסיסמה.",
+      "button": "שליחת קישור לאיפוס",
       "successTitle": "האימייל נשלח!",
-      "successDescription": "בדוק את תיבת הדואר שלך לקישור לאיפוס הסיסמה. אם לא רואה, בדוק גם בספאם.",
+      "successDescription": "חפשו בתיבת הדואר את הקישור לאיפוס הסיסמה. אם הוא לא שם, בדקו גם בספאם.",
       "backToSignIn": "חזרה להתחברות"
     },
     "signUp": {
       "title": "יצירת חשבון",
-      "subtitle": "הצטרף ל-Redeemy לניהול כרטיסי המתנה",
+      "subtitle": "זיכויים, מנויים, אחריויות, אירועים ומסמכים במקום אחד",
       "button": "צרו חשבון",
-      "confirmPassword": "אישור סיסמה",
-      "haveAccount": "כבר יש לך חשבון?",
+      "confirmPassword": "אימות סיסמה",
+      "haveAccount": "כבר יש לכם חשבון?",
       "signInLink": "התחברות"
     },
     "google": "המשך עם Google",
-    "apple": "המשך עם Apple",
     "errors": {
-      "emailAlreadyInUse": "חשבון עם אימייל זה כבר קיים",
+      "emailAlreadyInUse": "כבר יש חשבון עם האימייל הזה. נסו להתחבר",
       "invalidEmail": "כתובת אימייל לא תקינה",
       "weakPassword": "הסיסמה חלשה מדי",
       "invalidCredential": "אימייל או סיסמה שגויים",
-      "tooManyRequests": "יותר מדי ניסיונות. נסה שוב מאוחר יותר",
-      "networkError": "שגיאת רשת. בדוק את החיבור",
-      "popupBlocked": "הדפדפן חסם את חלון ההתחברות. אפשר חלונות קופצים לאתר ונסה שוב",
-      "unexpected": "אירעה שגיאה בלתי צפויה. נסה שוב"
+      "tooManyRequests": "יותר מדי ניסיונות. נסו שוב מאוחר יותר",
+      "networkError": "אין חיבור. בדקו את האינטרנט ונסו שוב",
+      "popupBlocked": "הדפדפן חסם את חלון ההתחברות. אפשרו חלונות קופצים לאתר ונסו שוב",
+      "unexpected": "אירעה שגיאה. נסו שוב"
     },
     "strength": {
       "weak": "חלשה",
@@ -242,107 +228,53 @@
       "strong": "חזקה"
     },
     "validation": {
-      "displayNameRequired": "נדרש שם מלא",
-      "emailRequired": "נדרש אימייל",
-      "emailInvalid": "הכנס אימייל תקין",
-      "emailInvalidAddress": "הכנס כתובת אימייל תקינה",
-      "passwordRequired": "נדרשת סיסמה",
+      "displayNameRequired": "הזינו שם מלא",
+      "emailRequired": "הזינו כתובת אימייל",
+      "emailInvalid": "הזינו כתובת אימייל תקינה",
+      "emailInvalidAddress": "הזינו כתובת אימייל תקינה",
+      "passwordRequired": "הזינו סיסמה",
       "passwordMin": "הסיסמה חייבת להכיל לפחות 8 תווים",
-      "passwordUppercase": "חייב להכיל אות גדולה",
-      "passwordNumber": "חייב להכיל ספרה",
-      "passwordSpecial": "חייב להכיל תו מיוחד",
-      "confirmRequired": "אשר את הסיסמה",
+      "passwordUppercase": "הסיסמה חייבת להכיל אות גדולה באנגלית",
+      "passwordNumber": "הסיסמה חייבת להכיל ספרה",
+      "passwordSpecial": "הסיסמה חייבת להכיל תו מיוחד, למשל ! או ?",
+      "confirmRequired": "הזינו את הסיסמה פעם נוספת",
       "passwordMismatch": "הסיסמאות אינן תואמות"
     }
   },
   "addCredit": {
     "title": "הוספת זיכוי",
-    "titleAdd": "הוספת זיכוי",
     "titleEdit": "עריכת זיכוי",
-    "save": "שמירה",
-    "continue": "המשך",
-    "takePhoto": "פתח מצלמה",
-    "chooseGallery": "בחר מהגלריה",
-    "retakePhoto": "צילום מחדש",
-    "photosHint": "ניתן להוסיף עד 3 תמונות",
     "storeName": "שם החנות",
-    "amount": "סכום",
-    "category": "קטגוריה",
-    "expirationDate": "תאריך תפוגה",
-    "noExpiry": "ללא תאריך תפוגה",
-    "reminder": "תזכורת",
-    "notes": "הערות",
-    "notesPlaceholder": "קוד הנחה, הוראות מימוש, שם החנות…",
-    "notesYes": "כן, אוסיף הערה",
-    "notesNo": "דילוג",
-    "noPhotoYet": "טרם צולמה תמונה",
+    "notesPlaceholder": "קוד הזיכוי, תנאי המימוש…",
     "step": {
       "storeName": "שם החנות",
       "category": "קטגוריה",
       "amount": "סכום הזיכוי",
       "expiryDate": "תאריך תפוגה",
-      "reminder": "תזכורת",
-      "photo": "תמונה",
-      "notesQuestion": "הערות",
-      "notesInput": "הערות",
+      "photo": "תמונה או קוד",
       "summary": "הכל נראה טוב?"
-    },
-    "stepSub": {
-      "storeName": "הקלד את שם החנות או הרשת",
-      "category": "בחר את הקטגוריה המתאימה",
-      "amount": "לא לזלזל באגורות",
-      "expiryDate": "מתי פוגה הזיכוי?",
-      "reminder": "כמה זמן לפני שתרצה לקבל תזכורת?",
-      "photo": "צלמו את תעודת הזיכוי",
-      "notesQuestion": "האם ברצונך להוסיף הערה?",
-      "notesInput": "כתוב כל מידע שתרצה לזכור",
-      "summary": "בדוק את כל הפרטים לפני השמירה"
     },
     "summary": {
       "store": "חנות",
       "amount": "סכום",
-      "category": "קטגוריה",
-      "expiry": "תפוגה",
-      "noExpiry": "ללא תפוגה",
-      "reminder": "תזכורת",
-      "notes": "הערות",
-      "photo": "תמונה"
+      "expiry": "תפוגה"
     },
-    "error": {
-      "save": "לא ניתן לשמור",
-      "saveMessage": "בדוק את החיבור ונסה שנית.",
-      "photo": "העלאת התמונה נכשלה — הזיכוי נשמר ללא תמונה."
-    },
-    "validation": {
-      "storeName": "נדרש שם חנות",
-      "amountRequired": "נדרש סכום",
-      "amountInvalid": "הכנס סכום חיובי תקין",
-      "categoryRequired": "נדרשת קטגוריה",
-      "dateRequired": "נדרש תאריך תפוגה",
-      "datePast": "תאריך התפוגה חייב להיות בעתיד",
-      "photoRequired": "נדרשת תמונה",
-      "storeRequired": "נדרש שם חנות"
-    }
+    "codeOrNote": "קוד או הערה",
+    "storePlaceholder": "לדוגמה: זארה, סופר-פארם"
   },
   "addWarranty": {
     "title": "הוספת אחריות",
     "titleEdit": "עריכת אחריות",
     "step": {
       "storeName": "שם החנות",
-      "category": "קטגוריה",
-      "productName": "שם המוצר",
       "productType": "מה המוצר?",
       "productDetails": "מותג ודגם",
       "expiryDate": "תאריך תפוגה",
-      "reminder": "תזכורת",
-      "photo": "צלמו את הקבלה",
-      "notesQuestion": "להוסיף הערות?",
-      "notesInput": "הערות",
+      "photo": "צלמו את הקבלה או את תעודת האחריות",
       "summary": "הכל נראה טוב?"
     },
     "productType": {
-      "placeholder": "לדוגמה: תנור אפייה, טלוויזיה",
-      "notFound": "לא מצאת? כתוב בחופשיות"
+      "placeholder": "לדוגמה: תנור אפייה, טלוויזיה"
     },
     "brand": {
       "label": "מותג",
@@ -352,34 +284,13 @@
       "label": "דגם",
       "placeholder": "לדוגמה: HBF154"
     },
-    "optional": "אופציונלי",
-    "skip": "דלג",
-    "productNamePlaceholder": "לדוגמה: תנור אפייה Bosch HBF154",
-    "noExpiry": "ללא תאריך תפוגה",
-    "continue": "המשך",
-    "save": "שמירת אחריות",
-    "retakePhoto": "צילום מחדש",
-    "chooseGallery": "בחר מהגלריה",
-    "takePhoto": "צילום תמונה",
-    "photosHint": "ניתן להוסיף עד 3 תמונות",
-    "notesYes": "הוספת הערות",
-    "notesNo": "דילוג",
     "notesPlaceholder": "פרטי אחריות, מספר סידורי...",
     "summary": {
       "store": "חנות",
       "product": "מוצר",
-      "category": "קטגוריה",
-      "expiry": "תפוגה",
-      "reminder": "תזכורת",
-      "notes": "הערות",
-      "noExpiry": "ללא תפוגה"
+      "expiry": "תפוגה"
     },
-    "error": {
-      "save": "לא ניתן לשמור",
-      "saveMessage": "אנא נסה שוב.",
-      "photo": "העלאת התמונה נכשלה — האחריות נשמרה ללא תמונה.",
-      "photoRequired": "יש לצרף תמונה של האחריות"
-    }
+    "storePlaceholder": "לדוגמה: KSP, מחסני חשמל"
   },
   "warranties": {
     "title": "אחריויות",
@@ -390,104 +301,97 @@
     "noResults": "לא נמצאו אחריויות",
     "empty": {
       "title": "אין אחריויות עדיין",
-      "subtitle": "הוסיפו את האחריות הראשונה שלכם ואל תפספסו שום תוקף",
+      "subtitle": "הוסיפו את האחריות הראשונה שלכם, ונזכיר לכם לפני שהיא מסתיימת",
       "action": "הוספת אחריות"
     },
     "sort": {
       "expiry": "תפוגה",
       "productName": "שם מוצר",
       "storeName": "חנות א-ת",
-      "recent": "אחרונים"
+      "recent": "נוספו לאחרונה"
     },
-    "markClosed": "סמן כמומש",
+    "markClosed": "סימון כמומשה",
     "closedToast": "האחריות מומשה",
-    "deletedToast": "האחריות נמחקה",
     "closedConfirm": {
-      "title": "לסמן כמומש?",
-      "message": "האחריות תועבר להיסטוריה.",
-      "confirm": "מומש",
-      "cancel": "ביטול"
+      "title": "לסמן את האחריות כמומשה?",
+      "message": "האחריות תעבור להיסטוריה. אפשר להחזיר אותה משם.",
+      "confirm": "סימון כמומשה"
     }
   },
   "warranty": {
     "notFound": "האחריות לא נמצאה",
     "markClosed": {
-      "offlineMessage": "סימון אחריות כמומשת דורש חיבור לאינטרנט.",
-      "error": "לא ניתן לסמן את האחריות כמומשת. נסה שנית."
+      "error": "לא ניתן לסמן את האחריות כמומשה. נסו שוב."
     },
     "delete": {
-      "offlineMessage": "מחיקת אחריות דורשת חיבור לאינטרנט.",
-      "title": "מחק אחריות",
-      "message": "למחוק את האחריות של {{productName}}? לא ניתן לבטל פעולה זו.",
-      "button": "מחק",
-      "error": "לא ניתן למחוק את האחריות. נסה שנית."
+      "offlineMessage": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים.",
+      "title": "מחיקת אחריות",
+      "message": "למחוק את האחריות על {{productName}}? אי אפשר לבטל את הפעולה.",
+      "button": "מחיקה",
+      "error": "לא ניתן למחוק את האחריות. נסו שוב."
     },
     "action": {
       "edit": "עריכה",
-      "delete": "מחק"
+      "delete": "מחיקה",
+      "restore": "החזרה לאחריויות הפעילות"
     },
     "detail": {
-      "category": "קטגוריה",
-      "product": "מוצר",
-      "brand": "מותג",
-      "model": "דגם",
       "expires": "תפוגה",
       "noExpiry": "ללא תפוגה",
-      "reminder": "תזכורת",
-      "notes": "הערות",
-      "added": "נוסף"
+      "notes": "הערות"
     },
-    "closedOn": "מומש ב-{{date}}"
+    "closedOn": "מומשה ב-{{date}}",
+    "restore": {
+      "error": "לא ניתן להחזיר את האחריות. נסו שוב."
+    }
   },
   "credit": {
     "notFound": "הזיכוי לא נמצא",
     "markRedeemed": {
-      "button": "סמן כמומש",
-      "title": "סמן כמומש",
-      "message": "הזיכוי יועבר להיסטוריה שלך.",
-      "confirm": "סמן כמומש",
-      "error": "לא ניתן לעדכן את הזיכוי. נסה שנית.",
-      "offlineMessage": "סימון זיכויים כמומשים דורש חיבור לאינטרנט."
+      "button": "סימון כמומש",
+      "title": "הזיכוי נוצל?",
+      "message": "אם נוצל במלואו, הוא יעבור להיסטוריה ואפשר להחזיר אותו משם.",
+      "confirm": "נוצל במלואו",
+      "error": "לא ניתן לעדכן את הזיכוי. נסו שוב.",
+      "partial": "נשאר סכום"
     },
     "delete": {
-      "offlineMessage": "מחיקת זיכויים דורשת חיבור לאינטרנט.",
-      "title": "מחק זיכוי",
-      "message": "למחוק את זיכוי {{storeName}}? לא ניתן לבטל פעולה זו.",
-      "button": "מחק",
-      "error": "לא ניתן למחוק את הזיכוי. נסה שנית."
+      "offlineMessage": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים.",
+      "title": "מחיקת זיכוי",
+      "message": "למחוק את הזיכוי של {{storeName}}? אי אפשר לבטל את הפעולה.",
+      "button": "מחיקה",
+      "error": "לא ניתן למחוק את הזיכוי. נסו שוב."
     },
     "action": {
       "edit": "עריכה",
-      "delete": "מחק",
-      "restore": "החזר לפעיל"
+      "delete": "מחיקה",
+      "restore": "החזרה לזיכויים הפעילים"
     },
     "restore": {
-      "error": "לא ניתן לשחזר את הזיכוי. נסה שנית."
+      "error": "לא ניתן להחזיר את הזיכוי. נסו שוב."
     },
     "detail": {
-      "category": "קטגוריה",
       "expires": "תפוגה",
       "noExpiry": "ללא תפוגה",
-      "reminder": "תזכורת",
-      "reminderDays_one": "יום אחד לפני",
-      "reminderDays_two": "יומיים לפני",
-      "reminderDays_many": "{{count}} ימים לפני",
-      "reminderDays_other": "{{count}} ימים לפני",
-      "notes": "הערות",
-      "added": "נוסף"
+      "notes": "הערות"
     },
     "redeemed": "מומש",
-    "redeemedOn": "מומש ב-{{date}}"
+    "redeemedOn": "מומש ב-{{date}}",
+    "remaining": {
+      "title": "כמה נשאר בזיכוי?",
+      "invalid": "הזינו סכום קטן מ-{{amount}}",
+      "save": "עדכון הסכום"
+    }
   },
   "store": {
-    "active": "פעיל",
-    "redeemed": "מומש",
+    "active": "פעילים",
+    "redeemed": "מומשו",
     "empty": "אין זיכויים לחנות זו"
   },
   "badge": {
     "expired": "פג תוקף",
     "noExpiry": "ללא תפוגה",
-    "today": "היום",
+    "today": "יום אחרון",
     "days_one": "נותר יום אחד",
     "days_two": "נותרו יומיים",
     "days_many": "נותרו {{count}} ימים",
@@ -515,23 +419,23 @@
   },
   "crop": {
     "cancel": "ביטול",
-    "hint": "גרור פינות לחיתוך",
     "done": "סיום"
   },
   "offline": {
-    "toast": "אין חיבור — מציג נתונים שמורים",
+    "toast": "אין חיבור לאינטרנט. מוצגים הנתונים השמורים",
     "title": "אין חיבור לאינטרנט",
-    "cannotSave": "לא ניתן לשמור במצב לא מקוון."
+    "cannotSave": "כדי לשמור צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים.",
+    "cannotDelete": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים."
   },
   "reminders": {
     "credit": {
       "title": "זיכוי עומד לפוג",
-      "body_one": "{{storeName}} — {{amount}} פג מחר",
-      "body_two": "{{storeName}} — {{amount}} פג בעוד יומיים",
-      "body_many": "{{storeName}} — {{amount}} פג בעוד {{count}} ימים",
-      "body_other": "{{storeName}} — {{amount}} פג בעוד {{count}} ימים",
-      "lastDayTitle": "היום הוא היום האחרון!",
-      "lastDayBody": "היום הוא היום האחרון למימוש זיכוי {{storeName}} — {{amount}}"
+      "body_one": "הזיכוי של {{storeName}} ({{amount}}) פג מחר",
+      "body_two": "הזיכוי של {{storeName}} ({{amount}}) פג בעוד יומיים",
+      "body_many": "הזיכוי של {{storeName}} ({{amount}}) פג בעוד {{count}} ימים",
+      "body_other": "הזיכוי של {{storeName}} ({{amount}}) פג בעוד {{count}} ימים",
+      "lastDayTitle": "היום האחרון לנצל את הזיכוי",
+      "lastDayBody": "הזיכוי של {{storeName}} ({{amount}}) פג היום"
     },
     "warranty": {
       "title": "אחריות עומדת להסתיים",
@@ -548,32 +452,32 @@
       "body_two": "{{name}}: התוקף פג בעוד יומיים",
       "body_many": "{{name}}: התוקף פג בעוד {{count}} ימים",
       "body_other": "{{name}}: התוקף פג בעוד {{count}} ימים",
-      "lastDayTitle": "היום האחרון של המסמך",
+      "lastDayTitle": "תוקף המסמך פג היום",
       "lastDayBody": "{{name}}: התוקף פג היום"
     },
     "subscription": {
       "renewsTitle": "מנוי עומד להתחדש",
-      "renewsBody_one": "המנוי ל-{{name}} מתחדש מחר",
-      "renewsBody_two": "המנוי ל-{{name}} מתחדש בעוד יומיים",
-      "renewsBody_many": "המנוי ל-{{name}} מתחדש בעוד {{count}} ימים",
-      "renewsBody_other": "המנוי ל-{{name}} מתחדש בעוד {{count}} ימים",
+      "renewsBody_one": "המנוי ל-{{name}} מתחדש מחר. לא צריכים אותו? זה הזמן לבטל",
+      "renewsBody_two": "המנוי ל-{{name}} מתחדש בעוד יומיים. לא צריכים אותו? זה הזמן לבטל",
+      "renewsBody_many": "המנוי ל-{{name}} מתחדש בעוד {{count}} ימים. לא צריכים אותו? זה הזמן לבטל",
+      "renewsBody_other": "המנוי ל-{{name}} מתחדש בעוד {{count}} ימים. לא צריכים אותו? זה הזמן לבטל",
       "endsTitle": "מנוי עומד להסתיים",
-      "endsBody_one": "המנוי ל-{{name}} מסתיים מחר ולא יתחדש לבד",
-      "endsBody_two": "המנוי ל-{{name}} מסתיים בעוד יומיים ולא יתחדש לבד",
-      "endsBody_many": "המנוי ל-{{name}} מסתיים בעוד {{count}} ימים ולא יתחדש לבד",
-      "endsBody_other": "המנוי ל-{{name}} מסתיים בעוד {{count}} ימים ולא יתחדש לבד",
-      "reviewTitle": "כדאי לבדוק",
+      "endsBody_one": "המנוי ל-{{name}} מסתיים מחר ולא יתחדש אוטומטית",
+      "endsBody_two": "המנוי ל-{{name}} מסתיים בעוד יומיים ולא יתחדש אוטומטית",
+      "endsBody_many": "המנוי ל-{{name}} מסתיים בעוד {{count}} ימים ולא יתחדש אוטומטית",
+      "endsBody_other": "המנוי ל-{{name}} מסתיים בעוד {{count}} ימים ולא יתחדש אוטומטית",
+      "reviewTitle": "המנוי עדיין משתלם?",
       "reviewBody": "המנוי ל-{{name}} עדיין בשימוש? שווה לוודא שהוא עדיין מתאים",
       "trialTitle": "תקופת הניסיון מסתיימת",
-      "trialBody_one": "תקופת הניסיון של {{name}} מסתיימת מחר",
-      "trialBody_two": "תקופת הניסיון של {{name}} מסתיימת בעוד יומיים",
-      "trialBody_many": "תקופת הניסיון של {{name}} מסתיימת בעוד {{count}} ימים",
-      "trialBody_other": "תקופת הניסיון של {{name}} מסתיימת בעוד {{count}} ימים",
-      "discountTitle": "תקופת ההנחה מסתיימת",
-      "discountBody_one": "תקופת ההנחה של {{name}} מסתיימת מחר",
-      "discountBody_two": "תקופת ההנחה של {{name}} מסתיימת בעוד יומיים",
-      "discountBody_many": "תקופת ההנחה של {{name}} מסתיימת בעוד {{count}} ימים",
-      "discountBody_other": "תקופת ההנחה של {{name}} מסתיימת בעוד {{count}} ימים",
+      "trialBody_one": "תקופת הניסיון של {{name}} מסתיימת מחר, ואז מתחיל החיוב",
+      "trialBody_two": "תקופת הניסיון של {{name}} מסתיימת בעוד יומיים, ואז מתחיל החיוב",
+      "trialBody_many": "תקופת הניסיון של {{name}} מסתיימת בעוד {{count}} ימים, ואז מתחיל החיוב",
+      "trialBody_other": "תקופת הניסיון של {{name}} מסתיימת בעוד {{count}} ימים, ואז מתחיל החיוב",
+      "discountTitle": "המבצע עומד להסתיים",
+      "discountBody_one": "מחיר המבצע של {{name}} מסתיים מחר, ואז חוזרים למחיר הרגיל",
+      "discountBody_two": "מחיר המבצע של {{name}} מסתיים בעוד יומיים, ואז חוזרים למחיר הרגיל",
+      "discountBody_many": "מחיר המבצע של {{name}} מסתיים בעוד {{count}} ימים, ואז חוזרים למחיר הרגיל",
+      "discountBody_other": "מחיר המבצע של {{name}} מסתיים בעוד {{count}} ימים, ואז חוזרים למחיר הרגיל",
       "commitmentTitle": "התחייבות עומדת להסתיים",
       "commitmentBody_one": "ההתחייבות ל-{{name}} מסתיימת מחר. זה הזמן לבדוק מחיר או לבטל",
       "commitmentBody_two": "ההתחייבות ל-{{name}} מסתיימת בעוד יומיים. זה הזמן לבדוק מחיר או לבטל",
@@ -585,7 +489,8 @@
       "soonBody_one": "מחר",
       "soonBody_two": "בעוד יומיים",
       "soonBody_many": "בעוד {{count}} ימים",
-      "soonBody_other": "בעוד {{count}} ימים"
+      "soonBody_other": "בעוד {{count}} ימים",
+      "eveBody": "מחר. לפי הלוח העברי היום מתחיל כבר הערב"
     }
   },
   "common": {
@@ -596,20 +501,54 @@
     "off": "כבוי",
     "continue": "המשך",
     "save": "שמירה",
-    "choosePhotoSource": "בחר מקור תמונה",
+    "choosePhotoSource": "איך להוסיף את התמונה?",
     "exitForm": {
       "title": "לצאת מהטופס?",
-      "message": "הנתונים שהזנת לא יישמרו",
+      "message": "מה שהזנתם לא יישמר",
       "confirm": "יציאה"
     },
-    "missingDetails": "חסרים פרטי חובה. השלם אותם ונסה שוב."
+    "back": "חזרה",
+    "close": "סגירה",
+    "moreActions": "פעולות נוספות",
+    "sort": "מיון",
+    "filter": "סינון",
+    "clearText": "ניקוי הטקסט",
+    "showPassword": "הצגת הסיסמה",
+    "addPhoto": "הוספת תמונה",
+    "removePhoto": "הסרת תמונה {{number}}",
+    "photoNumber": "תמונה {{number}} מתוך {{total}}",
+    "savePhoto": "שמירת התמונה",
+    "rotatePhoto": "סיבוב התמונה",
+    "stepNumber": "שלב {{number}} מתוך {{total}}",
+    "removeFilter": "הסרת הסינון {{name}}",
+    "saveFailed": "השמירה נכשלה. בדקו את החיבור ונסו שוב.",
+    "copy": "העתקה",
+    "copied": "הועתק",
+    "confirm": "אישור",
+    "edit": "עריכה",
+    "missing": "חסר",
+    "continueWithoutPhoto": "המשך בלי תמונה",
+    "mustBeOnline": "כדי לעשות זאת צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים.",
+    "goBack": "חזרה",
+    "photo": "תמונה",
+    "photoUploadFailed": "הפריט נשמר, אבל העלאת התמונה נכשלה. אפשר להוסיף אותה דרך עריכה.",
+    "takePhoto": "צילום תמונה",
+    "chooseGallery": "בחירה מהגלריה",
+    "tapToEdit": "לשינוי פרט, לחצו עליו",
+    "notes": "הערות",
+    "category": "קטגוריה",
+    "photos": "תמונות",
+    "none": "ללא",
+    "optional": "{{label}} (לא חובה)",
+    "photosHint": "לא חובה. אפשר להוסיף עד 3 תמונות",
+    "currency": "מטבע"
   },
   "image": {
     "openError": "לא ניתן לפתוח את התמונה. נסו תמונה אחרת.",
     "savedTitle": "נשמר",
-    "savedMessage": "התמונה נשמרה לגלריה שלך.",
-    "saveError": "לא ניתן לשמור את התמונה. נסה שנית.",
-    "permissionDenied": "אפשר ל-Redeemy גישה לגלריה בהגדרות."
+    "savedMessage": "התמונה נשמרה בגלריה.",
+    "saveError": "לא ניתן לשמור את התמונה. נסו שוב.",
+    "permissionDenied": "אפשרו ל-Redeemy גישה לתמונות בהגדרות המכשיר."
   },
   "toasts": {
     "created": {
@@ -634,28 +573,31 @@
       "document": "מסמך נמחק"
     },
     "creditRedeemed": "הזיכוי מומש",
-    "creditRestored": "הזיכוי הוחזר לפעיל",
-    "warrantyClosed": "האחריות נסגרה",
-    "subscriptionCancelled": "המנוי בוטל",
+    "creditRestored": "הזיכוי חזר לזיכויים הפעילים",
+    "warrantyClosed": "האחריות מומשה",
+    "subscriptionCancelled": "המנוי סומן כמבוטל",
     "subscriptionRenewed": "המנוי חודש",
     "subscriptionExpired": "המנוי הועבר להיסטוריה",
     "documentRenewed": "תאריך התפוגה עודכן",
-    "documentDiscarded": "המסמך הוסר",
+    "documentDiscarded": "המסמך נמחק",
     "familyCreated": "המשפחה נוצרה!",
-    "inviteCopied": "קוד ההזמנה הועתק"
+    "inviteCopied": "קוד ההזמנה הועתק",
+    "creditAmountUpdated": "הסכום שנותר עודכן",
+    "warrantyRestored": "האחריות חזרה לאחריויות הפעילות",
+    "inviteMessageCopied": "ההזמנה הועתקה. הדביקו אותה בהודעה"
   },
   "notificationSettings": {
     "title": "התראות",
-    "enable": "אפשר התראות",
+    "enable": "הפעלת התראות",
     "notifTime": "שעת התראה",
     "autoReminders": "תזכורות אוטומטיות",
     "credits": "זיכויים",
     "warranties": "אחריויות",
     "subscriptions": "מנויים",
     "reminderBefore": "תזכורת לפני תפוגה",
-    "reminderBeforeBilling": "תזכורת לפני חיוב",
-    "lastDayAlert": "התראה ביום האחרון",
-    "lastDayBeforeBilling": "התראה יום לפני החיוב",
+    "reminderBeforeBilling": "תזכורת לפני חידוש או סיום",
+    "lastDayAlert": "תזכורת ביום האחרון",
+    "lastDayBeforeBilling": "תזכורת נוספת יום לפני",
     "none": "ללא",
     "sheetTitleCredit": "תזכורת לזיכויים",
     "sheetTitleWarranty": "תזכורת לאחריויות",
@@ -663,23 +605,24 @@
     "sheetTitleOccasion": "תזכורת לפני האירוע",
     "occasions": "אירועים",
     "reminderBeforeOccasion": "תזכורת לפני האירוע",
-    "onDayAlert": "התראה ביום האירוע",
+    "onDayAlert": "תזכורת ביום האירוע",
     "documents": "מסמכים",
     "reminderBeforeExpiry": "תזכורת לפני תפוגה",
-    "expiryDayAlert": "התראה ביום התפוגה",
+    "expiryDayAlert": "תזכורת ביום האחרון",
     "sheetTitleDocument": "תזכורת לתפוגת מסמכים",
     "appIconBadge": {
       "section": "אייקון האפליקציה",
       "label": "נקודה אדומה",
-      "subtitle": "הצג ספירה על אייקון האפליקציה כשיש זיכויים שעומדים לפוג"
+      "subtitle": "מספר על אייקון האפליקציה כשיש זיכויים שעומדים לפוג"
     },
     "push": {
-      "daily": "התזכורות נשלחות לדפדפן הזה פעם ביום, בבוקר.",
+      "daily": "כשההתראות פעילות, התזכורות מגיעות למכשיר הזה פעם ביום, בבוקר.",
       "needsInstall": "באייפון צריך קודם להוסיף את האתר למסך הבית: כפתור השיתוף ← \"הוספה למסך הבית\", ואז לפתוח משם ולהפעיל כאן.",
       "denied": "ההתראות חסומות עבור האתר הזה. אפשר לאשר אותן בהגדרות הדפדפן או המכשיר.",
       "unsupported": "הדפדפן הזה לא תומך בהתראות.",
       "failed": "לא הצלחנו להפעיל את ההתראות. בדקו את החיבור ונסו שוב."
-    }
+    },
+    "turnOnToChange": "הפעילו התראות כדי לשנות את ההגדרות האלה"
   },
   "reminder": {
     "1day": "יום אחד",
@@ -693,70 +636,73 @@
     "sectionLabel": "משפחה",
     "createRow": "יצירת משפחה",
     "joinRow": "הצטרפות למשפחה",
-    "memberCount_one": "חבר אחד",
-    "memberCount_two": "שני חברים",
-    "memberCount_many": "{{count}} חברים",
-    "memberCount_other": "{{count}} חברים",
+    "memberCount_one": "עדיין רק אתם",
+    "memberCount_two": "שני בני משפחה",
+    "memberCount_many": "{{count}} בני משפחה",
+    "memberCount_other": "{{count}} בני משפחה",
     "createScreen": {
       "title": "יצירת משפחה",
       "namePlaceholder": "שם המשפחה",
       "nameHelper": "לדוגמה: משפחת כהן",
-      "description": "צרו מרחב משותף לכרטיסי המתנה של המשפחה. כל אחד יכול להוסיף את הקרדיטים שלו, וכולם מתעדכנים בזמן אמת.",
+      "description": "צרו מרחב משותף למשפחה, שמתעדכן אצל כולם בזמן אמת.",
       "createButton": "יצירה"
     },
     "manageScreen": {
       "inviteSection": "קוד הזמנה",
-      "inviteExpires": "פג תוקף בעוד {{time}}",
-      "inviteExpired": "הקוד פג תוקף",
-      "inviteCopy": "העתק",
+      "inviteExpires": "בתוקף עוד {{time}} שעות",
       "inviteRegenerate": "חידוש קוד",
-      "inviteGenerateNew": "צור קוד חדש",
-      "membersSection": "חברים",
-      "adminBadge": "מנהל",
-      "actionsSection": "משפחה",
-      "renameButton": "שינוי שם משפחה",
+      "inviteGenerateNew": "יצירת קוד חדש",
+      "membersSection": "בני המשפחה",
+      "adminBadge": "מנהל/ת",
+      "actionsSection": "ניהול",
+      "renameButton": "שינוי השם של המשפחה",
       "transferAdminButton": "העברת ניהול",
       "transferAdminTitle": "העברת ניהול",
-      "transferAdminMessage": "בחר חבר שיהפוך למנהל החדש:",
-      "transferAdminConfirm": "מינוי מנהל/ת",
+      "transferAdminMessage": "למי להעביר את ניהול המשפחה?",
       "leaveButton": "עזיבת משפחה",
       "leaveConfirmTitle": "לעזוב את {{name}}?",
-      "leaveConfirmMessage": "הזיכויים שלך יישארו אצלך.",
-      "leaveConfirmAction": "עזוב",
+      "leaveConfirmMessage": "כל מה שהוספתם יישאר אצלכם, ולא יוצג יותר לשאר בני המשפחה.",
+      "leaveConfirmAction": "עזיבה",
       "removeConfirmTitle": "להסיר את {{name}}?",
-      "removeConfirmMessage": "הזיכויים שלהם יישארו אצלהם.",
-      "removeConfirmAction": "הסר"
+      "removeConfirmMessage": "כל מה שהוסיפו יישאר אצלם, ולא יוצג יותר לשאר בני המשפחה.",
+      "removeConfirmAction": "הסרה",
+      "copyCode": "העתקת קוד ההזמנה",
+      "removeMember": "הסרת {{name}} מהמשפחה",
+      "inviteExpiresMinutes_one": "בתוקף עוד דקה אחת",
+      "inviteExpiresMinutes_two": "בתוקף עוד שתי דקות",
+      "inviteExpiresMinutes_many": "בתוקף עוד {{count}} דקות",
+      "inviteExpiresMinutes_other": "בתוקף עוד {{count}} דקות",
+      "inviteSend": "שליחת הזמנה",
+      "inviteMessage": "הוזמנתם להצטרף למשפחה שלנו ב-Redeemy.\n\n1. היכנסו לאתר והירשמו:\n{{url}}\n2. עברו ל\"עוד\" ובחרו \"הצטרפות למשפחה\"\n3. הזינו את הקוד:\n{{code}}\n\nהקוד תקף לזמן מוגבל, עד 12 שעות."
     },
     "join": {
       "title": "הצטרפות למשפחה",
       "subtitle": "הזינו את קוד ההזמנה בן 10 התווים שנשלח אליכם ממנהל/ת המשפחה.",
       "codeLabel": "קוד הזמנה",
-      "button": "הצטרף",
+      "button": "הצטרפות",
       "errors": {
-        "invalidCode": "קוד הזמנה לא חוקי. בדוק ונסה שוב.",
-        "expiredCode": "קוד ההזמנה פג תוקף. בקש מהמנהל ליצור קוד חדש.",
+        "invalidCode": "קוד ההזמנה שגוי. בדקו אותו ונסו שוב.",
+        "expiredCode": "קוד ההזמנה כבר לא בתוקף. בקשו קוד חדש ממנהל/ת המשפחה.",
         "familyFull": "המשפחה מלאה (מקסימום 6 חברים).",
-        "alreadyInFamily": "אתה כבר חבר במשפחה זו.",
-        "networkError": "לא ניתן להצטרף. בדוק את החיבור ונסה שוב."
+        "networkError": "לא ניתן להצטרף. בדקו את החיבור ונסו שוב."
       }
     },
     "errors": {
-      "createFailed": "לא ניתן ליצור משפחה. נסה שוב.",
-      "generateFailed": "לא ניתן ליצור קוד הזמנה. נסה שוב.",
-      "leaveFailed": "לא ניתן לעזוב את המשפחה. נסה שוב.",
-      "removeFailed": "לא ניתן להסיר את החבר. נסה שוב.",
-      "renameFailed": "לא ניתן לשנות את שם המשפחה. נסה שוב.",
-      "transferAdminFailed": "לא ניתן להעביר ניהול. נסה שוב."
-    }
+      "createFailed": "לא ניתן ליצור משפחה. נסו שוב.",
+      "generateFailed": "לא ניתן ליצור קוד הזמנה. נסו שוב.",
+      "leaveFailed": "לא ניתן לעזוב את המשפחה. נסו שוב.",
+      "removeFailed": "ההסרה מהמשפחה נכשלה. נסו שוב.",
+      "renameFailed": "לא ניתן לשנות את שם המשפחה. נסו שוב.",
+      "transferAdminFailed": "לא ניתן להעביר את הניהול. נסו שוב.",
+      "loadFailed": "לא ניתן לטעון את המשפחה. בדקו את החיבור ונסו שוב."
+    },
+    "notFound": "אתם לא שייכים כרגע למשפחה. אפשר ליצור משפחה או להצטרף אליה במסך \"עוד\".",
+    "visibilityNote": "כל מה ששמרתם ותשמרו באפליקציה, כולל מסמכים ותמונות, יהיה גלוי לכל בני המשפחה."
   },
   "subscriptions": {
     "title": "מנויים",
     "monthlyTotal": "{{amount}}/חודש",
     "allFree": "כל המנויים חינמיים",
-    "activeCount_one": "מנוי פעיל אחד",
-    "activeCount_two": "שני מנויים פעילים",
-    "activeCount_many": "{{count}} מנויים פעילים",
-    "activeCount_other": "{{count}} מנויים פעילים",
     "search": "חיפוש לפי שירות או הערות…",
     "filter": {
       "all": "הכל"
@@ -765,17 +711,13 @@
       "billingDate": "תאריך חיוב",
       "serviceAZ": "שירות א-ת",
       "amount": "סכום",
-      "recent": "אחרונים"
+      "recent": "נוספו לאחרונה"
     },
     "noResults": "לא נמצאו מנויים",
     "empty": {
       "title": "אין מנויים עדיין",
       "subtitle": "הוסיפו את המנוי הראשון שלכם ועקבו אחרי תשלומים חוזרים",
       "action": "הוספת מנוי"
-    },
-    "billingCycle": {
-      "monthly": "חודשי",
-      "annual": "שנתי"
     },
     "category": {
       "communication": "תקשורת",
@@ -791,7 +733,7 @@
       "automotive": "רכב",
       "finance": "פיננסים",
       "news": "עיתונות ומדיה",
-      "loyalty": "חבר מועדון",
+      "loyalty": "מועדון לקוחות",
       "other": "אחר"
     }
   },
@@ -801,7 +743,7 @@
     "fashion": "אופנה",
     "electronics": "אלקטרוניקה",
     "home": "בית וגינה",
-    "beauty": "יופי ובריאות",
+    "beauty": "יופי וטיפוח",
     "sports": "ספורט וכושר",
     "travel": "נסיעות",
     "toys": "צעצועים וילדים",
@@ -830,8 +772,8 @@
     "renewsOnDate": "החיוב הבא בעוד {{days}} ימים — {{date}}",
     "cancelled": "בוטל",
     "cancelledOn": "בוטל ב-{{date}}",
-    "expired": "פג תוקף",
-    "expiredOn": "פג תוקף ב-{{date}}",
+    "expired": "הסתיים",
+    "expiredOn": "הסתיים ב-{{date}}",
     "badgeTimeToday": "היום",
     "badgeTimeDays_one": "מחר",
     "badgeTimeDays_two": "בעוד יומיים",
@@ -845,125 +787,101 @@
     "badgeTimeMonths_two": "בעוד חודשיים",
     "badgeTimeMonths_many": "בעוד {{count}} חודשים",
     "badgeTimeMonths_other": "בעוד {{count}} חודשים",
-    "badgeTrialEnds": "ניסיון מסתיים {{time}}",
-    "badgeDiscountEnds": "מחיר מוזל מסתיים {{time}}",
-    "badgeReview": "בדיקה {{time}}",
+    "badgeTrialEnds": "הניסיון מסתיים {{time}}",
+    "badgeDiscountEnds": "המבצע מסתיים {{time}}",
+    "badgeReview": "תזכורת {{time}}",
     "badgeRenews": "מתחדש {{time}}",
-    "badgeExpires": "פג {{time}}",
+    "badgeExpires": "מסתיים {{time}}",
     "needsRenewal": "צריך חידוש",
-    "badgeCommitmentEnds": "התחייבות נגמרת {{time}}"
+    "badgeCommitmentEnds": "ההתחייבות מסתיימת {{time}}"
   },
   "subscription": {
     "notFound": "המנוי לא נמצא",
     "detail": {
-      "billing": "חיוב",
-      "nextBilling": "חיוב הבא",
-      "category": "קטגוריה",
+      "nextBilling": "החיוב הבא",
       "renewalType": "חידוש",
       "manualRenewal": "חידוש ידני",
-      "reminder": "תזכורת",
       "notes": "הערות",
-      "added": "נוסף",
-      "freeTrial": "תקופת ניסיון",
-      "annualRenewal": "{{date}} — בעוד {{days}} ימים",
-      "annualRenewal_one": "{{date}} — בעוד יום אחד",
-      "annualRenewal_two": "{{date}} — בעוד יומיים",
-      "renewsToday": "מתחדש היום",
-      "tomorrow": "מחר",
-      "inDays_one": "בעוד יום אחד",
-      "inDays_two": "בעוד יומיים",
-      "inDays_many": "בעוד {{count}} ימים",
-      "inDays_other": "בעוד {{count}} ימים",
-      "freeTrialDetail": "מסתיים ב-{{date}}",
       "freeTrialBilling": "ניסיון חינם",
-      "reminderDays_one": "יום אחד לפני",
-      "reminderDays_two": "יומיים לפני",
-      "reminderDays_many": "{{count}} ימים לפני",
-      "reminderDays_other": "{{count}} ימים לפני",
       "free": "חינמי",
       "monthlyAmount": "{{amount}}/חודש",
-      "annualAmount": "{{amount}}/שנה ({{monthly}}/חודש)",
       "commitmentLabel": "התחייבות",
-      "billingDay": "יום חיוב",
-      "billingDayValue": "ה-{{day}} לכל חודש",
       "autoRenewal": "אוטומטי",
-      "discountedPeriod": "תקופה מוזלת",
-      "discountedDetail": "{{price}} עד {{date}}",
       "registrationDate": "תאריך הרשמה",
-      "reviewReminder": "תזכורת ביקורת",
+      "reviewReminder": "תזכורת לבדיקה",
       "reviewReminderValue_one": "כל חודש",
       "reviewReminderValue_two": "כל חודשיים",
       "reviewReminderValue_many": "כל {{count}} חודשים",
       "reviewReminderValue_other": "כל {{count}} חודשים",
-      "specialPeriodReminderLabel": "תזכורת לסיום",
-      "specialPeriodReminderValue": "7 ימים לפני הסיום",
-      "addedBy": "נוסף ע״י",
       "yearlyPrice": "{{amount}}/שנה",
-      "commitmentValue": "עד {{date}}, ואז ממשיך לבד",
+      "commitmentValue": "עד {{date}}, ואז ממשיך ללא התחייבות",
       "endsLabel": "תוקף",
-      "endsValue": "נגמר ב-{{date}} אם לא מחדשים"
+      "endsValue": "מסתיים ב-{{date}} אם לא מחדשים",
+      "thenPrice": "אחר כך",
+      "thenPriceValue": "{{price}} החל מ-{{date}}",
+      "perYear": "לשנה"
     },
     "action": {
       "edit": "עריכה",
-      "delete": "מחק לצמיתות"
+      "delete": "מחיקה לצמיתות",
+      "restore": "החזרה למנויים הפעילים"
     },
     "cancel": {
-      "title": "בטל מנוי",
-      "message": "לבטל את {{name}}? המנוי יועבר לארכיון.",
-      "confirm": "בטל מנוי",
-      "error": "לא ניתן לבטל. בדוק את החיבור ונסה שנית.",
-      "offlineMessage": "ביטול מנויים דורש חיבור לאינטרנט."
+      "title": "לסמן את המנוי כמבוטל?",
+      "message": "{{name}} יסומן כמבוטל ויעבור להיסטוריה. הסימון כאן לא מבטל את המנוי מול החברה, את זה צריך לעשות אצלה.",
+      "confirm": "סימון כמבוטל",
+      "error": "לא ניתן לעדכן את המנוי. בדקו את החיבור ונסו שוב."
     },
     "delete": {
       "title": "למחוק לצמיתות?",
-      "message": "הפעולה תמחק את {{name}} לצמיתות ולא ניתן לשחזר.",
-      "button": "מחק",
-      "error": "לא ניתן למחוק. בדוק את החיבור ונסה שנית."
+      "message": "{{name}} יימחק לצמיתות, ואי אפשר יהיה לשחזר אותו.",
+      "button": "מחיקה",
+      "error": "לא ניתן למחוק. בדקו את החיבור ונסו שוב.",
+      "offlineMessage": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים."
     },
-    "cancelledBanner": "בוטל ב-{{date}}",
     "renewalPrompt": {
       "title": "הגיע מועד החידוש",
-      "body": "האם חידשתם את המנוי? אם כן, נעדכן שהוא בתוקף עד {{date}}. אם לא, נעביר אותו להיסטוריה.",
-      "confirm": "✓ חידשתי",
-      "decline": "✗ לא חידשתי",
-      "confirmDeclineTitle": "האם להעביר את המנוי להיסטוריה?",
-      "confirmDeclineMessage": "המנוי יסומן כפג תוקף ויעבור להיסטוריה. אפשר לשחזר ידנית בהמשך אם תרצה.",
-      "declineConfirm": "כן, העבר להיסטוריה",
-      "errorTitle": "פעולה נכשלה"
+      "body": "חידשתם את המנוי? אם כן, בחרו עד מתי. אם לא, נעביר אותו להיסטוריה.",
+      "confirm": "חידשתי",
+      "decline": "לא חידשתי",
+      "confirmDeclineTitle": "להעביר את המנוי להיסטוריה?",
+      "confirmDeclineMessage": "המנוי יסומן כמנוי שהסתיים ויעבור להיסטוריה. אפשר להחזיר אותו משם.",
+      "declineConfirm": "העברה להיסטוריה",
+      "pickDateTitle": "עד מתי המנוי בתוקף?"
     }
   },
   "onboarding": {
     "skip": "דילוג",
     "continue": "המשך",
-    "viewTour": "צפו בהדרכה מחדש",
+    "viewTour": "צפייה חוזרת בהדרכה",
     "welcome": {
       "title": "ברוכים הבאים ל-Redeemy",
-      "subtitle": "זיכויים, מנויים, אחריויות, אירועים ומסמכים — כל מה שצריך לזכור במקום אחד"
+      "subtitle": "זיכויים, מנויים, אחריויות, אירועים ומסמכים. כל מה שצריך לזכור, במקום אחד"
     },
     "credits": {
       "title": "זיכויים שלא ייעלמו",
-      "subtitle": "צלמו זיכוי חנות, הכניסו סכום ותאריך — ונזכיר לכם לפני שזה פג",
-      "hint": "כשיש זיכוי שעומד לפוג תראו ספרה קטנה על אייקון האפליקציה — היא נעלמת ברגע שנכנסים"
+      "subtitle": "צלמו זיכוי חנות והזינו סכום ותאריך, ונזכיר לכם לפני שהוא פג",
+      "hint": "כשיש זיכוי שעומד לפוג תראו ספרה קטנה על אייקון האפליקציה. היא נעלמת ברגע שנכנסים"
     },
     "warranties": {
       "title": "אחריויות במקום אחד",
-      "subtitle": "תעדו כל מוצר עם קבלה ותאריך אחריות — לא תצטרכו לחפש יותר"
+      "subtitle": "שמרו את הקבלה ואת תוקף האחריות של כל מוצר, בלי לחפש ניירות כשמשהו מתקלקל"
     },
     "subscriptions": {
       "title": "מנויים תחת שליטה",
-      "subtitle": "עקבו אחרי כל חיוב חוזר — קבלו תזכורת לפני חידוש אוטומטי"
+      "subtitle": "עקבו אחרי כל המנויים, וקבלו תזכורת לפני חידוש שנתי או סיום התחייבות"
     },
     "occasions": {
       "title": "אירועים שלא נשכחים",
-      "subtitle": "הוסיפו ימי הולדת, יארצייטים ואירועים מיוחדים — תזכורת תגיע כל שנה, לפי לוח לועזי או עברי"
+      "subtitle": "הוסיפו ימי הולדת, אזכרות ואירועים מיוחדים, ותקבלו תזכורת כל שנה לפי התאריך הלועזי או העברי"
     },
     "family": {
       "title": "שתפו עם המשפחה",
-      "subtitle": "צרו קבוצה משפחתית — כולם רואים את אותם הזיכויים והמנויים בזמן אמת"
+      "subtitle": "צרו משפחה באפליקציה, וכולם יראו את אותם זיכויים, מנויים, אחריויות, אירועים ומסמכים"
     },
     "notifications": {
       "title": "תזכורות שמגיעות בזמן",
-      "subtitle": "נשלח לכם התראה לפני שזיכוי פג, לפני חידוש מנוי, ועוד",
+      "subtitle": "נשלח לכם תזכורת לפני שזיכוי פג, לפני חידוש מנוי, ועוד",
       "allow": "אפשרו התראות",
       "later": "אחר כך"
     },
@@ -980,13 +898,13 @@
     },
     "documents": {
       "title": "מסמכים תמיד בהישג יד",
-      "subtitle": "צלמו ושמרו מסמכי זהות, רישיון, דרכון וביטוח — ונזכיר לכם לפני שפג התוקף"
-    }
+      "subtitle": "צלמו ושמרו תעודת זהות, רישיון, דרכון וביטוח, ונזכיר לכם לפני שהתוקף פג"
+    },
+    "haveFamilyCode": "יש לי קוד משפחה"
   },
   "addSubscription": {
     "title": "הוספת מנוי",
     "titleEdit": "עריכת מנוי",
-    "save": "שמירת מנוי",
     "serviceNamePlaceholder": "לדוגמה: Spotify, Netflix",
     "step": {
       "serviceName": "שם השירות",
@@ -1007,7 +925,7 @@
       "freeDesc": "מועדון לקוחות או שירות ללא תשלום"
     },
     "price": {
-      "sub": "המחיר הרגיל. אם יש עכשיו ניסיון או מבצע, תמלאו אותו במסך הבא.",
+      "sub": "המחיר הרגיל. אם יש עכשיו ניסיון או מבצע, תוכלו להוסיף אותו במסך הבא.",
       "monthly": "מחיר לחודש",
       "annual": "מחיר לשנה",
       "perMonth": "({{amount}}/חודש)",
@@ -1017,8 +935,8 @@
       "regular": "המחיר הרגיל",
       "regularDesc": "אין כרגע ניסיון או מבצע",
       "trial": "ניסיון חינם",
-      "trialDesc": "מתחילים לשלם כשהניסיון נגמר",
-      "trialEnd": "הניסיון נגמר והחיוב מתחיל בתאריך",
+      "trialDesc": "מתחילים לשלם כשהניסיון מסתיים",
+      "trialEnd": "הניסיון מסתיים והחיוב מתחיל בתאריך",
       "discount": "מחיר מבצע",
       "discountDesc": "עד תאריך מסוים, ואז המחיר הרגיל",
       "discountPrice_monthly": "מחיר המבצע לחודש",
@@ -1027,24 +945,24 @@
     },
     "term": {
       "monthly": {
-        "open": "חודש בחודשו",
+        "open": "ללא התחייבות",
         "openDesc": "אפשר לבטל בכל רגע",
         "commitment": "יש התחייבות",
-        "commitmentDesc": "כשהיא נגמרת המנוי ממשיך לבד",
-        "commitmentEnd": "ההתחייבות נגמרת בתאריך",
+        "commitmentDesc": "כשהיא מסתיימת, המנוי ממשיך ללא התחייבות",
+        "commitmentEnd": "ההתחייבות מסתיימת בתאריך",
         "fixed": "לתקופה קצובה",
-        "fixedDesc": "נגמר בתאריך מסוים ולא מתחדש לבד",
-        "fixedEnd": "המנוי נגמר בתאריך"
+        "fixedDesc": "מסתיים בתאריך מסוים ולא מתחדש אוטומטית",
+        "fixedEnd": "המנוי מסתיים בתאריך"
       },
       "annual": {
-        "open": "מתחדש לבד",
+        "open": "מתחדש אוטומטית",
         "openDesc": "החיוב חוזר כל שנה עד שמבטלים",
-        "fixed": "נגמר אם לא מחדשים",
+        "fixed": "מסתיים אם לא מחדשים",
         "fixedDesc": "נזכיר לכם לחדש בזמן"
       }
     },
     "review": {
-      "label": "להזכיר לי לבדוק אם המנוי עדיין שווה, כל",
+      "label": "להזכיר לי לבדוק אם המנוי עדיין משתלם, כל",
       "option_one": "חודש",
       "option_two": "חודשיים",
       "option_many": "{{count}} חודשים",
@@ -1052,35 +970,30 @@
     },
     "summary": {
       "service": "שירות",
-      "price": "מחיר",
       "now": "עכשיו",
       "trial": "ניסיון חינם עד {{date}}",
       "discount": "{{price}} עד {{date}}",
       "term": "תוקף",
-      "term_monthly_open": "חודש בחודשו",
-      "term_monthly_commitment": "התחייבות עד {{date}}, ואז ממשיך לבד",
-      "term_monthly_fixed": "נגמר ב-{{date}}",
-      "term_annual_open": "מתחדש לבד כל שנה",
-      "term_annual_fixed": "נגמר ב-{{date}} אם לא מחדשים",
+      "term_monthly_open": "ללא התחייבות",
+      "term_monthly_commitment": "התחייבות עד {{date}}, ואז ממשיך ללא התחייבות",
+      "term_monthly_fixed": "מסתיים ב-{{date}}",
+      "term_annual_open": "מתחדש אוטומטית כל שנה",
+      "term_annual_fixed": "מסתיים ב-{{date}} אם לא מחדשים",
       "category": "קטגוריה",
-      "notes": "הערות"
+      "billing": "תשלום"
     },
     "reminder": {
-      "3days": "3 ימים",
+      "3days": "שלושה ימים",
       "1week": "שבוע",
       "2weeks": "שבועיים",
       "1month": "חודש"
-    },
-    "error": {
-      "save": "לא ניתן לשמור",
-      "saveMessage": "בדוק את החיבור ונסה שנית."
     },
     "notesPlaceholder": "פרטי המנוי, פרטי חשבון…"
   },
   "occasions": {
     "title": "אירועים",
     "today": "היום!",
-    "daysUntil_one": "עוד יום",
+    "daysUntil_one": "מחר",
     "daysUntil_two": "עוד יומיים",
     "daysUntil_many": "עוד {{count}} ימים",
     "daysUntil_other": "עוד {{count}} ימים",
@@ -1088,24 +1001,18 @@
     "yearsCount_two": "שנתיים",
     "yearsCount_many": "{{count}} שנים",
     "yearsCount_other": "{{count}} שנים",
-    "nextOn": "הבא: {{date}}",
     "types": {
       "birthday": "יום הולדת",
       "anniversary": "יום נישואין",
-      "yahrzeit": "יום אזכרה",
+      "yahrzeit": "אזכרה",
       "other": "אחר"
-    },
-    "cardTitle": {
-      "birthday": "יום ההולדת של {{name}}",
-      "anniversary": "יום הנישואין של {{name}}",
-      "yahrzeit": "יום הזיכרון של {{name}}"
     },
     "heroTitle": {
       "birthday": "יום ההולדת של {{name}}",
       "birthdayFirst": "יום ההולדת הראשון של {{name}}",
       "anniversary": "יום הנישואין של {{name}}",
       "anniversaryFirst": "יום הנישואין הראשון של {{name}}",
-      "yahrzeit": "יום הזיכרון של {{name}}",
+      "yahrzeit": "האזכרה של {{name}}",
       "yahrzeitFirst": "יום הזיכרון הראשון של {{name}}",
       "other": "{{label}} של {{name}}",
       "otherFirst": "{{label}} הראשון של {{name}}"
@@ -1113,7 +1020,7 @@
     "notification": {
       "birthday": "יום ההולדת של {{name}}",
       "anniversary": "יום הנישואין של {{name}}",
-      "yahrzeit": "יום הזיכרון של {{name}}",
+      "yahrzeit": "האזכרה של {{name}}",
       "other": "{{label}} של {{name}}"
     },
     "search": "חיפוש אירוע...",
@@ -1134,19 +1041,16 @@
     "adar": {
       "first": "אדר א׳",
       "second": "אדר ב׳",
-      "both": "בשניהם"
+      "both": "בשני האדרים"
     }
   },
   "addOccasion": {
     "title": "הוספת אירוע",
     "titleEdit": "עריכת אירוע",
-    "continue": "המשך",
-    "save": "שמירה",
     "notesPlaceholder": "הערות, פרטים נוספים…",
     "namePlaceholder": "שם",
     "nameNote": {
       "label": "פירוט",
-      "optional": "אופציונלי",
       "placeholder": "לדוגמה: גיס, אחיין, אח של אמא"
     },
     "customLabelPlaceholder": "לדוגמה: יום העלייה לארץ",
@@ -1160,7 +1064,6 @@
       "name": "של מי?",
       "label": "תיאור האירוע",
       "date": "מתי היה האירוע?",
-      "hebrewDate": "תזכורת לפי לוח עברי",
       "summary": "הכל נראה טוב?"
     },
     "summary": {
@@ -1169,12 +1072,7 @@
       "date": "תאריך",
       "reminder": "תזכורת",
       "hebrewReminder": "{{date}} (עברי)",
-      "gregorianReminder": "לפי לוח לועזי",
-      "notes": "הערות"
-    },
-    "error": {
-      "save": "לא ניתן לשמור",
-      "saveMessage": "השמירה נכשלה. נסה שוב."
+      "gregorianReminder": "לפי התאריך הלועזי"
     },
     "adar": {
       "title": "בשנה מעוברת, מתי האזכרה?",
@@ -1195,22 +1093,20 @@
     }
   },
   "occasion": {
-    "notFound": "היום המיוחד לא נמצא",
+    "notFound": "האירוע לא נמצא",
     "detail": {
-      "type": "סוג",
-      "nameNote": "פירוט",
       "eventDate": "תאריך",
       "hebrewDate": "תאריך עברי",
       "notes": "הערות",
-      "added": "נוסף",
-      "leapYear": "בשנה מעוברת"
+      "leapYear": "בשנה מעוברת",
+      "next": "הפעם הבאה"
     },
     "delete": {
       "title": "מחיקת אירוע",
-      "message": "האם למחוק את {{name}}?",
+      "message": "למחוק את {{name}}? אי אפשר לבטל את הפעולה.",
       "button": "מחיקה",
-      "offlineMessage": "לא ניתן למחוק במצב לא מקוון",
-      "error": "המחיקה נכשלה. נסה שוב."
+      "offlineMessage": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים.",
+      "error": "המחיקה נכשלה. נסו שוב."
     },
     "action": {
       "edit": "עריכה",
@@ -1224,7 +1120,7 @@
       "all": "הכל"
     },
     "sort": {
-      "expiration": "תוקף",
+      "expiration": "תפוגה",
       "name": "שם",
       "type": "סוג"
     },
@@ -1240,29 +1136,23 @@
       "passport": "דרכון",
       "insurance": "ביטוח",
       "other": "אחר"
-    },
-    "expired": "פג תוקף",
-    "daysUntil": "{{count}} ימים",
-    "today": "היום"
+    }
   },
   "addDocument": {
     "title": "הוספת מסמך",
     "titleEdit": "עריכת מסמך",
-    "saveButton": "שמירה",
     "step": {
       "type": "איזה מסמך?",
-      "customType": "איך תרצה לקרוא לו?",
+      "customType": "איך לקרוא למסמך?",
       "owner": "של מי?",
       "expiration": "מתי פג התוקף?",
       "photo": "צלמו את המסמך",
-      "summary": "הכל נראה טוב?",
-      "summarySub": "בדוק את כל הפרטים לפני השמירה"
+      "summary": "הכל נראה טוב?"
     },
     "customTypePlaceholder": "שם המסמך",
-    "ownerPlaceholder": "שם בעל המסמך",
+    "ownerPlaceholder": "השם שמופיע במסמך",
     "typeDetail": {
       "label": "פירוט",
-      "optional": "אופציונלי",
       "placeholder": {
         "id_card": "לדוגמה: ביומטרית",
         "license": "לדוגמה: נהיגה, נשק",
@@ -1272,57 +1162,70 @@
       }
     },
     "notesPlaceholder": "הערות…",
-    "photoHint": "לחצו לצילום המסמך",
-    "photosHint": "ניתן להוסיף עד 3 תמונות",
-    "takePhoto": "מצלמה",
-    "chooseGallery": "גלריה",
-    "retakePhoto": "צלמו שוב",
-    "photoCurrentKept": "תמונה קיימת תישמר אם לא תבחרו חדשה",
     "summary": {
       "type": "סוג",
-      "owner": "בעלים",
-      "expiration": "תוקף עד",
-      "photo": "תמונה",
-      "notes": "הערות"
-    },
-    "error": {
-      "save": "לא ניתן לשמור",
-      "saveMessage": "השמירה נכשלה. נסה שוב.",
-      "photoRequired": "יש לצרף תמונה של המסמך",
-      "photo": "העלאת התמונה נכשלה — המסמך נשמר ללא תמונה."
+      "owner": "על שם",
+      "expiration": "תפוגה"
     }
   },
   "document": {
     "notFound": "המסמך לא נמצא",
     "detail": {
-      "type": "סוג",
-      "owner": "בעלים",
-      "expiration": "תוקף עד",
+      "expiration": "תפוגה",
       "notes": "הערות",
-      "added": "נוסף"
+      "noExpiry": "ללא תפוגה"
     },
     "delete": {
       "title": "מחיקת מסמך",
-      "message": "האם למחוק את {{name}}?",
+      "message": "למחוק את המסמך \"{{name}}\"? אי אפשר לבטל את הפעולה.",
       "button": "מחיקה",
-      "offlineMessage": "לא ניתן למחוק במצב לא מקוון",
-      "error": "המחיקה נכשלה. נסה שוב."
+      "offlineMessage": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים.",
+      "error": "המחיקה נכשלה. נסו שוב."
     },
     "action": {
       "edit": "עריכה",
       "delete": "מחיקה"
     },
     "renewalPrompt": {
-      "title": "המסמך פג תוקף",
-      "body": "חידשת אותו? בחר תאריך תפוגה חדש. אם לא — נסיר את המסמך מהאפליקציה.",
-      "renew": "✓ חידשתי",
-      "discard": "✗ לא רלוונטי",
+      "title": "תוקף המסמך פג",
+      "body": "חידשתם אותו? בחרו תאריך תפוגה חדש. אם הוא כבר לא רלוונטי, נמחק אותו מהאפליקציה.",
+      "renew": "חידשתי",
+      "discard": "לא רלוונטי",
       "pickDateTitle": "תאריך תפוגה חדש",
-      "confirmDate": "אישור",
-      "confirmDiscardTitle": "להסיר את המסמך?",
-      "confirmDiscardMessage": "המסמך יוסר מהאפליקציה לצמיתות. תוכל להוסיף מסמך חדש בכל עת.",
-      "discardConfirm": "הסר",
-      "errorTitle": "אירעה שגיאה"
+      "confirmDiscardTitle": "למחוק את המסמך?",
+      "confirmDiscardMessage": "המסמך והתמונות שלו יימחקו לצמיתות.",
+      "discardConfirm": "מחיקה"
     }
+  },
+  "detail": {
+    "added": "נוסף ב-{{date}}",
+    "addedBy": "נוסף על ידי {{name}} ב-{{date}}",
+    "deleteLimited": "רק מי שהוסיף או מנהל/ת המשפחה יכולים למחוק",
+    "titles": {
+      "credit": "פרטי הזיכוי",
+      "warranty": "פרטי האחריות",
+      "subscription": "פרטי המנוי",
+      "occasion": "פרטי האירוע",
+      "document": "פרטי המסמך"
+    }
+  },
+  "expiryField": {
+    "choose": "בחירת תאריך",
+    "quick": "בחירה מהירה, מהיום",
+    "noExpiry": "ללא תאריך תפוגה",
+    "m3": "3 חודשים",
+    "m6": "חצי שנה",
+    "m12": "שנה",
+    "m24": "שנתיים",
+    "m36": "3 שנים",
+    "m60": "5 שנים",
+    "m120": "10 שנים",
+    "value": "{{date}}\n{{timeLeft}}"
+  },
+  "reminderBanner": {
+    "text": "התזכורות כבויות במכשיר הזה",
+    "turnOn": "הפעלה",
+    "howTo": "איך מפעילים",
+    "turnedOn": "התזכורות הופעלו"
   }
 }

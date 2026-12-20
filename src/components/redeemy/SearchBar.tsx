@@ -1,6 +1,8 @@
-import { View, TextInput, TouchableOpacity, StyleSheet, I18nManager } from 'react-native';
+import { View, TextInput, StyleSheet, I18nManager } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { IconButton } from './IconButton';
 
 interface Props {
   value: string;
@@ -10,6 +12,7 @@ interface Props {
 
 export function SearchBar({ value, onChangeText, placeholder }: Props) {
   const colors = useAppTheme();
+  const { t } = useTranslation();
   const hasValue = value.length > 0;
 
   const searchIcon = (
@@ -17,9 +20,7 @@ export function SearchBar({ value, onChangeText, placeholder }: Props) {
   );
 
   const clearButton = (
-    <TouchableOpacity onPress={() => onChangeText('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-      <Ionicons name="close-circle" size={18} color={colors.textTertiary} style={styles.icon} />
-    </TouchableOpacity>
+    <IconButton icon="close-circle" label={t('common.clearText')} size={18} color={colors.textTertiary} onPress={() => onChangeText('')} />
   );
 
   const input = (
@@ -27,6 +28,7 @@ export function SearchBar({ value, onChangeText, placeholder }: Props) {
       style={[styles.input, { color: colors.textPrimary, textAlign: I18nManager.isRTL ? 'right' : 'left' }]}
       placeholder={placeholder}
       placeholderTextColor={colors.textTertiary}
+      accessibilityLabel={placeholder}
       value={value}
       onChangeText={onChangeText}
       returnKeyType="search"
@@ -50,7 +52,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 12,
     marginHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: 6,
     paddingHorizontal: 12,
     height: 44,
     shadowColor: '#000',

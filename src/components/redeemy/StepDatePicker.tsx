@@ -1,97 +1,88 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
+import { useTranslation } from 'react-i18next';
 import DateTimePicker, { type DateTimePickerEvent } from '@/components/redeemy/DateTimePicker';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { useSettingsStore } from '@/stores/settingsStore';
+import { clampToDays } from '@/lib/dateInput';
 import { formatDate } from '@/lib/formatDate';
+import { useSettingsStore } from '@/stores/settingsStore';
 
-type Props = {
-  value: Date;
+interface Props {
+  /** null = not chosen yet. A default that was never looked at must not pass as an answer. */
+  value: Date | null;
   onChange: (date: Date) => void;
-  // True when the parent step is currently visible. Used on Android to auto-open
-  // the system date dialog once on entry, preserving the original UX without
-  // the reopen-loop bug caused by always-mounted pickers.
-  isActive: boolean;
-  // When false, do not auto-open the dialog on Android entry — the user must tap
-  // the date field. Useful when the same step also offers an opt-out (e.g. a
-  // "no expiry" toggle) and a popup would be intrusive.
-  autoOpenOnAndroid?: boolean;
+  /** What a screen reader says. */
+  label: string;
   minimumDate?: Date;
   maximumDate?: Date;
-};
+}
 
-export function StepDatePicker({
-  value,
-  onChange,
-  isActive,
-  autoOpenOnAndroid = true,
-  minimumDate,
-  maximumDate,
-}: Props) {
+/** A date field inside a form. */
+export function StepDatePicker({ value, onChange, label, minimumDate, maximumDate }: Props) {
   const colors = useAppTheme();
+  const { t } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
-  const [showPicker, setShowPicker] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const isAndroid = Platform.OS === 'android';
 
-  useEffect(() => {
-    if (Platform.OS === 'android' && isActive && autoOpenOnAndroid) {
-      setShowPicker(true);
-    }
-  }, [isActive, autoOpenOnAndroid]);
-
-  function handleChange(_event: DateTimePickerEvent, date?: Date) {
-    if (Platform.OS === 'android') setShowPicker(false);
-    if (date) onChange(date);
-  }
-
-  // iOS and web show the picker in the step itself; Android opens a system dialog.
-  if (Platform.OS !== 'android') {
+  if (Platform.OS === 'web') {
     return (
       <DateTimePicker
         value={value}
         mode="date"
-        display="spinner"
         minimumDate={minimumDate}
         maximumDate={maximumDate}
-        onChange={handleChange}
-        textColor={colors.textPrimary}
-        locale="en-GB"
+        onChange={(_event: DateTimePickerEvent, date?: Date) => { if (date) onChange(date); }}
+        accessibilityLabel={label}
       />
     );
   }
 
+  const start = value ?? clampToDays(new Date(), minimumDate, maximumDate);
+
+  function open() {
+    if (isAndroid) setDialogOpen(true);
+    else onChange(start); // The wheel stands on this date as soon as it shows
+  }
+
+  function handleChange(event: DateTimePickerEvent, date?: Date) {
+    if (isAndroid) setDialogOpen(false);
+    // Cancelling the Android dialog also passes a date
+    if (date && (!isAndroid || event.type === 'set')) onChange(date);
+  }
+
+  const picker = (
+    <DateTimePicker
+      value={start}
+      mode="date"
+      display={isAndroid ? 'default' : 'spinner'}
+      minimumDate={minimumDate}
+      maximumDate={maximumDate}
+      onChange={handleChange}
+      textColor={colors.textPrimary}
+      locale="en-GB"
+    />
+  );
+
+  if (!isAndroid && value) return picker;
   return (
-    <View>
+    <>
       <TouchableOpacity
-        style={[
-          styles.button,
-          {
-            borderColor: colors.separator,
-            backgroundColor: colors.background,
-          },
-        ]}
-        onPress={() => setShowPicker(true)}
+        style={[styles.button, { borderColor: colors.border, backgroundColor: colors.surface }]}
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value ? formatDate(value, dateFormat) : t('expiryField.choose')}`}
       >
         <Ionicons name="calendar-outline" size={20} color={colors.textSecondary} />
-        <View style={styles.buttonLabel}>
-          <Text style={[styles.buttonText, { color: colors.textPrimary }]}>
-            {formatDate(value, dateFormat)}
+        <View style={styles.label}>
+          <Text style={[styles.text, { color: value ? colors.textPrimary : colors.textTertiary }]}>
+            {value ? formatDate(value, dateFormat) : t('expiryField.choose')}
           </Text>
         </View>
       </TouchableOpacity>
-      {showPicker && (
-        <DateTimePicker
-          value={value}
-          mode="date"
-          display="default"
-          minimumDate={minimumDate}
-          maximumDate={maximumDate}
-          onChange={handleChange}
-          locale="en-GB"
-        />
-      )}
-    </View>
+      {dialogOpen && picker}
+    </>
   );
 }
 
@@ -105,6 +96,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
-  buttonLabel: { flex: 1 },
-  buttonText: { fontSize: 16, alignSelf: 'flex-start' },
+  label: { flex: 1 },
+  text: { fontSize: 16, alignSelf: 'flex-start' },
 });

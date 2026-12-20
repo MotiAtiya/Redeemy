@@ -42,8 +42,12 @@ async function save(subscription: PushSubscription, userId: string, language: st
   }, { merge: true }); // keeps the server's "already sent today" mark
 }
 
+function isSupported(): boolean {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
 export async function getPushState(): Promise<PushState> {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+  if (!isSupported()) {
     return isIos() && !isInstalled() ? 'needs-install' : 'unsupported';
   }
   if (!vapidKey()) return 'unsupported';
@@ -54,7 +58,8 @@ export async function getPushState(): Promise<PushState> {
 /** Must be called from a tap: browsers only allow the permission question then. */
 export async function enablePush(userId: string, language: string, settings: ReminderSettings): Promise<PushState> {
   const key = vapidKey();
-  if (!key) return 'unsupported';
+  // An iPhone browser tab has no Notification at all until the site is installed
+  if (!key || !isSupported()) return getPushState();
   if ((await Notification.requestPermission()) !== 'granted') return getPushState();
   await navigator.serviceWorker.register('/sw.js');
   const registration = await navigator.serviceWorker.ready;

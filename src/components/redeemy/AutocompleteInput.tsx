@@ -9,6 +9,8 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { IconButton } from './IconButton';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { ComponentProps } from 'react';
 import type { AppColors } from '@/constants/colors';
@@ -33,9 +35,10 @@ interface Props {
   suggestions: AutocompleteItem[];
   onChangeText: (text: string) => void;
   onSelect: (item: AutocompleteItem) => void;
+  /** What a screen reader says. The placeholder, when left out. */
+  label?: string;
   placeholder?: string;
   autoFocus?: boolean;
-  hasError?: boolean;
   autoCapitalize?: 'none' | 'words' | 'sentences' | 'characters';
 }
 
@@ -46,19 +49,20 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: colors.separator,
+      borderColor: colors.border,
       borderRadius: 12,
       paddingHorizontal: 16,
-      backgroundColor: colors.background,
+      backgroundColor: colors.surface,
     },
-    inputRowError: { borderColor: colors.danger },
+    inputRowFocused: { borderColor: colors.primary },
     input: {
       flex: 1,
+      minWidth: 0,
+      height: '100%',
       fontSize: 16,
       color: colors.textPrimary,
       textAlign: isRTL ? 'right' : 'left',
     },
-    clearBtn: { padding: 4, marginStart: 4 },
     dropdown: {
       marginTop: 4,
       backgroundColor: colors.surface,
@@ -110,15 +114,17 @@ export function AutocompleteInput({
   suggestions,
   onChangeText,
   onSelect,
+  label,
   placeholder,
   autoFocus,
-  hasError,
   autoCapitalize = 'none',
 }: Props) {
   const colors = useAppTheme();
   const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const { t } = useTranslation();
   const inputRef = useRef<TextInput>(null);
 
   const showDropdown = dropdownOpen && suggestions.length > 0;
@@ -131,7 +137,7 @@ export function AutocompleteInput({
 
   return (
     <View>
-      <View style={[styles.inputRow, hasError && styles.inputRowError]}>
+      <View style={[styles.inputRow, focused && styles.inputRowFocused]}>
         <TextInput
           ref={inputRef}
           style={styles.input}
@@ -139,8 +145,9 @@ export function AutocompleteInput({
           placeholderTextColor={colors.textTertiary}
           value={value}
           onChangeText={(text) => { onChangeText(text); setDropdownOpen(true); }}
-          onFocus={() => setDropdownOpen(true)}
-          onBlur={() => setTimeout(() => setDropdownOpen(false), 150)}
+          onFocus={() => { setFocused(true); setDropdownOpen(true); }}
+          onBlur={() => { setFocused(false); setTimeout(() => setDropdownOpen(false), 150); }}
+          accessibilityLabel={label ?? placeholder}
           autoFocus={autoFocus}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
@@ -148,13 +155,13 @@ export function AutocompleteInput({
           returnKeyType="next"
         />
         {value.length > 0 && (
-          <TouchableOpacity
-            style={styles.clearBtn}
-            onPress={() => { onChangeText(''); setDropdownOpen(false); }}
-            hitSlop={8}
-          >
-            <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-          </TouchableOpacity>
+          <IconButton
+            icon="close-circle"
+            label={t('common.clearText')}
+            size={20}
+            color={colors.textTertiary}
+            onPress={() => { onChangeText(''); setDropdownOpen(false); inputRef.current?.focus(); }}
+          />
         )}
       </View>
 
@@ -169,6 +176,8 @@ export function AutocompleteInput({
                 style={[styles.item, isLast && styles.itemLast]}
                 onPress={() => handleSelect(item)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
               >
                 {item.icon && (
                   <Ionicons name={item.icon} size={16} color={colors.textTertiary} />

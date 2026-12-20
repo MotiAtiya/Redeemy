@@ -28,12 +28,13 @@ export function OfflineToast() {
     <Animated.View
       style={[styles.container, { transform: [{ translateY }] }]}
       pointerEvents="none"
-      // Off screen it is still in the tree: keep screen readers from announcing it
-      aria-hidden={!offlineMode}
+      role="status"
+      aria-live="polite"
     >
-      <View style={styles.banner}>
+      {/* Off screen it is still in the tree: keep screen readers from announcing it */}
+      <View style={styles.banner} aria-hidden={!offlineMode}>
         <Ionicons name="cloud-offline-outline" size={16} color="#FFFFFF" />
-        <Text style={styles.text}>{t('offline.toast')}</Text>
+        <Text style={styles.text}>{offlineMode ? t('offline.toast') : ''}</Text>
       </View>
     </Animated.View>
   );

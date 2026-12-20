@@ -3,20 +3,12 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   Alert,
-  Modal,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  I18nManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/redeemy/Avatar';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { isEmailUser, updateDisplayName, changePassword, reauthenticateForDeletion, deleteAccount, signOut } from '@/lib/auth';
 import { useAuthStore } from '@/stores/authStore';
@@ -28,25 +20,18 @@ import { cancelAllNotifications } from '@/lib/notifications';
 import { findFamilyId, leaveFamily } from '@/lib/firestoreFamilies';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
-import { sheetWidth } from '@/constants/layout';
+import { textStart } from '@/lib/textStart';
+import { BottomSheet } from '@/components/redeemy/BottomSheet';
+import { FormField } from '@/components/redeemy/FormField';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
+import { DangerRow, RowSeparator, SectionTitle, SettingsCard, SettingsRow } from '@/components/redeemy/SettingsList';
 import type { AppColors } from '@/constants/colors';
 
-function makeStyles(colors: AppColors, isRTL: boolean) {
+function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     container: { paddingHorizontal: 16, paddingBottom: 32 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 12,
-      gap: 8,
-    },
-    headerTitle: {
-      flexShrink: 1,
-      fontSize: 17,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
     // Avatar card
     avatarCard: {
       backgroundColor: colors.surface,
@@ -58,102 +43,14 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
     avatar: { marginBottom: 12 },
     displayName: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
     email: { fontSize: 14, color: colors.textSecondary },
-    // Section
-    sectionLabel: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.textTertiary,
-      letterSpacing: 0.8,
-      marginBottom: 8,
-      marginStart: 4,
-      alignSelf: 'flex-start',
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      overflow: 'hidden',
-      marginBottom: 20,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: 16,
-      gap: 12,
-    },
-    rowLabel: { fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' },
-    separator: { height: 1, backgroundColor: colors.separator, marginStart: 16 },
-    // Bottom sheet
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-    sheet: {
-      ...sheetWidth,
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      padding: 20,
-      paddingBottom: 40,
-    },
-    sheetHandle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.separator,
-      alignSelf: 'center',
-      marginBottom: 16,
-    },
-    sheetTitle: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 16, alignSelf: 'flex-start' },
-    sheetInput: {
-      height: 52,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      fontSize: 16,
-      color: colors.textPrimary,
-      backgroundColor: colors.background,
-      textAlign: isRTL ? 'right' : 'left',
-      marginBottom: 8,
-    },
-    sheetInputError: { borderColor: colors.danger },
-    sheetErrorText: { fontSize: 12, color: colors.danger, marginBottom: 12, alignSelf: 'flex-start' },
-    inputRow: {
-      height: 52,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      backgroundColor: colors.background,
-      marginBottom: 8,
-    },
-    inputRowError: { borderColor: colors.danger },
-    inputFlex: { flex: 1, fontSize: 16, color: colors.textPrimary, textAlign: isRTL ? 'right' : 'left' },
-    sheetButton: {
-      height: 52,
-      backgroundColor: colors.primary,
-      borderRadius: 10,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginTop: 8,
-    },
-    sheetButtonDisabled: { opacity: 0.7 },
-    sheetButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-    dangerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 16,
-      gap: 8,
-    },
-    dangerText: { fontSize: 15, fontWeight: '600', color: colors.danger },
+    sheetMessage: { fontSize: 14, lineHeight: 20, color: colors.textSecondary, marginBottom: 16, ...textStart },
+    sheetField: { marginBottom: 12 },
   });
 }
 
 export default function AccountScreen() {
-  const router = useRouter();
   const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
   const currentUser = useAuthStore((s) => s.currentUser);
@@ -171,7 +68,6 @@ export default function AccountScreen() {
   const [showDeleteAccountSheet, setShowDeleteAccountSheet] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deletePasswordError, setDeletePasswordError] = useState('');
-  const [showDeletePwd, setShowDeletePwd] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Change password sheet
@@ -179,9 +75,6 @@ export default function AccountScreen() {
   const [currentPasswordInput, setCurrentPasswordInput] = useState('');
   const [newPasswordInput, setNewPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
-  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
-  const [showNewPwd, setShowNewPwd] = useState(false);
-  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
   const [currentPasswordError, setCurrentPasswordError] = useState('');
   const [newPasswordError, setNewPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
@@ -190,7 +83,6 @@ export default function AccountScreen() {
   function openDeleteAccountSheet() {
     setDeletePassword('');
     setDeletePasswordError('');
-    setShowDeletePwd(false);
     setShowDeleteAccountSheet(true);
   }
 
@@ -242,7 +134,15 @@ export default function AccountScreen() {
     }
   }
 
+  /** Deleting works on the server, so it must not start without a connection. */
+  function isOffline(): boolean {
+    if (!useUIStore.getState().offlineMode) return false;
+    Alert.alert(t('offline.title'), t('offline.cannotDelete'));
+    return true;
+  }
+
   function handleDeleteAllData() {
+    if (isOffline()) return;
     Alert.alert(t('more.deleteData.title'), t('more.deleteData.message'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
@@ -267,6 +167,7 @@ export default function AccountScreen() {
   }
 
   function handleDeleteAccount() {
+    if (isOffline()) return;
     if (emailUser) {
       openDeleteAccountSheet();
     } else {
@@ -286,6 +187,7 @@ export default function AccountScreen() {
   }
 
   async function handleConfirmDeleteWithPassword() {
+    if (deletingAccount) return;
     if (!deletePassword) {
       setDeletePasswordError(t('account.deleteAccount.passwordRequired'));
       return;
@@ -331,7 +233,7 @@ export default function AccountScreen() {
       useAuthStore.getState().setCurrentUser({ ...currentUser!, displayName: trimmed });
       setShowEditNameSheet(false);
     } catch {
-      setNewDisplayNameError(t('common.error'));
+      setNewDisplayNameError(t('common.saveFailed'));
     } finally {
       setSavingName(false);
     }
@@ -344,9 +246,6 @@ export default function AccountScreen() {
     setCurrentPasswordError('');
     setNewPasswordError('');
     setConfirmPasswordError('');
-    setShowCurrentPwd(false);
-    setShowNewPwd(false);
-    setShowConfirmPwd(false);
     setShowChangePasswordSheet(true);
   }
 
@@ -375,7 +274,7 @@ export default function AccountScreen() {
       if (err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
         setCurrentPasswordError(t('more.changePassword.wrongPassword'));
       } else {
-        setCurrentPasswordError(t('common.error'));
+        setCurrentPasswordError(t('common.saveFailed'));
       }
     } finally {
       setSavingPassword(false);
@@ -384,15 +283,8 @@ export default function AccountScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScreenHeader title={t('account.title')} onBack={() => exitScreen('/(tabs)/more')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => exitScreen()} accessibilityRole="button">
-            <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t('account.title')}</Text>
-        </View>
-
         {/* Avatar card */}
         <View style={styles.avatarCard}>
           <Avatar
@@ -408,251 +300,128 @@ export default function AccountScreen() {
           <Text style={styles.email}>{currentUser?.email ?? ''}</Text>
         </View>
 
-        {/* Account actions */}
-        <Text style={styles.sectionLabel}>{t('more.sections.account')}</Text>
-        <View style={styles.card}>
-          <TouchableOpacity style={styles.row} onPress={openEditNameSheet} accessibilityRole="button">
-            <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>{t('more.editName.label')}</Text>
-            </View>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-          </TouchableOpacity>
-
+        <SectionTitle>{t('more.sections.account')}</SectionTitle>
+        <SettingsCard>
+          <SettingsRow icon="person-outline" label={t('more.editName.label')} onPress={openEditNameSheet} />
           {emailUser && (
             <>
-              <View style={styles.separator} />
-              <TouchableOpacity style={styles.row} onPress={openChangePasswordSheet} accessibilityRole="button">
-                <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowLabel}>{t('more.changePassword.label')}</Text>
-                </View>
-                <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-              </TouchableOpacity>
+              <RowSeparator />
+              <SettingsRow icon="lock-closed-outline" label={t('more.changePassword.label')} onPress={openChangePasswordSheet} />
             </>
           )}
-        </View>
-        {/* Sign out */}
-        <View style={styles.card}>
-          <TouchableOpacity
-            style={styles.dangerRow}
-            onPress={handleSignOut}
-            disabled={signingOut}
-            accessibilityRole="button"
-          >
-            {signingOut ? (
-              <ActivityIndicator color={colors.danger} size="small" />
-            ) : (
-              <>
-                <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-                <Text style={styles.dangerText}>{t('more.signOut.button')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
+        </SettingsCard>
 
-        {/* Delete all data + Delete account */}
-        <Text style={styles.sectionLabel}>{t('more.deleteData.sectionLabel')}</Text>
-        <View style={styles.card}>
-          <TouchableOpacity
-            style={styles.dangerRow}
+        <SettingsCard>
+          <DangerRow icon="log-out-outline" label={t('more.signOut.button')} onPress={handleSignOut} loading={signingOut} />
+        </SettingsCard>
+
+        <SectionTitle>{t('more.deleteData.sectionLabel')}</SectionTitle>
+        <SettingsCard>
+          <DangerRow
+            icon="trash-outline"
+            label={t('more.deleteData.button')}
             onPress={handleDeleteAllData}
-            disabled={deletingData || signingOut}
-            accessibilityRole="button"
-          >
-            {deletingData ? (
-              <ActivityIndicator color={colors.danger} size="small" />
-            ) : (
-              <>
-                <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                <Text style={styles.dangerText}>{t('more.deleteData.button')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-          <View style={styles.separator} />
-          <TouchableOpacity
-            style={styles.dangerRow}
+            disabled={signingOut || deletingAccount}
+            loading={deletingData}
+          />
+          <RowSeparator />
+          <DangerRow
+            icon="person-remove-outline"
+            label={t('account.deleteAccount.button')}
             onPress={handleDeleteAccount}
-            disabled={deletingAccount || signingOut || deletingData}
-            accessibilityRole="button"
-          >
-            {deletingAccount ? (
-              <ActivityIndicator color={colors.danger} size="small" />
-            ) : (
-              <>
-                <Ionicons name="person-remove-outline" size={20} color={colors.danger} />
-                <Text style={styles.dangerText}>{t('account.deleteAccount.button')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-
+            disabled={signingOut || deletingData}
+            loading={deletingAccount}
+          />
+        </SettingsCard>
       </ScrollView>
 
-      {/* Edit name bottom sheet */}
-      <Modal
-        visible={showEditNameSheet}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowEditNameSheet(false)}
-      >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowEditNameSheet(false)} />
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>{t('more.editName.title')}</Text>
-            <TextInput
-              style={[styles.sheetInput, newDisplayNameError ? styles.sheetInputError : null]}
-              value={newDisplayName}
-              onChangeText={(v) => { setNewDisplayName(v); setNewDisplayNameError(''); }}
-              placeholder={t('auth.displayName')}
-              placeholderTextColor={colors.textTertiary}
-              autoCapitalize="words"
-              returnKeyType="done"
-              onSubmitEditing={handleSaveName}
-            />
-            {newDisplayNameError ? <Text style={styles.sheetErrorText}>{newDisplayNameError}</Text> : null}
-            <TouchableOpacity
-              style={[styles.sheetButton, savingName && styles.sheetButtonDisabled]}
-              onPress={handleSaveName}
-              disabled={savingName}
-            >
-              {savingName ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sheetButtonText}>{t('more.editName.save')}</Text>}
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <BottomSheet visible={showEditNameSheet} title={t('more.editName.title')} onClose={() => setShowEditNameSheet(false)}>
+        <FormField
+          style={styles.sheetField}
+          value={newDisplayName}
+          onChangeText={(v) => { setNewDisplayName(v); setNewDisplayNameError(''); }}
+          placeholder={t('auth.displayName')}
+          error={newDisplayNameError}
+          autoCapitalize="words"
+          returnKeyType="done"
+          onSubmitEditing={handleSaveName}
+        />
+        <PrimaryButton label={t('more.editName.save')} onPress={handleSaveName} loading={savingName} />
+      </BottomSheet>
 
-      {/* Delete account bottom sheet (email users only) */}
-      <Modal
+      {/* Email users only */}
+      <BottomSheet
         visible={showDeleteAccountSheet}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowDeleteAccountSheet(false)}
+        title={t('account.deleteAccount.passwordTitle')}
+        onClose={() => setShowDeleteAccountSheet(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowDeleteAccountSheet(false)} />
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>{t('account.deleteAccount.passwordTitle')}</Text>
-            <Text style={[styles.sheetErrorText, { color: colors.textSecondary, marginBottom: 16 }]}>
-              {t('account.deleteAccount.passwordMessage')}
-            </Text>
-            <View style={[styles.inputRow, deletePasswordError ? styles.inputRowError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                value={deletePassword}
-                onChangeText={(v) => { setDeletePassword(v); setDeletePasswordError(''); }}
-                placeholder={t('account.deleteAccount.passwordPlaceholder')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showDeletePwd}
-                returnKeyType="done"
-                onSubmitEditing={handleConfirmDeleteWithPassword}
-              />
-              <TouchableOpacity onPress={() => setShowDeletePwd((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name={showDeletePwd ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textTertiary} />
-              </TouchableOpacity>
-            </View>
-            {deletePasswordError ? <Text style={styles.sheetErrorText}>{deletePasswordError}</Text> : null}
-            <TouchableOpacity
-              style={[styles.sheetButton, { backgroundColor: colors.danger }, deletingAccount && styles.sheetButtonDisabled]}
-              onPress={handleConfirmDeleteWithPassword}
-              disabled={deletingAccount}
-            >
-              {deletingAccount ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.sheetButtonText}>{t('account.deleteAccount.confirm')}</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        <Text style={styles.sheetMessage}>{t('account.deleteAccount.passwordMessage')}</Text>
+        <FormField
+          style={styles.sheetField}
+          password
+          value={deletePassword}
+          onChangeText={(v) => { setDeletePassword(v); setDeletePasswordError(''); }}
+          placeholder={t('account.deleteAccount.passwordPlaceholder')}
+          error={deletePasswordError}
+          returnKeyType="done"
+          onSubmitEditing={handleConfirmDeleteWithPassword}
+        />
+        <PrimaryButton
+          variant="danger"
+          label={t('account.deleteAccount.confirm')}
+          onPress={handleConfirmDeleteWithPassword}
+          loading={deletingAccount}
+        />
+      </BottomSheet>
 
-      {/* Change password bottom sheet */}
-      <Modal
+      <BottomSheet
         visible={showChangePasswordSheet}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowChangePasswordSheet(false)}
+        title={t('more.changePassword.title')}
+        onClose={() => setShowChangePasswordSheet(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowChangePasswordSheet(false)} />
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>{t('more.changePassword.title')}</Text>
-
-            {/* Hidden username field — required for iOS Password AutoFill to offer "Update Password" */}
-            <TextInput
-              style={{ height: 0, opacity: 0 }}
-              value={currentUser?.email ?? ''}
-              textContentType="username"
-              autoComplete="username"
-              importantForAutofill="yes"
-            />
-
-            <View style={[styles.inputRow, currentPasswordError ? styles.inputRowError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                value={currentPasswordInput}
-                onChangeText={(v) => { setCurrentPasswordInput(v); setCurrentPasswordError(''); }}
-                placeholder={t('more.changePassword.current')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showCurrentPwd}
-                textContentType="password"
-                returnKeyType="next"
-              />
-              <TouchableOpacity onPress={() => setShowCurrentPwd((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name={showCurrentPwd ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textTertiary} />
-              </TouchableOpacity>
-            </View>
-            {currentPasswordError ? <Text style={styles.sheetErrorText}>{currentPasswordError}</Text> : null}
-
-            <View style={[styles.inputRow, newPasswordError ? styles.inputRowError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                value={newPasswordInput}
-                onChangeText={(v) => { setNewPasswordInput(v); setNewPasswordError(''); }}
-                placeholder={t('more.changePassword.new')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showNewPwd}
-                textContentType="newPassword"
-                returnKeyType="next"
-              />
-              <TouchableOpacity onPress={() => setShowNewPwd((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name={showNewPwd ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textTertiary} />
-              </TouchableOpacity>
-            </View>
-            {newPasswordError ? <Text style={styles.sheetErrorText}>{newPasswordError}</Text> : null}
-
-            <View style={[styles.inputRow, confirmPasswordError ? styles.inputRowError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                value={confirmPasswordInput}
-                onChangeText={(v) => { setConfirmPasswordInput(v); setConfirmPasswordError(''); }}
-                placeholder={t('more.changePassword.confirm')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showConfirmPwd}
-                textContentType="newPassword"
-                returnKeyType="done"
-                onSubmitEditing={handleSavePassword}
-              />
-              <TouchableOpacity onPress={() => setShowConfirmPwd((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name={showConfirmPwd ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textTertiary} />
-              </TouchableOpacity>
-            </View>
-            {confirmPasswordError ? <Text style={styles.sheetErrorText}>{confirmPasswordError}</Text> : null}
-
-            <TouchableOpacity
-              style={[styles.sheetButton, savingPassword && styles.sheetButtonDisabled]}
-              onPress={handleSavePassword}
-              disabled={savingPassword}
-            >
-              {savingPassword ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sheetButtonText}>{t('more.changePassword.save')}</Text>}
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        {/* Hidden username field — required for iOS Password AutoFill to offer "Update Password" */}
+        <TextInput
+          style={{ height: 0, opacity: 0 }}
+          value={currentUser?.email ?? ''}
+          textContentType="username"
+          autoComplete="username"
+          importantForAutofill="yes"
+          aria-hidden
+          tabIndex={-1}
+        />
+        <FormField
+          style={styles.sheetField}
+          password
+          value={currentPasswordInput}
+          onChangeText={(v) => { setCurrentPasswordInput(v); setCurrentPasswordError(''); }}
+          placeholder={t('more.changePassword.current')}
+          error={currentPasswordError}
+          textContentType="password"
+          returnKeyType="next"
+        />
+        <FormField
+          style={styles.sheetField}
+          password
+          value={newPasswordInput}
+          onChangeText={(v) => { setNewPasswordInput(v); setNewPasswordError(''); }}
+          placeholder={t('more.changePassword.new')}
+          error={newPasswordError}
+          textContentType="newPassword"
+          returnKeyType="next"
+        />
+        <FormField
+          style={styles.sheetField}
+          password
+          value={confirmPasswordInput}
+          onChangeText={(v) => { setConfirmPasswordInput(v); setConfirmPasswordError(''); }}
+          placeholder={t('more.changePassword.confirm')}
+          error={confirmPasswordError}
+          textContentType="newPassword"
+          returnKeyType="done"
+          onSubmitEditing={handleSavePassword}
+        />
+        <PrimaryButton label={t('more.changePassword.save')} onPress={handleSavePassword} loading={savingPassword} />
+      </BottomSheet>
     </SafeAreaView>
   );
 }

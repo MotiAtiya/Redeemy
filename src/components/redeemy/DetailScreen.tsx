@@ -1,0 +1,86 @@
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { useCanDelete } from '@/hooks/useCanDelete';
+import { confirmDelete, type ItemKind } from '@/lib/itemDialogs';
+import { exitScreen, featureRoute } from '@/lib/exitScreen';
+import type { DocumentImage } from '@/lib/imageUpload';
+import type { Feature } from '@/stores/syncStore';
+import { ActionModal } from './ActionModal';
+import { DetailAddedFooter } from './DetailAddedFooter';
+import { DetailFooter, EndedNote } from './DetailFooter';
+import { DetailScreenHeader } from './DetailScreenHeader';
+import { ItemPhotos } from './ItemPhotos';
+import { PrimaryButton } from './PrimaryButton';
+
+interface Props {
+  feature: Feature;
+  kind: ItemKind;
+  item: { userId: string; createdAt: unknown; familyId?: string | null; createdBy?: string; createdByName?: string };
+  images?: DocumentImage[];
+  onEdit: () => void;
+  /** Set when the item is in the history: says how it ended, and brings it back. */
+  ended?: { note: string; onRestore: () => void; restoring?: boolean } | null;
+  deletion: { message: string; removeFromStore: () => void; deleteFromServer: () => Promise<void> };
+  /** The main action of an active item. */
+  footer?: ReactNode;
+  /** The hero card and the rows. */
+  children: ReactNode;
+}
+
+/** The frame of the five detail screens: header, menu, photos, content and footer. */
+export function DetailScreen({ feature, kind, item, images, onEdit, ended, deletion, footer, children }: Props) {
+  const colors = useAppTheme();
+  const { t } = useTranslation();
+  const canDelete = useCanDelete(item);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const fallback = featureRoute[feature];
+  const restoreLabel = ended ? t(`${kind}.action.restore`) : '';
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+      <DetailScreenHeader
+        title={t(`detail.titles.${kind}`)}
+        onBack={() => exitScreen(fallback)}
+        onMenu={() => setMenuOpen(true)}
+      />
+      <ScrollView style={styles.safe} contentContainerStyle={styles.content}>
+        <ItemPhotos images={images} filenamePrefix={`redeemy-${kind}`} />
+        {children}
+        <DetailAddedFooter item={item} canDelete={canDelete} />
+      </ScrollView>
+
+      {ended ? (
+        <DetailFooter>
+          <EndedNote text={ended.note} />
+          <PrimaryButton label={restoreLabel} icon="refresh-outline" variant="outline" onPress={ended.onRestore} loading={ended.restoring} />
+        </DetailFooter>
+      ) : footer && <DetailFooter>{footer}</DetailFooter>}
+
+      <ActionModal
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        actions={[
+          ended
+            ? { icon: 'refresh-outline', label: restoreLabel, color: colors.textPrimary, onPress: ended.onRestore }
+            : { icon: 'create-outline', label: t(`${kind}.action.edit`), color: colors.textPrimary, onPress: onEdit },
+          canDelete
+            ? {
+                icon: 'trash-outline',
+                label: t(`${kind}.action.delete`),
+                color: colors.danger,
+                onPress: () => confirmDelete({ kind, fallback, ...deletion }),
+              }
+            : null,
+        ]}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { padding: 16, gap: 12, paddingBottom: 32 },
+});

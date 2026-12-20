@@ -1,175 +1,73 @@
-import { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  confirmSubscriptionRenewal,
-  declineSubscriptionRenewal,
-} from '@/lib/firestoreSubscriptions';
-import { advanceRenewalCycle } from '@/lib/subscriptionUtils';
-import { formatDate } from '@/lib/formatDate';
-import { useSettingsStore } from '@/stores/settingsStore';
+import { useItemAction } from '@/hooks/useItemAction';
+import { confirmSubscriptionRenewal, declineSubscriptionRenewal } from '@/lib/firestoreSubscriptions';
+import { blockedOffline } from '@/lib/itemDialogs';
+import { suggestedRenewalEnd, renewUntil } from '@/lib/subscriptionUtils';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
-import { showToast } from '@/stores/toastStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { textStart } from '@/lib/textStart';
-import type { Subscription } from '@/types/subscriptionTypes';
-import { SubscriptionStatus } from '@/types/subscriptionTypes';
+import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
+import { RenewalPrompt } from './RenewalPrompt';
 
 interface Props {
   subscription: Subscription;
-  /** Optional callback after a successful action — caller can navigate back, refresh, etc. */
-  onResolved?: () => void;
+  /** Leaves the screen after a successful action. */
+  onResolved: () => void;
 }
 
 /**
- * Renders a prompt asking the user "Did you renew this subscription?" with
- * two CTAs: confirm renewal (advance billing cycle) or decline (mark expired).
- *
- * Visible only when the subscription is annual + manual-renewal + active +
- * past nextBillingDate. The parent screen decides when to mount this.
+ * Shown once the term of a subscription that doesn't renew by itself is over:
+ * it was renewed (until when?), or it has ended. The detail screen decides when.
  */
 export function SubscriptionRenewalPrompt({ subscription, onResolved }: Props) {
   const { t } = useTranslation();
-  const colors = useAppTheme();
-  const updateSubInStore = useSubscriptionsStore((s) => s.updateSubscription);
-  const [busy, setBusy] = useState<'confirm' | 'decline' | null>(null);
-  const dateFormat = useSettingsStore((s) => s.dateFormat);
-  const renewed = advanceRenewalCycle(subscription);
-  const newEnd = renewed?.commitmentEndDate ?? renewed?.nextBillingDate;
+  const { busy, run } = useItemAction();
+  const { updateSubscription } = useSubscriptionsStore.getState();
+  const undo = () => updateSubscription(subscription.id, subscription);
 
-  async function handleConfirm() {
-    // ANNUAL                → pushes nextBillingDate +12 months.
-    // MONTHLY + commitment  → pushes commitmentEndDate +commitmentMonths.
-    // Returns null only when the prompt should never have shown (defensive).
-    const advancePatch = advanceRenewalCycle(subscription);
-    if (!advancePatch) return;
-    setBusy('confirm');
-    try {
-      updateSubInStore(subscription.id, advancePatch);
-      await confirmSubscriptionRenewal(subscription.id, advancePatch);
-      showToast(t('toasts.subscriptionRenewed'));
-      onResolved?.();
-    } catch (err) {
-      // Roll back optimistic store update by writing the original back
-      updateSubInStore(subscription.id, subscription);
-      const message = err instanceof Error ? err.message : String(err);
-      Alert.alert(t('subscription.renewalPrompt.errorTitle'), message);
-    } finally {
-      setBusy(null);
-    }
+  function renew(end: Date) {
+    const patch = renewUntil(subscription, end);
+    void run({
+      apply: () => updateSubscription(subscription.id, patch),
+      save: () => confirmSubscriptionRenewal(subscription.id, patch),
+      undo,
+      toast: t('toasts.subscriptionRenewed'),
+      error: t('subscription.cancel.error'),
+      onDone: onResolved,
+    });
   }
 
-  function handleDecline() {
-    Alert.alert(
-      t('subscription.renewalPrompt.confirmDeclineTitle'),
-      t('subscription.renewalPrompt.confirmDeclineMessage'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('subscription.renewalPrompt.declineConfirm'),
-          style: 'destructive',
-          onPress: async () => {
-            setBusy('decline');
-            try {
-              updateSubInStore(subscription.id, {
-                status: SubscriptionStatus.EXPIRED,
-                expiredAt: new Date(),
-              });
-              await declineSubscriptionRenewal(subscription.id);
-              showToast(t('toasts.subscriptionExpired'));
-              onResolved?.();
-            } catch (err) {
-              updateSubInStore(subscription.id, subscription);
-              const message = err instanceof Error ? err.message : String(err);
-              Alert.alert(t('subscription.renewalPrompt.errorTitle'), message);
-            } finally {
-              setBusy(null);
-            }
-          },
+  function decline() {
+    if (blockedOffline()) return;
+    Alert.alert(t('subscription.renewalPrompt.confirmDeclineTitle'), t('subscription.renewalPrompt.confirmDeclineMessage'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('subscription.renewalPrompt.declineConfirm'),
+        style: 'destructive',
+        onPress: () => {
+          void run({
+            apply: () => updateSubscription(subscription.id, { status: SubscriptionStatus.EXPIRED, expiredAt: new Date() }),
+            save: () => declineSubscriptionRenewal(subscription.id),
+            undo: () => updateSubscription(subscription.id, { status: subscription.status, expiredAt: subscription.expiredAt }),
+            toast: t('toasts.subscriptionExpired'),
+            error: t('subscription.cancel.error'),
+            onDone: onResolved,
+          });
         },
-      ],
-    );
+      },
+    ]);
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.urgencyAmberSurface }]}>
-      <View style={styles.headerRow}>
-        <Ionicons name="alert-circle" size={20} color={colors.urgencyAmber} />
-        <Text style={[styles.title, { color: colors.urgencyAmber }]}>
-          {t('subscription.renewalPrompt.title')}
-        </Text>
-      </View>
-      <Text style={[styles.body, { color: colors.textPrimary }]}>
-        {t('subscription.renewalPrompt.body', { date: newEnd ? formatDate(newEnd, dateFormat) : '' })}
-      </Text>
-      <View style={styles.actions}>
-        <TouchableOpacity
-          style={[styles.button, styles.buttonPrimary, { backgroundColor: colors.primary }]}
-          onPress={handleConfirm}
-          disabled={busy !== null}
-          accessibilityRole="button"
-        >
-          {busy === 'confirm' ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <Text style={styles.buttonPrimaryText}>{t('subscription.renewalPrompt.confirm')}</Text>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.button, styles.buttonSecondary, { borderColor: colors.urgencyAmber }]}
-          onPress={handleDecline}
-          disabled={busy !== null}
-          accessibilityRole="button"
-        >
-          {busy === 'decline' ? (
-            <ActivityIndicator color={colors.urgencyAmber} size="small" />
-          ) : (
-            <Text style={[styles.buttonSecondaryText, { color: colors.urgencyAmber }]}>
-              {t('subscription.renewalPrompt.decline')}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    </View>
+    <RenewalPrompt
+      title={t('subscription.renewalPrompt.title')}
+      body={t('subscription.renewalPrompt.body')}
+      renewLabel={t('subscription.renewalPrompt.confirm')}
+      declineLabel={t('subscription.renewalPrompt.decline')}
+      dateTitle={t('subscription.renewalPrompt.pickDateTitle')}
+      suggestedDate={suggestedRenewalEnd(subscription)}
+      busy={busy}
+      onRenew={renew}
+      onDecline={decline}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    borderRadius: 12,
-    padding: 14,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    gap: 10,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: { fontSize: 15, fontWeight: '700', alignSelf: 'flex-start' },
-  // Rule 6 (CLAUDE.md): wrapping text needs textAlign:'left' to get visual-right
-  // alignment in RTL — alignSelf alone only works for single-line strings.
-  body: { fontSize: 14, lineHeight: 20, alignSelf: 'stretch', ...textStart },
-  actions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  buttonPrimary: {},
-  buttonPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  buttonSecondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-  },
-  buttonSecondaryText: { fontSize: 15, fontWeight: '600' },
-});

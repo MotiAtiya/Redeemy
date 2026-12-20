@@ -1,15 +1,14 @@
 import {
   View,
   ScrollView,
-  TouchableOpacity,
   StyleSheet,
   Modal,
-  ActivityIndicator,
   useWindowDimensions,
   StatusBar,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { IconButton } from './IconButton';
 import type { DocumentImage } from '@/lib/imageUpload';
 
 interface Props {
@@ -28,8 +27,8 @@ const styles = StyleSheet.create({
     right: 16,
     zIndex: 10,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 20,
-    padding: 8,
+    borderRadius: 22,
+    margin: 0,
   },
   downloadBtn: {
     position: 'absolute',
@@ -37,8 +36,8 @@ const styles = StyleSheet.create({
     left: 16,
     zIndex: 10,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 20,
-    padding: 8,
+    borderRadius: 22,
+    margin: 0,
   },
   scrollContent: {
     flex: 1,
@@ -55,6 +54,7 @@ export function FullscreenImageViewer({
   onDownload,
 }: Props) {
   const { width, height } = useWindowDimensions();
+  const { t } = useTranslation();
 
   return (
     <Modal
@@ -63,6 +63,7 @@ export function FullscreenImageViewer({
       animationType="fade"
       onRequestClose={onClose}
       statusBarTranslucent
+      aria-label={t('common.photo')}
     >
       <View style={styles.modal}>
         <StatusBar hidden />
@@ -82,22 +83,20 @@ export function FullscreenImageViewer({
               style={{ width, height }}
               contentFit="contain"
               transition={200}
+              accessibilityLabel={t('common.photo')}
             />
           )}
         </ScrollView>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} hitSlop={12}>
-          <Ionicons name="close" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.downloadBtn}
+        <IconButton icon="close" label={t('common.close')} size={22} color="#FFFFFF" onPress={onClose} style={styles.closeBtn} />
+        <IconButton
+          icon="download-outline"
+          label={t('common.savePhoto')}
+          size={22}
+          color="#FFFFFF"
           onPress={onDownload}
-          disabled={downloading}
-          hitSlop={12}
-        >
-          {downloading
-            ? <ActivityIndicator size="small" color="#FFFFFF" />
-            : <Ionicons name="download-outline" size={22} color="#FFFFFF" />}
-        </TouchableOpacity>
+          loading={downloading}
+          style={styles.downloadBtn}
+        />
       </View>
     </Modal>
   );

@@ -1,7 +1,7 @@
 import { useEffect, type ComponentType, type ReactNode } from 'react';
-import { I18nManager, StyleSheet, View, type ViewProps } from 'react-native';
+import { I18nManager, StyleSheet, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { MAX_CONTENT_WIDTH } from '@/constants/layout';
-import { useAppTheme } from '@/hooks/useAppTheme';
+import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import '@/lib/popStateGuard.web';
 
 // react-native-web supports `dir`; React Native's types do not list it.
@@ -65,19 +65,23 @@ function useNoFocusZoomOnIOS() {
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   const colors = useAppTheme();
+  const isDark = useIsDark();
+  // On a wide window the app is a column; a darker page around it shows where it ends
+  const isWide = useWindowDimensions().width > MAX_CONTENT_WIDTH + 100;
+  const pageColor = isWide ? (isDark ? '#081514' : '#E4EFEB') : colors.background;
   useVisibleViewport();
   useNoFocusZoomOnIOS();
 
   useEffect(() => {
-    document.body.style.backgroundColor = colors.background;
+    document.body.style.backgroundColor = pageColor;
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', colors.background);
-  }, [colors.background]);
+  }, [pageColor, colors.background]);
 
   return (
     <DirectionView dir={I18nManager.isRTL ? 'rtl' : 'ltr'} style={styles.page}>
-      <View style={styles.column}>{children}</View>
+      <View style={[styles.column, isWide && [styles.wideColumn, { borderColor: colors.separator }]]}>{children}</View>
     </DirectionView>
   );
 }
@@ -91,4 +95,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     overflow: 'hidden',
   },
+  wideColumn: { borderStartWidth: 1, borderEndWidth: 1 },
 });

@@ -2,22 +2,22 @@ import { useState, useMemo } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   ScrollView,
   I18nManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { registerWithEmail, mapFirebaseAuthError } from '@/lib/auth';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
+import { textStart } from '@/lib/textStart';
+import { FormField } from '@/components/redeemy/FormField';
+import { IconButton } from '@/components/redeemy/IconButton';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import type { AppColors } from '@/constants/colors';
 
 // ---------------------------------------------------------------------------
@@ -38,65 +38,33 @@ function getPasswordStrength(password: string): StrengthLevel {
   return 'strong';
 }
 
-const STRENGTH_COLOR: Record<StrengthLevel, string> = {
-  weak: '#D32F2F',
-  medium: '#F9A825',
-  strong: '#388E3C',
+const STRENGTH_COLOR: Record<StrengthLevel, 'urgencyRed' | 'urgencyAmber' | 'urgencyGreen'> = {
+  weak: 'urgencyRed',
+  medium: 'urgencyAmber',
+  strong: 'urgencyGreen',
 };
 
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
 
-function makeStyles(colors: AppColors, isRTL: boolean) {
+function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     flex: { flex: 1 },
     container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 40 },
-    back: { marginBottom: 24, alignSelf: 'flex-start' },
+    back: { marginBottom: 14, alignSelf: 'flex-start' },
     title: { fontSize: 28, fontWeight: '700', color: colors.textPrimary, marginBottom: 8, alignSelf: 'flex-start' },
-    subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 32, alignSelf: 'flex-start' },
+    subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 32, ...textStart },
     fieldContainer: { marginBottom: 16 },
-    input: {
-      height: 52,
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      fontSize: 16,
-      color: colors.textPrimary,
-      backgroundColor: colors.surface,
-      textAlign: isRTL ? 'right' : 'left',
-    },
-    inputError: { borderColor: colors.danger },
-    inputRow: {
-      height: 52,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.separator,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      backgroundColor: colors.surface,
-    },
-    inputFlex: { flex: 1, fontSize: 16, color: colors.textPrimary, textAlign: isRTL ? 'right' : 'left' },
     strengthContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 8 },
     strengthBars: { flex: 1, flexDirection: 'row', gap: 4 },
     strengthBar: { flex: 1, height: 4, borderRadius: 2 },
     strengthLabel: { fontSize: 12, fontWeight: '600', minWidth: 46 },
-    errorText: { fontSize: 12, color: colors.danger, marginTop: 4, alignSelf: 'flex-start' },
-    generalError: { marginBottom: 8, textAlign: 'center' },
-    button: {
-      height: 52,
-      backgroundColor: colors.primary,
-      borderRadius: 10,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginTop: 8,
-    },
-    buttonDisabled: { opacity: 0.7 },
-    buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-    footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24, gap: 4 },
+    errorText: { fontSize: 13, color: colors.danger, marginBottom: 8, textAlign: 'center' },
+    button: { marginTop: 8 },
+    footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 12, gap: 4 },
+    footerLink: { minHeight: 44, justifyContent: 'center' },
     footerText: { color: colors.textSecondary, fontSize: 14 },
     link: { color: colors.primary, fontSize: 14, fontWeight: '600' },
   });
@@ -107,11 +75,9 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 // ---------------------------------------------------------------------------
 
 export default function SignUpScreen() {
-  const router = useRouter();
   const colors = useAppTheme();
   const { t } = useTranslation();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const STRENGTH_LABEL: Record<StrengthLevel, string> = {
     weak: t('auth.strength.weak'),
@@ -123,8 +89,6 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [displayNameError, setDisplayNameError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -199,78 +163,47 @@ export default function SignUpScreen() {
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Back */}
-          <TouchableOpacity
-            style={styles.back}
+          <IconButton
+            icon={I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'}
+            label={t('common.back')}
             onPress={() => exitScreen('/auth/sign-in')}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
+            style={styles.back}
+          />
 
-          <Text style={styles.title}>{t('auth.signUp.title')}</Text>
+          <Text style={styles.title} accessibilityRole="header">{t('auth.signUp.title')}</Text>
           <Text style={styles.subtitle}>{t('auth.signUp.subtitle')}</Text>
 
-          {/* Display name */}
-          <View style={styles.fieldContainer}>
-            <TextInput
-              style={[styles.input, displayNameError ? styles.inputError : null]}
-              placeholder={t('auth.displayName')}
-              placeholderTextColor={colors.textTertiary}
-              autoCapitalize="words"
-              returnKeyType="next"
-              value={displayName}
-              onChangeText={(v) => { setDisplayName(v); setDisplayNameError(''); }}
-            />
-            {displayNameError ? <Text style={styles.errorText}>{displayNameError}</Text> : null}
-          </View>
+          <FormField
+            style={styles.fieldContainer}
+            placeholder={t('auth.displayName')}
+            error={displayNameError}
+            autoCapitalize="words"
+            returnKeyType="next"
+            value={displayName}
+            onChangeText={(v) => { setDisplayName(v); setDisplayNameError(''); }}
+          />
 
-          {/* Email */}
-          <View style={styles.fieldContainer}>
-            <TextInput
-              style={[styles.input, emailError ? styles.inputError : null]}
-              placeholder={t('auth.email')}
-              placeholderTextColor={colors.textTertiary}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              returnKeyType="next"
-              value={email}
-              onChangeText={(v) => {
-                setEmail(v);
-                setEmailError('');
-              }}
-            />
-            {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
-          </View>
+          <FormField
+            style={styles.fieldContainer}
+            placeholder={t('auth.email')}
+            error={emailError}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            value={email}
+            onChangeText={(v) => { setEmail(v); setEmailError(''); }}
+          />
 
-          {/* Password */}
           <View style={styles.fieldContainer}>
-            <View style={[styles.inputRow, passwordError ? styles.inputError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                placeholder={t('auth.password')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showPassword}
-                returnKeyType="next"
-                value={password}
-                onChangeText={(v) => {
-                  setPassword(v);
-                  setPasswordError('');
-                }}
-              />
-              <TouchableOpacity
-                onPress={() => setShowPassword((s) => !s)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons
-                  name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-                  size={20}
-                  color={colors.textTertiary}
-                />
-              </TouchableOpacity>
-            </View>
+            <FormField
+              password
+              placeholder={t('auth.password')}
+              error={passwordError}
+              returnKeyType="next"
+              value={password}
+              onChangeText={(v) => { setPassword(v); setPasswordError(''); }}
+            />
 
             {/* Strength indicator */}
             {strength && (
@@ -284,75 +217,47 @@ export default function SignUpScreen() {
                         key={level}
                         style={[
                           styles.strengthBar,
-                          { backgroundColor: isActive ? STRENGTH_COLOR[strength] : colors.separator },
+                          { backgroundColor: isActive ? colors[STRENGTH_COLOR[strength]] : colors.separator },
                         ]}
                       />
                     );
                   })}
                 </View>
-                <Text style={[styles.strengthLabel, { color: STRENGTH_COLOR[strength] }]}>
+                <Text style={[styles.strengthLabel, { color: colors[STRENGTH_COLOR[strength]] }]}>
                   {STRENGTH_LABEL[strength]}
                 </Text>
               </View>
             )}
-
-            {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
           </View>
 
-          {/* Confirm password */}
-          <View style={styles.fieldContainer}>
-            <View style={[styles.inputRow, confirmError ? styles.inputError : null]}>
-              <TextInput
-                style={styles.inputFlex}
-                placeholder={t('auth.signUp.confirmPassword')}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry={!showConfirm}
-                returnKeyType="done"
-                onSubmitEditing={handleCreateAccount}
-                value={confirmPassword}
-                onChangeText={(v) => {
-                  setConfirmPassword(v);
-                  setConfirmError('');
-                }}
-              />
-              <TouchableOpacity
-                onPress={() => setShowConfirm((s) => !s)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons
-                  name={showConfirm ? 'eye-outline' : 'eye-off-outline'}
-                  size={20}
-                  color={colors.textTertiary}
-                />
-              </TouchableOpacity>
-            </View>
-            {confirmError ? <Text style={styles.errorText}>{confirmError}</Text> : null}
-          </View>
+          <FormField
+            style={styles.fieldContainer}
+            password
+            placeholder={t('auth.signUp.confirmPassword')}
+            error={confirmError}
+            returnKeyType="done"
+            onSubmitEditing={handleCreateAccount}
+            value={confirmPassword}
+            onChangeText={(v) => { setConfirmPassword(v); setConfirmError(''); }}
+          />
 
           {/* General / Firebase error */}
           {generalError ? (
-            <Text style={[styles.errorText, styles.generalError]}>{generalError}</Text>
+            <Text style={styles.errorText} accessibilityRole="alert">{generalError}</Text>
           ) : null}
 
           {/* Primary action */}
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
+          <PrimaryButton
+            style={styles.button}
+            label={t('auth.signUp.button')}
             onPress={handleCreateAccount}
-            disabled={loading}
-            accessibilityRole="button"
-            accessibilityLabel={t('auth.signUp.button')}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>{t('auth.signUp.button')}</Text>
-            )}
-          </TouchableOpacity>
+            loading={loading}
+          />
 
           {/* Sign-in link */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>{t('auth.signUp.haveAccount')}</Text>
-            <TouchableOpacity onPress={() => exitScreen('/auth/sign-in')}>
+            <TouchableOpacity style={styles.footerLink} onPress={() => exitScreen('/auth/sign-in')} accessibilityRole="link">
               <Text style={styles.link}>{t('auth.signUp.signInLink')}</Text>
             </TouchableOpacity>
           </View>

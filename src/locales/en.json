@@ -1,12 +1,10 @@
 {
   "tabs": {
     "credits": "Credits",
-    "stores": "Stores",
-    "warranties": "Warranties",
-    "subscriptions": "Subscriptions",
+    "warranties": "Warranty",
+    "subscriptions": "Subs",
     "occasions": "Events",
-    "documents": "Documents",
-    "history": "History",
+    "documents": "Docs",
     "more": "More"
   },
   "credits": {
@@ -15,7 +13,7 @@
       "expiration": "Expiration",
       "amount": "Amount",
       "storeAZ": "Store A–Z",
-      "recent": "Recent"
+      "recent": "Recently Added"
     },
     "search": "Search by store or notes…",
     "filter": {
@@ -47,7 +45,7 @@
     "sectionWarrantiesClosed": "Redeemed Warranties",
     "sectionWarrantiesExpired": "Expired Warranties",
     "sectionSubscriptionsCancelled": "Cancelled Subscriptions",
-    "sectionSubscriptionsExpired": "Expired Subscriptions",
+    "sectionSubscriptionsExpired": "Ended Subscriptions",
     "dateRange": {
       "thisMonth": "This Month",
       "last3Months": "Last 3 Months",
@@ -55,7 +53,7 @@
       "allTime": "All Time"
     },
     "sort": {
-      "recentlyRedeemed": "Most Recently Redeemed",
+      "recentlyRedeemed": "Newest First",
       "storeAZ": "Store Name A–Z",
       "amountHighLow": "Amount (High to Low)"
     },
@@ -70,7 +68,7 @@
       "typeWarranties": "Warranties",
       "typeSubscriptions": "Subscriptions",
       "category": "CATEGORY",
-      "apply": "Apply Filters"
+      "apply": "Show Results"
     },
     "empty": {
       "title": "History is empty",
@@ -81,11 +79,11 @@
     "title": "More",
     "historyRow": "History",
     "sections": {
-      "account": "ACCOUNT",
-      "settings": "SETTINGS",
-      "general": "GENERAL",
-      "about": "ABOUT",
-      "support": "SUPPORT"
+      "account": "Account",
+      "settings": "Settings",
+      "general": "General",
+      "about": "About",
+      "support": "Support"
     },
     "appearance": "Appearance",
     "notifications": {
@@ -94,34 +92,25 @@
     "theme": {
       "light": "Light",
       "dark": "Dark",
-      "system": "System",
+      "system": "Match Device",
       "title": "Appearance"
     },
     "language": {
       "label": "Language",
       "title": "Language",
-      "system": "System Default",
+      "system": "Match Device",
       "english": "English",
       "hebrew": "עברית",
       "restartTitle": "Restart Required",
       "restartMessage": "The app needs to restart to apply the language change.",
-      "restartNow": "Restart Now",
-      "ok": "OK"
+      "restartNow": "Restart Now"
     },
     "dateFormat": {
       "label": "Date Format",
       "title": "Date Format"
     },
-    "defaultReminder": {
-      "label": "Default Reminder",
-      "title": "Default Reminder"
-    },
     "notifTime": {
-      "label": "Notification Time",
       "title": "Notification Time"
-    },
-    "expiryNotification": {
-      "label": "Notify on Expiry Day"
     },
     "currency": {
       "label": "Default Currency",
@@ -132,7 +121,7 @@
       "GBP": "British Pound"
     },
     "about": {
-      "tagline": "Credits you won't forget",
+      "tagline": "Everything worth remembering, in one place",
       "version": "Version {{version}}",
       "contact": "Email Us",
       "rateUs": "Rate Redeemy",
@@ -144,7 +133,7 @@
     "signOut": {
       "button": "Sign Out",
       "title": "Sign Out",
-      "message": "Are you sure you want to sign out?",
+      "message": "Your data is saved, and you can sign in again at any time.",
       "error": "Could not sign out. Please try again."
     },
     "editName": {
@@ -159,16 +148,16 @@
       "new": "New Password",
       "confirm": "Confirm New Password",
       "save": "Update Password",
-      "currentRequired": "Current password is required",
+      "currentRequired": "Enter your current password",
       "wrongPassword": "Current password is incorrect",
       "successTitle": "Password Updated",
       "successMessage": "Your password has been changed successfully."
     },
     "deleteData": {
-      "sectionLabel": "DANGER ZONE",
+      "sectionLabel": "Delete data",
       "button": "Delete All Data",
       "title": "Delete All Data",
-      "message": "This will permanently delete all your credits and cannot be undone.",
+      "message": "All the credits, subscriptions, warranties, events and documents you added will be permanently deleted, for your family too. This cannot be undone.",
       "confirm": "Delete Everything",
       "successTitle": "Done",
       "successMessage": "All data has been deleted successfully.",
@@ -179,22 +168,20 @@
     "title": "Account",
     "deleteAccount": {
       "button": "Delete Account",
-      "title": "Delete Account",
-      "message": "This will permanently delete your account and all data (credits, warranties). This cannot be undone.",
       "confirm": "Delete My Account",
-      "passwordTitle": "Confirm Your Identity",
-      "passwordMessage": "Enter your current password to confirm account deletion.",
+      "passwordTitle": "Delete Account",
+      "passwordMessage": "Your account and everything you added will be permanently deleted, for your family too, and cannot be recovered. Enter your password to confirm.",
       "passwordPlaceholder": "Current Password",
-      "passwordRequired": "Password is required to delete your account",
+      "passwordRequired": "Enter your password to delete your account",
       "wrongPassword": "Incorrect password",
       "error": "Could not delete account. Sign out and back in, then try again.",
       "leaveFamilyFailed": "Couldn't leave your family, so nothing was deleted. Check your connection and try again.",
       "reauthTitle": "Confirm Deletion",
-      "reauthMessage": "Your account and all data will be permanently deleted. Continue?"
+      "reauthMessage": "Your account and everything you added will be permanently deleted, for your family too. Continue?"
     }
   },
   "auth": {
-    "tagline": "Credits you won't forget",
+    "tagline": "Everything worth remembering, in one place",
     "or": "or",
     "displayName": "Full Name",
     "email": "Email",
@@ -216,21 +203,20 @@
     },
     "signUp": {
       "title": "Create Account",
-      "subtitle": "Join Redeemy to track your gift credits",
+      "subtitle": "Credits, subscriptions, warranties, events and documents in one place",
       "button": "Create Account",
       "confirmPassword": "Confirm Password",
       "haveAccount": "Already have an account?",
       "signInLink": "Sign in"
     },
     "google": "Continue with Google",
-    "apple": "Continue with Apple",
     "errors": {
-      "emailAlreadyInUse": "An account with this email already exists",
+      "emailAlreadyInUse": "An account with this email already exists. Try signing in",
       "invalidEmail": "Invalid email address",
       "weakPassword": "Password is too weak",
       "invalidCredential": "Incorrect email or password",
       "tooManyRequests": "Too many attempts. Please try again later",
-      "networkError": "Network error. Check your connection",
+      "networkError": "No connection. Check your internet and try again",
       "popupBlocked": "Your browser blocked the sign-in window. Allow pop-ups for this site and try again",
       "unexpected": "An unexpected error occurred. Please try again"
     },
@@ -240,108 +226,53 @@
       "strong": "Strong"
     },
     "validation": {
-      "displayNameRequired": "Full name is required",
-      "emailRequired": "Email is required",
+      "displayNameRequired": "Enter your full name",
+      "emailRequired": "Enter your email",
       "emailInvalid": "Enter a valid email",
       "emailInvalidAddress": "Enter a valid email address",
-      "passwordRequired": "Password is required",
+      "passwordRequired": "Enter a password",
       "passwordMin": "Password must be at least 8 characters",
-      "passwordUppercase": "Must contain an uppercase letter",
-      "passwordNumber": "Must contain a number",
-      "passwordSpecial": "Must contain a special character",
-      "confirmRequired": "Please confirm your password",
+      "passwordUppercase": "Password must contain an uppercase letter",
+      "passwordNumber": "Password must contain a number",
+      "passwordSpecial": "Password must contain a special character, such as ! or ?",
+      "confirmRequired": "Enter the password again",
       "passwordMismatch": "Passwords do not match"
     }
   },
   "addCredit": {
     "title": "Add Credit",
-    "titleAdd": "Add Credit",
     "titleEdit": "Edit Credit",
-    "save": "Save",
-    "continue": "Continue",
-    "takePhoto": "Open Camera",
-    "chooseGallery": "Choose from Gallery",
-    "retakePhoto": "Retake Photo",
-    "photosHint": "You can add up to 3 photos",
     "storeName": "Store Name",
-    "amount": "Amount",
-    "category": "Category",
-    "expirationDate": "Expiration Date",
-    "datePlaceholder": "DD/MM/YYYY",
-    "noExpiry": "No expiration date",
-    "reminder": "Reminder",
-    "notes": "Notes",
-    "notesPlaceholder": "Discount code, redemption instructions, store name…",
-    "notesYes": "Yes, add a note",
-    "notesNo": "Skip",
-    "noPhotoYet": "No photo taken yet",
+    "notesPlaceholder": "Credit code, redemption terms…",
     "step": {
       "storeName": "Store Name",
       "category": "Category",
       "amount": "Credit Amount",
       "expiryDate": "Expiration Date",
-      "reminder": "Reminder",
-      "photo": "Photo",
-      "notesQuestion": "Notes",
-      "notesInput": "Notes",
+      "photo": "Photo or code",
       "summary": "Looking good?"
-    },
-    "stepSub": {
-      "storeName": "Type the store or chain name",
-      "category": "Choose the right category",
-      "amount": "Don't lose the pennies",
-      "expiryDate": "When does this credit expire?",
-      "reminder": "How long before expiry should we remind you?",
-      "photo": "Take a photo of your credit slip",
-      "notesQuestion": "Would you like to add a note?",
-      "notesInput": "Write any info you want to remember",
-      "summary": "Review all details before saving"
     },
     "summary": {
       "store": "Store",
       "amount": "Amount",
-      "category": "Category",
-      "expiry": "Expires",
-      "noExpiry": "No expiration",
-      "reminder": "Reminder",
-      "notes": "Notes",
-      "photo": "Photo"
+      "expiry": "Expires"
     },
-    "error": {
-      "save": "Couldn't save",
-      "saveMessage": "Check your connection and try again.",
-      "photo": "Photo upload failed — credit saved without image."
-    },
-    "validation": {
-      "storeName": "Store name is required",
-      "amountRequired": "Amount is required",
-      "amountInvalid": "Enter a valid positive amount",
-      "categoryRequired": "Category is required",
-      "dateRequired": "Expiration date is required",
-      "datePast": "Expiration date must be in the future",
-      "photoRequired": "A photo is required",
-      "storeRequired": "Store name is required"
-    }
+    "codeOrNote": "Code or note",
+    "storePlaceholder": "e.g. Zara, Super-Pharm"
   },
   "addWarranty": {
     "title": "Add Warranty",
     "titleEdit": "Edit Warranty",
     "step": {
       "storeName": "Store Name",
-      "category": "Category",
-      "productName": "Product Name",
       "productType": "What's the product?",
       "productDetails": "Brand & Model",
       "expiryDate": "Expiry Date",
-      "reminder": "Reminder",
-      "photo": "Take a photo of your receipt",
-      "notesQuestion": "Add notes?",
-      "notesInput": "Notes",
+      "photo": "Photograph the receipt or warranty card",
       "summary": "Looking good?"
     },
     "productType": {
-      "placeholder": "e.g. Oven, TV, Laptop",
-      "notFound": "Not found? Type freely"
+      "placeholder": "e.g. Oven, TV, Laptop"
     },
     "brand": {
       "label": "Brand",
@@ -351,34 +282,13 @@
       "label": "Model",
       "placeholder": "e.g. HBF154"
     },
-    "optional": "Optional",
-    "skip": "Skip",
-    "productNamePlaceholder": "e.g. Bosch Oven HBF154",
-    "noExpiry": "No expiry date",
-    "continue": "Continue",
-    "save": "Save Warranty",
-    "retakePhoto": "Retake Photo",
-    "chooseGallery": "Choose from Gallery",
-    "takePhoto": "Take Photo",
-    "photosHint": "You can add up to 3 photos",
-    "notesYes": "Add Notes",
-    "notesNo": "Skip",
     "notesPlaceholder": "Warranty details, serial number...",
     "summary": {
       "store": "Store",
       "product": "Product",
-      "category": "Category",
-      "expiry": "Expiry",
-      "reminder": "Reminder",
-      "notes": "Notes",
-      "noExpiry": "No expiry"
+      "expiry": "Expiry"
     },
-    "error": {
-      "save": "Couldn't save",
-      "saveMessage": "Please try again.",
-      "photo": "Photo upload failed — warranty saved without photo.",
-      "photoRequired": "Please attach a photo of the warranty"
-    }
+    "storePlaceholder": "e.g. Best Buy, IKEA"
   },
   "warranties": {
     "title": "Warranties",
@@ -389,33 +299,30 @@
     "noResults": "No warranties found",
     "empty": {
       "title": "No warranties yet",
-      "subtitle": "Add your first warranty to keep track of product guarantees",
+      "subtitle": "Add your first warranty and we'll remind you before it ends",
       "action": "Add Warranty"
     },
     "sort": {
       "expiry": "Expiry",
       "productName": "Product Name",
       "storeName": "Store A–Z",
-      "recent": "Recent"
+      "recent": "Recently Added"
     },
     "markClosed": "Mark as Redeemed",
     "closedToast": "Warranty redeemed",
-    "deletedToast": "Warranty deleted",
     "closedConfirm": {
       "title": "Mark as Redeemed?",
-      "message": "It will move to your history.",
-      "confirm": "Redeemed",
-      "cancel": "Cancel"
+      "message": "This warranty will move to your history. You can restore it from there.",
+      "confirm": "Mark as Redeemed"
     }
   },
   "warranty": {
     "notFound": "Warranty not found",
     "markClosed": {
-      "offlineMessage": "Marking warranties as redeemed requires an internet connection.",
       "error": "Could not redeem warranty. Try again."
     },
     "delete": {
-      "offlineMessage": "Deleting warranties requires an internet connection.",
+      "offlineMessage": "Deleting needs an internet connection. Try again when you're online.",
       "title": "Delete Warranty",
       "message": "Delete the {{productName}} warranty? This cannot be undone.",
       "button": "Delete",
@@ -423,33 +330,31 @@
     },
     "action": {
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "restore": "Restore warranty"
     },
     "detail": {
-      "category": "Category",
-      "product": "Product",
-      "brand": "Brand",
-      "model": "Model",
       "expires": "Expires",
       "noExpiry": "No expiration",
-      "reminder": "Reminder",
-      "notes": "Notes",
-      "added": "Added"
+      "notes": "Notes"
     },
-    "closedOn": "Redeemed on {{date}}"
+    "closedOn": "Redeemed on {{date}}",
+    "restore": {
+      "error": "Could not restore the warranty. Try again."
+    }
   },
   "credit": {
     "notFound": "Credit not found",
     "markRedeemed": {
       "button": "Mark as Redeemed",
-      "title": "Mark as Redeemed",
-      "message": "This credit will move to your history.",
-      "confirm": "Mark Redeemed",
+      "title": "Was the credit used?",
+      "message": "If it was fully used, it moves to your history. You can restore it from there.",
+      "confirm": "Fully used",
       "error": "Could not update credit. Try again.",
-      "offlineMessage": "Marking credits as redeemed requires an internet connection."
+      "partial": "Some is left"
     },
     "delete": {
-      "offlineMessage": "Deleting credits requires an internet connection.",
+      "offlineMessage": "Deleting needs an internet connection. Try again when you're online.",
       "title": "Delete Credit",
       "message": "Delete the {{storeName}} credit? This cannot be undone.",
       "button": "Delete",
@@ -464,17 +369,17 @@
       "error": "Could not restore credit. Try again."
     },
     "detail": {
-      "category": "Category",
       "expires": "Expires",
       "noExpiry": "No expiration",
-      "reminder": "Reminder",
-      "reminderDays_one": "{{count}} day before",
-      "reminderDays_other": "{{count}} days before",
-      "notes": "Notes",
-      "added": "Added"
+      "notes": "Notes"
     },
     "redeemed": "Redeemed",
-    "redeemedOn": "Redeemed on {{date}}"
+    "redeemedOn": "Redeemed on {{date}}",
+    "remaining": {
+      "title": "How much is left?",
+      "invalid": "Enter an amount lower than {{amount}}",
+      "save": "Update amount"
+    }
   },
   "store": {
     "active": "Active",
@@ -484,7 +389,7 @@
   "badge": {
     "expired": "Expired",
     "noExpiry": "No expiry",
-    "today": "Today",
+    "today": "Last day",
     "days_one": "1 day left",
     "days_other": "{{count}}d left",
     "weeks_one": "1w left",
@@ -504,21 +409,21 @@
   },
   "crop": {
     "cancel": "Cancel",
-    "hint": "Drag corners to crop",
     "done": "Done"
   },
   "offline": {
-    "toast": "You're offline — browsing cached data",
+    "toast": "You're offline. Showing saved data",
     "title": "No Internet Connection",
-    "cannotSave": "Can't save while offline."
+    "cannotSave": "Saving needs an internet connection. Try again when you're online.",
+    "cannotDelete": "Deleting needs an internet connection. Try again when you're online."
   },
   "reminders": {
     "credit": {
       "title": "Credit expiring soon",
-      "body_one": "{{storeName}} — {{amount}} expires tomorrow",
-      "body_other": "{{storeName}} — {{amount}} expires in {{count}} days",
+      "body_one": "Your {{storeName}} credit ({{amount}}) expires tomorrow",
+      "body_other": "Your {{storeName}} credit ({{amount}}) expires in {{count}} days",
       "lastDayTitle": "Last day to redeem!",
-      "lastDayBody": "Today is the last day to redeem your {{storeName}} credit — {{amount}}"
+      "lastDayBody": "Your {{storeName}} credit ({{amount}}) expires today"
     },
     "warranty": {
       "title": "Warranty ending soon",
@@ -536,19 +441,19 @@
     },
     "subscription": {
       "renewsTitle": "Subscription renewing soon",
-      "renewsBody_one": "Your {{name}} subscription renews tomorrow",
-      "renewsBody_other": "Your {{name}} subscription renews in {{count}} days",
+      "renewsBody_one": "Your {{name}} subscription renews tomorrow. Don't need it? Now is the time to cancel",
+      "renewsBody_other": "Your {{name}} subscription renews in {{count}} days. Don't need it? Now is the time to cancel",
       "endsTitle": "Subscription ending soon",
       "endsBody_one": "Your {{name}} subscription ends tomorrow and won't renew by itself",
       "endsBody_other": "Your {{name}} subscription ends in {{count}} days and won't renew by itself",
-      "reviewTitle": "Worth a check",
+      "reviewTitle": "Still worth it?",
       "reviewBody": "Still using {{name}}? Make sure the subscription still works for you",
       "trialTitle": "Trial ending soon",
-      "trialBody_one": "Your {{name}} trial ends tomorrow",
-      "trialBody_other": "Your {{name}} trial ends in {{count}} days",
+      "trialBody_one": "Your {{name}} trial ends tomorrow, then charges start",
+      "trialBody_other": "Your {{name}} trial ends in {{count}} days, then charges start",
       "discountTitle": "Discount ending soon",
-      "discountBody_one": "Your {{name}} discount ends tomorrow",
-      "discountBody_other": "Your {{name}} discount ends in {{count}} days",
+      "discountBody_one": "Your {{name}} discount ends tomorrow, then the regular price applies",
+      "discountBody_other": "Your {{name}} discount ends in {{count}} days, then the regular price applies",
       "commitmentTitle": "Commitment ending soon",
       "commitmentBody_one": "Your {{name}} commitment ends tomorrow. A good time to check the price or cancel",
       "commitmentBody_other": "Your {{name}} commitment ends in {{count}} days. A good time to check the price or cancel"
@@ -556,7 +461,8 @@
     "occasion": {
       "todayBody": "Today!",
       "soonBody_one": "Tomorrow",
-      "soonBody_other": "In {{count}} days"
+      "soonBody_other": "In {{count}} days",
+      "eveBody": "Tomorrow. By the Hebrew calendar the day starts this evening"
     }
   },
   "common": {
@@ -567,13 +473,47 @@
     "off": "Off",
     "continue": "Continue",
     "save": "Save",
-    "choosePhotoSource": "Choose Photo Source",
+    "choosePhotoSource": "How do you want to add the photo?",
     "exitForm": {
       "title": "Exit form?",
       "message": "Your entered data will not be saved",
       "confirm": "Exit"
     },
-    "missingDetails": "Some required details are missing. Fill them in and try again."
+    "back": "Back",
+    "close": "Close",
+    "moreActions": "More actions",
+    "sort": "Sort",
+    "filter": "Filter",
+    "clearText": "Clear text",
+    "showPassword": "Show password",
+    "addPhoto": "Add photo",
+    "removePhoto": "Remove photo {{number}}",
+    "photoNumber": "Photo {{number}} of {{total}}",
+    "savePhoto": "Save photo",
+    "rotatePhoto": "Rotate photo",
+    "stepNumber": "Step {{number}} of {{total}}",
+    "removeFilter": "Remove filter {{name}}",
+    "saveFailed": "Couldn't save. Check your connection and try again.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "confirm": "Done",
+    "edit": "Edit",
+    "missing": "Missing",
+    "continueWithoutPhoto": "Continue without a photo",
+    "mustBeOnline": "This needs an internet connection. Try again when you're online.",
+    "goBack": "Back",
+    "photo": "Photo",
+    "photoUploadFailed": "The item was saved, but the photo upload failed. You can add it by editing.",
+    "takePhoto": "Take Photo",
+    "chooseGallery": "Choose from Gallery",
+    "tapToEdit": "Tap a detail to change it",
+    "notes": "Notes",
+    "category": "Category",
+    "photos": "Photos",
+    "none": "None",
+    "optional": "{{label}} (optional)",
+    "photosHint": "Optional. You can add up to 3 photos",
+    "currency": "Currency"
   },
   "image": {
     "openError": "This image can't be opened. Try another one.",
@@ -587,33 +527,36 @@
       "credit": "Credit added",
       "warranty": "Warranty added",
       "subscription": "Subscription added",
-      "occasion": "Occasion added",
+      "occasion": "Event added",
       "document": "Document added"
     },
     "updated": {
       "credit": "Credit updated",
       "warranty": "Warranty updated",
       "subscription": "Subscription updated",
-      "occasion": "Occasion updated",
+      "occasion": "Event updated",
       "document": "Document updated"
     },
     "deleted": {
       "credit": "Credit deleted",
       "warranty": "Warranty deleted",
       "subscription": "Subscription deleted",
-      "occasion": "Occasion deleted",
+      "occasion": "Event deleted",
       "document": "Document deleted"
     },
     "creditRedeemed": "Credit redeemed",
     "creditRestored": "Credit restored",
-    "warrantyClosed": "Warranty closed",
-    "subscriptionCancelled": "Subscription cancelled",
+    "warrantyClosed": "Warranty redeemed",
+    "subscriptionCancelled": "Subscription marked as cancelled",
     "subscriptionRenewed": "Subscription renewed",
     "subscriptionExpired": "Subscription moved to history",
     "documentRenewed": "Expiration updated",
-    "documentDiscarded": "Document removed",
+    "documentDiscarded": "Document deleted",
     "familyCreated": "Family created!",
-    "inviteCopied": "Invite code copied"
+    "inviteCopied": "Invite code copied",
+    "creditAmountUpdated": "Remaining amount updated",
+    "warrantyRestored": "Warranty restored",
+    "inviteMessageCopied": "Invite copied. Paste it into a message"
   },
   "notificationSettings": {
     "title": "Notifications",
@@ -624,9 +567,9 @@
     "warranties": "Warranties",
     "subscriptions": "Subscriptions",
     "reminderBefore": "Reminder before expiry",
-    "reminderBeforeBilling": "Reminder before billing",
+    "reminderBeforeBilling": "Reminder before renewal or end",
     "lastDayAlert": "Alert on last day",
-    "lastDayBeforeBilling": "Alert day before billing",
+    "lastDayBeforeBilling": "Another reminder the day before",
     "sheetTitleCredit": "Credit reminder",
     "sheetTitleWarranty": "Warranty reminder",
     "none": "None",
@@ -645,12 +588,13 @@
       "subtitle": "Show a count on the app icon when credits are about to expire"
     },
     "push": {
-      "daily": "Reminders are sent to this browser once a day, in the morning.",
+      "daily": "When this is on, reminders reach this device once a day, in the morning.",
       "needsInstall": "On iPhone, first add this site to your home screen: Share button, then \"Add to Home Screen\". Open it from there and turn this on.",
       "denied": "Notifications are blocked for this site. You can allow them in your browser or device settings.",
       "unsupported": "This browser does not support notifications.",
       "failed": "We could not turn on notifications. Check your connection and try again."
-    }
+    },
+    "turnOnToChange": "Turn on notifications to change these settings"
   },
   "reminder": {
     "1day": "1 Day",
@@ -661,51 +605,53 @@
     "3months": "3 Months"
   },
   "family": {
-    "sectionLabel": "FAMILY",
+    "sectionLabel": "Family",
     "createRow": "Create Family",
     "joinRow": "Join Family",
-    "memberCount_one": "{{count}} member",
+    "memberCount_one": "Only you so far",
     "memberCount_other": "{{count}} members",
     "createScreen": {
       "title": "Create Family",
       "namePlaceholder": "Family Name",
       "nameHelper": "e.g. Cohen Family",
-      "description": "Create a shared space for your family's gift cards. Everyone can add their credits, and the whole family stays updated in real time.",
+      "description": "Create a shared space for your family, updated for everyone in real time.",
       "createButton": "Create"
     },
     "manageScreen": {
-      "inviteSection": "INVITE CODE",
-      "inviteExpires": "Expires in {{time}}",
-      "inviteExpired": "Code expired",
-      "inviteCopy": "Copy",
+      "inviteSection": "Invite code",
+      "inviteExpires": "Valid for {{time}} more hours",
       "inviteRegenerate": "Regenerate",
       "inviteGenerateNew": "Generate new code",
-      "membersSection": "MEMBERS",
+      "membersSection": "Members",
       "adminBadge": "Admin",
-      "actionsSection": "FAMILY",
+      "actionsSection": "Manage",
       "renameButton": "Rename Family",
       "transferAdminButton": "Transfer Admin",
       "transferAdminTitle": "Transfer Admin",
-      "transferAdminMessage": "Choose a member to become the new admin:",
-      "transferAdminConfirm": "Make Admin",
+      "transferAdminMessage": "Who should manage the family?",
       "leaveButton": "Leave Family",
       "leaveConfirmTitle": "Leave {{name}}?",
-      "leaveConfirmMessage": "Your credits will stay with you.",
+      "leaveConfirmMessage": "Everything you added stays with you and will no longer be shown to the family.",
       "leaveConfirmAction": "Leave",
       "removeConfirmTitle": "Remove {{name}}?",
-      "removeConfirmMessage": "Their credits will stay with them.",
-      "removeConfirmAction": "Remove"
+      "removeConfirmMessage": "Everything they added stays with them and will no longer be shown to the family.",
+      "removeConfirmAction": "Remove",
+      "copyCode": "Copy invite code",
+      "removeMember": "Remove {{name}} from the family",
+      "inviteExpiresMinutes_one": "Valid for 1 more minute",
+      "inviteExpiresMinutes_other": "Valid for {{count}} more minutes",
+      "inviteSend": "Send invite",
+      "inviteMessage": "You're invited to join our family on Redeemy.\n\n1. Open the site and sign up:\n{{url}}\n2. Go to \"More\" and choose \"Join Family\"\n3. Enter the code:\n{{code}}\n\nThe code works for a limited time, up to 12 hours."
     },
     "join": {
       "title": "Join Family",
       "subtitle": "Enter the 10-character invite code shared by your family admin.",
-      "codeLabel": "INVITE CODE",
+      "codeLabel": "Invite code",
       "button": "Join",
       "errors": {
         "invalidCode": "Invalid invite code. Please check and try again.",
         "expiredCode": "This invite code has expired. Ask your admin to generate a new one.",
         "familyFull": "This family is full (maximum 6 members).",
-        "alreadyInFamily": "You're already a member of this family.",
         "networkError": "Couldn't join. Check your connection and try again."
       }
     },
@@ -715,15 +661,16 @@
       "leaveFailed": "Couldn't leave family. Try again.",
       "removeFailed": "Couldn't remove member. Try again.",
       "renameFailed": "Couldn't rename family. Try again.",
-      "transferAdminFailed": "Couldn't transfer admin. Try again."
-    }
+      "transferAdminFailed": "Couldn't transfer admin. Try again.",
+      "loadFailed": "Couldn't load your family. Check your connection and try again."
+    },
+    "notFound": "You are not in a family right now. You can create or join one from the More screen.",
+    "visibilityNote": "Everything you have saved and will save in the app, including documents and photos, will be visible to the whole family."
   },
   "subscriptions": {
     "title": "Subscriptions",
     "monthlyTotal": "{{amount}}/month",
     "allFree": "All subscriptions are free",
-    "activeCount_one": "{{count}} active subscription",
-    "activeCount_other": "{{count}} active subscriptions",
     "search": "Search by service or notes…",
     "filter": {
       "all": "All"
@@ -732,17 +679,13 @@
       "billingDate": "Billing Date",
       "serviceAZ": "Service A–Z",
       "amount": "Amount",
-      "recent": "Recent"
+      "recent": "Recently Added"
     },
     "noResults": "No subscriptions found",
     "empty": {
       "title": "No subscriptions yet",
       "subtitle": "Add your first subscription to track recurring payments",
       "action": "Add Subscription"
-    },
-    "billingCycle": {
-      "monthly": "Monthly",
-      "annual": "Annual"
     },
     "category": {
       "communication": "Communication",
@@ -768,7 +711,7 @@
     "fashion": "Fashion",
     "electronics": "Electronics",
     "home": "Home & Garden",
-    "beauty": "Beauty & Health",
+    "beauty": "Beauty & Care",
     "sports": "Sports & Fitness",
     "travel": "Travel",
     "toys": "Toys & Kids",
@@ -795,8 +738,8 @@
     "renewsOnDate": "Next billing in {{days}} days — {{date}}",
     "cancelled": "Cancelled",
     "cancelledOn": "Cancelled on {{date}}",
-    "expired": "Expired",
-    "expiredOn": "Expired on {{date}}",
+    "expired": "Ended",
+    "expiredOn": "Ended on {{date}}",
     "badgeTimeToday": "today",
     "badgeTimeDays_one": "tomorrow",
     "badgeTimeDays_other": "in {{count}} days",
@@ -806,82 +749,63 @@
     "badgeTimeMonths_other": "in {{count}} months",
     "badgeTrialEnds": "Trial ends {{time}}",
     "badgeDiscountEnds": "Discount ends {{time}}",
-    "badgeReview": "Review reminder {{time}}",
+    "badgeReview": "Reminder {{time}}",
     "badgeRenews": "Renews {{time}}",
-    "badgeExpires": "Expires {{time}}",
+    "badgeExpires": "Ends {{time}}",
     "needsRenewal": "Needs renewal",
     "badgeCommitmentEnds": "Commitment ends {{time}}"
   },
   "subscription": {
     "notFound": "Subscription not found",
     "detail": {
-      "billing": "Billing",
       "nextBilling": "Next Billing",
-      "category": "Category",
       "renewalType": "Renewal",
       "manualRenewal": "Manual renewal",
-      "reminder": "Reminder",
       "notes": "Notes",
-      "added": "Added",
-      "freeTrial": "Trial Period",
-      "annualRenewal": "{{date}} — in {{days}} days",
-      "annualRenewal_one": "{{date}} — in 1 day",
-      "renewsToday": "Renews today",
-      "tomorrow": "Tomorrow",
-      "inDays_one": "In 1 day",
-      "inDays_other": "In {{count}} days",
-      "freeTrialDetail": "Ends {{date}}",
       "freeTrialBilling": "Free trial",
-      "reminderDays_one": "{{count}} day before",
-      "reminderDays_other": "{{count}} days before",
       "free": "Free",
       "monthlyAmount": "{{amount}}/month",
-      "annualAmount": "{{amount}}/year ({{monthly}}/month)",
       "commitmentLabel": "Commitment",
-      "billingDay": "Billing day",
-      "billingDayValue": "{{day}}th of each month",
       "autoRenewal": "Automatic",
-      "discountedPeriod": "Discounted Period",
-      "discountedDetail": "{{price}} until {{date}}",
       "registrationDate": "Registration date",
       "reviewReminder": "Review reminder",
       "reviewReminderValue_one": "Every month",
       "reviewReminderValue_other": "Every {{count}} months",
-      "specialPeriodReminderLabel": "End-of-period alert",
-      "specialPeriodReminderValue": "7 days before end",
-      "addedBy": "Added by",
       "yearlyPrice": "{{amount}}/year",
-      "commitmentValue": "Until {{date}}, then goes on by itself",
+      "commitmentValue": "Until {{date}}, then month to month",
       "endsLabel": "Term",
-      "endsValue": "Ends {{date}} unless renewed"
+      "endsValue": "Ends {{date}} unless renewed",
+      "thenPrice": "Afterwards",
+      "thenPriceValue": "{{price}} from {{date}}",
+      "perYear": "per year"
     },
     "action": {
       "edit": "Edit",
-      "delete": "Delete permanently"
+      "delete": "Delete permanently",
+      "restore": "Restore subscription"
     },
     "cancel": {
-      "title": "Cancel Subscription",
-      "message": "Cancel {{name}}? It will be archived.",
-      "confirm": "Cancel Subscription",
-      "error": "Could not cancel. Check your connection and try again.",
-      "offlineMessage": "Cancelling subscriptions requires an internet connection."
+      "title": "Mark as cancelled?",
+      "message": "{{name}} will be marked as cancelled and moved to history. This does not cancel it with the company; you need to do that with them.",
+      "confirm": "Mark as Cancelled",
+      "error": "Could not update the subscription. Check your connection and try again."
     },
     "delete": {
       "title": "Delete permanently?",
       "message": "This will permanently delete {{name}} and cannot be undone.",
       "button": "Delete",
-      "error": "Could not delete. Check your connection and try again."
+      "error": "Could not delete. Check your connection and try again.",
+      "offlineMessage": "Deleting needs an internet connection. Try again when you're online."
     },
-    "cancelledBanner": "Cancelled on {{date}}",
     "renewalPrompt": {
       "title": "Time to renew",
-      "body": "Did you renew this subscription? If yes, we'll mark it as valid until {{date}}. If not, we'll move it to history.",
-      "confirm": "✓ I renewed",
-      "decline": "✗ I didn't renew",
+      "body": "Did you renew it? If so, choose until when. If not, we'll move it to your history.",
+      "confirm": "I renewed",
+      "decline": "I didn't",
       "confirmDeclineTitle": "Move to history?",
-      "confirmDeclineMessage": "The subscription will be marked expired and moved to history. You can restore it manually later if needed.",
-      "declineConfirm": "Yes, move to history",
-      "errorTitle": "Action failed"
+      "confirmDeclineMessage": "The subscription will be marked as ended and moved to history. You can restore it from there.",
+      "declineConfirm": "Move to history",
+      "pickDateTitle": "Until when is it valid?"
     }
   },
   "onboarding": {
@@ -890,20 +814,20 @@
     "viewTour": "View Tour Again",
     "welcome": {
       "title": "Welcome to Redeemy",
-      "subtitle": "Credits, subscriptions, warranties, events and documents — everything you need to remember, in one place"
+      "subtitle": "Credits, subscriptions, warranties, events and documents. Everything you need to remember, in one place"
     },
     "credits": {
       "title": "Credits you won't forget",
-      "subtitle": "Photograph a store credit, enter the amount and date — we'll remind you before it expires",
-      "hint": "See a number on the app icon? That's us flagging a credit about to expire — it clears the moment you open the app"
+      "subtitle": "Photograph a store credit and enter the amount and date. We'll remind you before it expires",
+      "hint": "A number on the app icon means a credit is about to expire. It clears the moment you open the app"
     },
     "warranties": {
       "title": "Warranties in one place",
-      "subtitle": "Document every product with its receipt and warranty date — no more searching"
+      "subtitle": "Keep the receipt and warranty date of every product, with no searching for papers when something breaks"
     },
     "subscriptions": {
       "title": "Subscriptions under control",
-      "subtitle": "Track every recurring charge — get reminded before auto-renewal"
+      "subtitle": "Track all your subscriptions and get reminded before a yearly renewal or the end of a commitment"
     },
     "occasions": {
       "title": "Events you won't forget",
@@ -911,11 +835,11 @@
     },
     "family": {
       "title": "Share with family",
-      "subtitle": "Create a family group — everyone sees the same credits and subscriptions in real time"
+      "subtitle": "Create a family and everyone sees the same credits, subscriptions, warranties, events and documents"
     },
     "notifications": {
       "title": "Reminders that arrive on time",
-      "subtitle": "We'll notify you before a credit expires, before a subscription renews, and more",
+      "subtitle": "We'll remind you before a credit expires, before a subscription renews, and more",
       "allow": "Allow Notifications",
       "later": "Later"
     },
@@ -932,13 +856,13 @@
     },
     "documents": {
       "title": "Documents always at hand",
-      "subtitle": "Store your ID, driver's license, passport and insurance — with reminders before they expire"
-    }
+      "subtitle": "Store your ID, driver's license, passport and insurance, with reminders before they expire"
+    },
+    "haveFamilyCode": "I have a family code"
   },
   "addSubscription": {
     "title": "Add Subscription",
     "titleEdit": "Edit Subscription",
-    "save": "Save Subscription",
     "serviceNamePlaceholder": "e.g. Spotify, Netflix",
     "step": {
       "serviceName": "Service name",
@@ -979,17 +903,17 @@
     },
     "term": {
       "monthly": {
-        "open": "Month to month",
+        "open": "No commitment",
         "openDesc": "Can be cancelled at any time",
         "commitment": "There's a commitment",
-        "commitmentDesc": "When it ends, the subscription goes on by itself",
+        "commitmentDesc": "When it ends, the subscription continues month to month",
         "commitmentEnd": "The commitment ends on",
         "fixed": "For a fixed period",
         "fixedDesc": "Ends on a certain date and doesn't renew by itself",
         "fixedEnd": "The subscription ends on"
       },
       "annual": {
-        "open": "Renews by itself",
+        "open": "Renews automatically",
         "openDesc": "You're charged every year until you cancel",
         "fixed": "Ends unless you renew it",
         "fixedDesc": "We'll remind you to renew in time"
@@ -1002,28 +926,23 @@
     },
     "summary": {
       "service": "Service",
-      "price": "Price",
       "now": "Now",
       "trial": "Free trial until {{date}}",
       "discount": "{{price}} until {{date}}",
       "term": "Term",
-      "term_monthly_open": "Month to month",
-      "term_monthly_commitment": "Commitment until {{date}}, then goes on",
+      "term_monthly_open": "No commitment",
+      "term_monthly_commitment": "Commitment until {{date}}, then month to month",
       "term_monthly_fixed": "Ends {{date}}",
       "term_annual_open": "Renews every year",
       "term_annual_fixed": "Ends {{date}} unless renewed",
       "category": "Category",
-      "notes": "Notes"
+      "billing": "Billing"
     },
     "reminder": {
       "3days": "3 Days",
       "1week": "1 Week",
       "2weeks": "2 Weeks",
       "1month": "1 Month"
-    },
-    "error": {
-      "save": "Couldn't save",
-      "saveMessage": "Check your connection and try again."
     },
     "notesPlaceholder": "Subscription details, account info…"
   },
@@ -1034,17 +953,11 @@
     "daysUntil_other": "{{count}} days",
     "yearsCount_one": "1 year",
     "yearsCount_other": "{{count}} years",
-    "nextOn": "Next: {{date}}",
     "types": {
       "birthday": "Birthday",
       "anniversary": "Anniversary",
       "yahrzeit": "Yahrzeit",
       "other": "Other"
-    },
-    "cardTitle": {
-      "birthday": "{{name}}'s Birthday",
-      "anniversary": "{{name}}'s Anniversary",
-      "yahrzeit": "{{name}}'s Yahrzeit"
     },
     "heroTitle": {
       "birthday": "{{name}}'s Birthday",
@@ -1080,19 +993,16 @@
     "adar": {
       "first": "Adar I",
       "second": "Adar II",
-      "both": "Both"
+      "both": "Both Adars"
     }
   },
   "addOccasion": {
     "title": "New Event",
     "titleEdit": "Edit Event",
-    "continue": "Continue",
-    "save": "Save",
     "notesPlaceholder": "Notes, additional details…",
     "namePlaceholder": "Name",
     "nameNote": {
       "label": "Note",
-      "optional": "optional",
       "placeholder": "e.g. brother-in-law, nephew, mom's brother"
     },
     "customLabelPlaceholder": "Event description (e.g. Aliyah Anniversary)",
@@ -1106,7 +1016,6 @@
       "name": "Who is it for?",
       "label": "What is the event?",
       "date": "When did it happen?",
-      "hebrewDate": "Hebrew calendar reminder",
       "summary": "Everything look good?"
     },
     "summary": {
@@ -1115,12 +1024,7 @@
       "date": "Date",
       "reminder": "Reminder",
       "hebrewReminder": "{{date}} (Hebrew)",
-      "gregorianReminder": "Gregorian calendar",
-      "notes": "Notes"
-    },
-    "error": {
-      "save": "Couldn't save",
-      "saveMessage": "Save failed. Please try again."
+      "gregorianReminder": "Gregorian calendar"
     },
     "adar": {
       "title": "When is the yahrzeit in a leap year?",
@@ -1141,21 +1045,19 @@
     }
   },
   "occasion": {
-    "notFound": "Special day not found",
+    "notFound": "Event not found",
     "detail": {
-      "type": "Type",
-      "nameNote": "Note",
       "eventDate": "Date",
       "hebrewDate": "Hebrew date",
       "notes": "Notes",
-      "added": "Added",
-      "leapYear": "In a leap year"
+      "leapYear": "In a leap year",
+      "next": "Next time"
     },
     "delete": {
       "title": "Delete Event",
-      "message": "Delete {{name}}?",
+      "message": "Delete {{name}}? This cannot be undone.",
       "button": "Delete",
-      "offlineMessage": "Cannot delete in offline mode",
+      "offlineMessage": "Deleting needs an internet connection. Try again when you're online.",
       "error": "Delete failed. Please try again."
     },
     "action": {
@@ -1186,29 +1088,23 @@
       "passport": "Passport",
       "insurance": "Insurance",
       "other": "Other"
-    },
-    "expired": "Expired",
-    "daysUntil": "{{count}} days",
-    "today": "Today"
+    }
   },
   "addDocument": {
     "title": "Add Document",
     "titleEdit": "Edit Document",
-    "saveButton": "Save",
     "step": {
       "type": "What type of document?",
       "customType": "What would you like to call it?",
       "owner": "Whose document?",
       "expiration": "When does it expire?",
       "photo": "Photograph the document",
-      "summary": "Everything look good?",
-      "summarySub": "Review all details before saving"
+      "summary": "Everything look good?"
     },
     "customTypePlaceholder": "Document name",
-    "ownerPlaceholder": "Owner's name",
+    "ownerPlaceholder": "The name on the document",
     "typeDetail": {
       "label": "Detail",
-      "optional": "optional",
       "placeholder": {
         "id_card": "e.g. Biometric",
         "license": "e.g. Driver's, Firearm",
@@ -1218,40 +1114,24 @@
       }
     },
     "notesPlaceholder": "Notes…",
-    "photoHint": "Tap to photograph the document",
-    "photosHint": "You can add up to 3 photos",
-    "takePhoto": "Camera",
-    "chooseGallery": "Gallery",
-    "retakePhoto": "Retake",
-    "photoCurrentKept": "Existing photo will be kept if you don't choose a new one",
     "summary": {
       "type": "Type",
       "owner": "Owner",
-      "expiration": "Expires",
-      "photo": "Photo",
-      "notes": "Notes"
-    },
-    "error": {
-      "save": "Couldn't save",
-      "saveMessage": "Save failed. Please try again.",
-      "photoRequired": "Please attach a photo of the document",
-      "photo": "Photo upload failed — the document was saved without a photo."
+      "expiration": "Expires"
     }
   },
   "document": {
     "notFound": "Document not found",
     "detail": {
-      "type": "Type",
-      "owner": "Owner",
       "expiration": "Expires",
       "notes": "Notes",
-      "added": "Added"
+      "noExpiry": "No expiry"
     },
     "delete": {
       "title": "Delete Document",
-      "message": "Delete {{name}}?",
+      "message": "Delete \"{{name}}\"? This cannot be undone.",
       "button": "Delete",
-      "offlineMessage": "Cannot delete in offline mode",
+      "offlineMessage": "Deleting needs an internet connection. Try again when you're online.",
       "error": "Delete failed. Please try again."
     },
     "action": {
@@ -1260,15 +1140,44 @@
     },
     "renewalPrompt": {
       "title": "This document has expired",
-      "body": "Did you renew it? Pick a new expiration date. If not — we'll remove the document from the app.",
-      "renew": "✓ I renewed",
-      "discard": "✗ No longer needed",
+      "body": "Did you renew it? Choose a new expiration date. If you no longer need it, we'll delete it from the app.",
+      "renew": "I renewed",
+      "discard": "Not needed",
       "pickDateTitle": "New expiration date",
-      "confirmDate": "Save",
-      "confirmDiscardTitle": "Remove document?",
-      "confirmDiscardMessage": "This will permanently delete the document from the app. You can add a new one anytime.",
-      "discardConfirm": "Remove",
-      "errorTitle": "Something went wrong"
+      "confirmDiscardTitle": "Delete document?",
+      "confirmDiscardMessage": "The document and its photos will be permanently deleted.",
+      "discardConfirm": "Delete"
     }
+  },
+  "detail": {
+    "added": "Added on {{date}}",
+    "addedBy": "Added by {{name}} on {{date}}",
+    "deleteLimited": "Only the person who added it or the family admin can delete it",
+    "titles": {
+      "credit": "Credit details",
+      "warranty": "Warranty details",
+      "subscription": "Subscription details",
+      "occasion": "Event details",
+      "document": "Document details"
+    }
+  },
+  "expiryField": {
+    "choose": "Choose a date",
+    "quick": "Quick choice, from today",
+    "noExpiry": "No expiration date",
+    "m3": "3 months",
+    "m6": "6 months",
+    "m12": "1 year",
+    "m24": "2 years",
+    "m36": "3 years",
+    "m60": "5 years",
+    "m120": "10 years",
+    "value": "{{date}}\n{{timeLeft}}"
+  },
+  "reminderBanner": {
+    "text": "Reminders are off on this device",
+    "turnOn": "Turn on",
+    "howTo": "How to turn on",
+    "turnedOn": "Reminders are on"
   }
 }

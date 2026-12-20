@@ -14,6 +14,8 @@ export interface Document {
   typeDetail?: string;
   ownerName: string;
   expirationDate: Date | Timestamp;
+  /** Never expires. `expirationDate` then holds a far date, for app versions that don't know this field. */
+  noExpiry?: boolean;
   /** @deprecated Use images instead */
   imageUrl?: string;
   /** @deprecated Use images instead */

@@ -1,331 +1,135 @@
-import { useState, useRef, useMemo } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-  I18nManager,
-} from 'react-native';
+import { useState } from 'react';
+import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { computeExpiryBadge } from '@/components/redeemy/ExpirationBadge';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
+import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
-import { HeroBadge } from '@/components/redeemy/HeroBadge';
-import { ImageCarousel } from '@/components/redeemy/ImageCarousel';
-import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
 import { MissingItem } from '@/components/redeemy/MissingItem';
-import { DetailRow } from '@/components/redeemy/DetailRow';
-import { ActionModal } from '@/components/redeemy/ActionModal';
-import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
-import { FullscreenImageViewer } from '@/components/redeemy/FullscreenImageViewer';
-import { deleteCredit, updateCredit } from '@/lib/firestoreCredits';
+import { NotesRow } from '@/components/redeemy/NotesRow';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { RemainingAmountSheet } from '@/components/redeemy/RemainingAmountSheet';
+import { useItemAction } from '@/hooks/useItemAction';
+import { hasDayPassed, normalizeTimestamp } from '@/lib/dateUtils';
 import { logEvent } from '@/lib/eventLog';
-import { downloadImageToLibrary } from '@/lib/imageDownload';
+import { exitScreen } from '@/lib/exitScreen';
+import { expiryBadge } from '@/lib/expiryBadge';
+import { deleteCredit, updateCredit } from '@/lib/firestoreCredits';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
 import { useCreditsStore } from '@/stores/creditsStore';
-import { useSettingsStore, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
-import { useAuthStore } from '@/stores/authStore';
-import { useFamilyStore } from '@/stores/familyStore';
-import { useUIStore } from '@/stores/uiStore';
-import { showToast } from '@/stores/toastStore';
-import { useAppTheme } from '@/hooks/useAppTheme';
-import { exitScreen } from '@/lib/exitScreen';
+import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
 import { CreditStatus } from '@/types/creditTypes';
-import { CATEGORIES } from '@/constants/categories';
-import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
-
-function makeStyles(colors: AppColors) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    scroll: { flex: 1 },
-    scrollContent: { padding: 16, gap: 12, paddingBottom: 32 },
-    heroStoreName: { fontSize: 15, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
-    heroAmount: { fontSize: 36, fontWeight: '800', color: colors.textPrimary, letterSpacing: -1, textAlign: 'center' },
-    detailsCard: { backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
-    footer: {
-      padding: 16,
-      paddingBottom: 8,
-      backgroundColor: colors.surface,
-      borderTopWidth: 1,
-      borderTopColor: colors.separator,
-    },
-    redeemButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      height: 52,
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-    },
-    buttonDisabled: { opacity: 0.7 },
-    redeemButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-    redeemedBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      paddingVertical: 14,
-      backgroundColor: colors.background,
-      borderRadius: 12,
-    },
-    redeemedBannerText: { fontSize: 15, color: colors.textTertiary, fontWeight: '500' },
-  });
-}
 
 export default function CreditDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const colors = useAppTheme();
-  const isRTL = I18nManager.isRTL;
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
-
   const credit = useCreditsStore((s) => s.credits.find((c) => c.id === id));
-  const removeCredit = useCreditsStore((s) => s.removeCredit);
-  const updateCreditInStore = useCreditsStore((s) => s.updateCredit);
-  const currentUid = useAuthStore((s) => s.currentUser?.uid);
-  const familyAdminId = useFamilyStore((s) => s.family?.adminId);
-  const canDelete = credit
-    ? credit.userId === currentUid || familyAdminId === currentUid
-    : false;
+  const { removeCredit, updateCredit: updateInStore } = useCreditsStore.getState();
+  const { busy, run } = useItemAction();
+  const [askingRemaining, setAskingRemaining] = useState(false);
 
-  const [showActionSheet, setShowActionSheet] = useState(false);
-  const [showFullscreenImage, setShowFullscreenImage] = useState(false);
-  const [fullscreenIndex, setFullscreenIndex] = useState(0);
-  const [downloading, setDownloading] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const afterDismissRef = useRef<(() => void) | null>(null);
+  if (!credit) return <MissingItem feature="credits" message={t('credit.notFound')} />;
+  const c = credit;
+  const symbol = CURRENCY_SYMBOLS[c.currency ?? 'ILS'];
+  const expirationDate = normalizeTimestamp(c.expirationDate);
+  const hasExpired = c.status === CreditStatus.EXPIRED || (!!expirationDate && hasDayPassed(expirationDate));
+  const isRedeemed = c.status === CreditStatus.REDEEMED;
 
-  const images = credit?.images ?? [];
-  const isRedeemed = credit?.status === CreditStatus.REDEEMED;
-
-  const categoryMeta = useMemo(
-    () => CATEGORIES.find((c) => c.id === credit?.category),
-    [credit?.category]
-  );
-
-  if (!credit) {
-    return <MissingItem feature="credits" message={t('credit.notFound')} />;
+  function editForm() {
+    router.push(`/add-credit?creditId=${c.id}`);
   }
 
-  async function handleMarkRedeemed() {
-    if (useUIStore.getState().offlineMode) {
-      Alert.alert(t('offline.title'), t('credit.markRedeemed.offlineMessage'));
-      return;
-    }
-    const c = credit!;
-    Alert.alert(t('credit.markRedeemed.title'), t('credit.markRedeemed.message'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('credit.markRedeemed.confirm'),
-        onPress: async () => {
-          setLoading(true);
-          try {
-            updateCreditInStore(c.id, { status: CreditStatus.REDEEMED, redeemedAt: new Date() });
-            await updateCredit(c.id, { status: CreditStatus.REDEEMED, redeemedAt: new Date() }, { silent: true });
-            void logEvent('credit_redeemed', { itemCategory: 'credit', itemId: c.id });
-            showToast(t('toasts.creditRedeemed'));
-            exitScreen();
-          } catch {
-            updateCreditInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt });
-            Alert.alert(t('common.error'), t('credit.markRedeemed.error'));
-          } finally {
-            setLoading(false);
-          }
-        },
+  function setRedeemed(redeemed: boolean) {
+    const patch = redeemed
+      ? { status: CreditStatus.REDEEMED, redeemedAt: new Date() }
+      : { status: CreditStatus.ACTIVE, redeemedAt: undefined };
+    void run({
+      apply: () => updateInStore(c.id, patch),
+      save: async () => {
+        await updateCredit(c.id, patch, { silent: true });
+        void logEvent(redeemed ? 'credit_redeemed' : 'credit_unredeemed', { itemCategory: 'credit', itemId: c.id });
       },
-    ]);
-  }
-
-  async function handleDelete() {
-    if (useUIStore.getState().offlineMode) {
-      setShowActionSheet(false);
-      Alert.alert(t('offline.title'), t('credit.delete.offlineMessage'));
-      return;
-    }
-    const c = credit!;
-    setShowActionSheet(false);
-    Alert.alert(t('credit.delete.title'), t('credit.delete.message', { storeName: c.storeName }), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('credit.delete.button'),
-        style: 'destructive',
-        onPress: async () => {
-          // Navigate away FIRST so the screen doesn't flash "not found"
-          // while the firestore write resolves.
-          exitScreen();
-          showToast(t('toasts.deleted.credit'));
-          try {
-            removeCredit(c.id);
-            await deleteCredit(c.id);
-          } catch {
-            Alert.alert(t('common.error'), t('credit.delete.error'));
-          }
-        },
-      },
-    ]);
-  }
-
-  async function handleDownloadImage() {
-    const imageUrl = images[fullscreenIndex]?.url;
-    if (!imageUrl) return;
-    setDownloading(true);
-    await downloadImageToLibrary({
-      url: imageUrl,
-      filenamePrefix: 'redeemy-credit',
-      onPermissionDenied: () => Alert.alert(t('common.error'), t('image.permissionDenied')),
-      onSuccess: () => Alert.alert(t('image.savedTitle'), t('image.savedMessage')),
-      onError: (e) => {
-        console.error('Download error:', e);
-        Alert.alert(t('common.error'), t('image.saveError'));
-      },
+      undo: () => updateInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt }),
+      toast: t(redeemed ? 'toasts.creditRedeemed' : 'toasts.creditRestored'),
+      error: t(redeemed ? 'credit.markRedeemed.error' : 'credit.restore.error'),
+      onDone: () => exitScreen('/(tabs)'),
     });
-    setDownloading(false);
   }
 
-  function handleEdit() {
-    afterDismissRef.current = () => { router.push(`/add-credit?creditId=${credit!.id}`); };
-    setShowActionSheet(false);
+  function saveRemaining(amount: number) {
+    void run({
+      apply: () => updateInStore(c.id, { amount }),
+      save: () => updateCredit(c.id, { amount }),
+      undo: () => updateInStore(c.id, { amount: c.amount }),
+      toast: t('toasts.creditAmountUpdated'),
+      error: t('credit.markRedeemed.error'),
+    });
   }
 
-  async function handleRestore() {
-    setShowActionSheet(false);
-    if (useUIStore.getState().offlineMode) {
-      Alert.alert(t('offline.title'), t('offline.cannotSave'));
-      return;
-    }
-    const c = credit!;
-    setLoading(true);
-    try {
-      updateCreditInStore(c.id, { status: CreditStatus.ACTIVE, redeemedAt: undefined });
-      await updateCredit(c.id, { status: CreditStatus.ACTIVE, redeemedAt: undefined }, { silent: true });
-      void logEvent('credit_unredeemed', { itemCategory: 'credit', itemId: c.id });
-      showToast(t('toasts.creditRestored'));
-      exitScreen();
-    } catch {
-      updateCreditInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt });
-      Alert.alert(t('common.error'), t('credit.restore.error'));
-    } finally {
-      setLoading(false);
-    }
+  function askHowMuchWasUsed() {
+    Alert.alert(t('credit.markRedeemed.title'), t('credit.markRedeemed.message'), [
+      { text: t('credit.markRedeemed.confirm'), onPress: () => setRedeemed(true) },
+      { text: t('credit.markRedeemed.partial'), onPress: () => setAskingRemaining(true) },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
   }
 
-  const expirationDate = credit.expirationDate
-    ? (normalizeTimestampOrNow(credit.expirationDate))
-    : null;
+  function endedNote(): string {
+    const endedAt = normalizeTimestamp(c.redeemedAt);
+    if (!isRedeemed) return t('badge.expired');
+    return endedAt ? t('credit.redeemedOn', { date: formatDate(endedAt, dateFormat) }) : t('credit.redeemed');
+  }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <DetailScreenHeader
-        title={credit.storeName}
-        onBack={() => exitScreen()}
-        onMenu={() => setShowActionSheet(true)}
-        colors={colors}
-      />
-
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        <ImageCarousel
-          images={images}
-          onImagePress={(index) => { setFullscreenIndex(index); setShowFullscreenImage(true); }}
-          colors={colors}
+    <>
+      <DetailScreen
+        feature="credits"
+        kind="credit"
+        item={c}
+        images={c.images}
+        onEdit={editForm}
+        ended={isRedeemed || hasExpired
+          ? {
+              note: endedNote(),
+              // An expired credit needs a new date, which only the form can ask for
+              onRestore: hasExpired ? editForm : () => setRedeemed(false),
+              restoring: busy,
+            }
+          : null}
+        deletion={{
+          message: t('credit.delete.message', { storeName: c.storeName }),
+          removeFromStore: () => removeCredit(c.id),
+          deleteFromServer: () => deleteCredit(c.id),
+        }}
+        footer={
+          <PrimaryButton label={t('credit.markRedeemed.button')} icon="checkmark-circle-outline" onPress={askHowMuchWasUsed} loading={busy} />
+        }
+      >
+        <HeroCard
+          name={c.storeName}
+          main={formatCurrency(c.amount, symbol)}
+          isAmount
+          badge={isRedeemed ? { text: t('credit.redeemed'), tone: 'neutral' } : expiryBadge(expirationDate, t)}
         />
-
-        <HeroCard>
-          <Text style={styles.heroStoreName}>{credit.storeName}</Text>
-          <Text style={styles.heroAmount}>{formatCurrency(credit.amount, CURRENCY_SYMBOLS[credit.currency ?? 'ILS'])}</Text>
-          {(() => {
-            const badge = computeExpiryBadge(expirationDate ?? undefined, t, colors);
-            return <HeroBadge text={badge.text} color={badge.color} bgColor={badge.bgColor} />;
-          })()}
-        </HeroCard>
-
-        <View style={styles.detailsCard}>
+        <DetailCard>
           <DetailRow
             icon="calendar-outline"
             label={t('credit.detail.expires')}
             value={expirationDate ? formatDate(expirationDate, dateFormat) : t('credit.detail.noExpiry')}
-            showSeparator={!!credit.notes}
           />
-          {!!credit.notes && (
-            <DetailRow
-              icon="document-text-outline"
-              label={t('credit.detail.notes')}
-              value={credit.notes}
-              multiline
-            />
-          )}
-        </View>
-        <DetailAddedFooter label={t('credit.detail.added')} createdAt={credit.createdAt} />
-      </ScrollView>
-
-      <View style={styles.footer}>
-        {isRedeemed ? (
-          <View style={styles.redeemedBanner}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.textTertiary} />
-            <Text style={styles.redeemedBannerText}>
-              {credit.redeemedAt
-                ? t('credit.redeemedOn', { date: formatDate(new Date(credit.redeemedAt as Date), dateFormat) })
-                : t('credit.redeemed')}
-            </Text>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.redeemButton, loading && styles.buttonDisabled]}
-            onPress={handleMarkRedeemed}
-            disabled={loading}
-            accessibilityRole="button"
-            accessibilityLabel={t('credit.markRedeemed.button')}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
-                <Text style={styles.redeemButtonText}>{t('credit.markRedeemed.button')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <FullscreenImageViewer
-        visible={showFullscreenImage}
-        image={images[fullscreenIndex] ?? null}
-        downloading={downloading}
-        onClose={() => setShowFullscreenImage(false)}
-        onDownload={handleDownloadImage}
+          {!!c.notes && <NotesRow label={t('credit.detail.notes')} notes={c.notes} />}
+        </DetailCard>
+      </DetailScreen>
+      <RemainingAmountSheet
+        visible={askingRemaining}
+        amount={c.amount}
+        symbol={symbol}
+        onSave={saveRemaining}
+        onClose={() => setAskingRemaining(false)}
       />
-
-      <ActionModal
-        visible={showActionSheet}
-        onClose={() => setShowActionSheet(false)}
-        cancelLabel={t('common.cancel')}
-        onDismiss={() => {
-          const action = afterDismissRef.current;
-          afterDismissRef.current = null;
-          action?.();
-        }}
-        actions={[
-          credit.status === CreditStatus.ACTIVE
-            ? { icon: 'create-outline', label: t('credit.action.edit'), color: colors.textPrimary, onPress: handleEdit }
-            : null,
-          credit.status === CreditStatus.REDEEMED
-            ? { icon: 'refresh-outline', label: t('credit.action.restore'), color: colors.primary, onPress: handleRestore }
-            : null,
-          canDelete
-            ? { icon: 'trash-outline', label: t('credit.action.delete'), color: colors.danger, onPress: handleDelete }
-            : null,
-        ]}
-      />
-    </SafeAreaView>
+    </>
   );
 }
