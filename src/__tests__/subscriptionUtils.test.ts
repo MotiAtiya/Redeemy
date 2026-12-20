@@ -8,6 +8,15 @@ import {
   endFreeTrialIfDue,
   subscriptionNeedsRenewalConfirmation,
   advanceRenewalCycle,
+  computeCommitmentEndDate,
+  computeMonthlyTotalByCurrency,
+  computeNextAnnualBillingDate,
+  computeSpecialPeriodEndDate,
+  getNextReminderInfo,
+  getNextReviewDate,
+  getRegularAmountAgorot,
+  isSpecialPeriodActive,
+  isTrialSubscription,
 } from '@/lib/subscriptionUtils';
 import {
   SubscriptionBillingCycle,
@@ -115,7 +124,6 @@ describe('getNextBillingDate — MONTHLY', () => {
     expect(result.getDate()).toBeGreaterThanOrEqual(1);
     expect(result.getDate()).toBeLessThanOrEqual(31);
     // Verify we didn't accidentally create March 2/3 due to Feb overflow
-    const nextMoExpected = (new Date().getMonth() + 1) % 12;
     if (result.getMonth() === 1 /* Feb */) {
       const lastDayFeb = new Date(result.getFullYear(), 2, 0).getDate();
       expect(result.getDate()).toBeLessThanOrEqual(lastDayFeb);
@@ -482,17 +490,43 @@ describe('endFreeTrialIfDue', () => {
     expect(endFreeTrialIfDue(makeSub({ isFreeTrial: false }))).toBeNull();
   });
 
-  it('sets nextBillingDate for ANNUAL subscription', () => {
-    const past = new Date(Date.now() - 1000 * 60 * 60 * 24);
+  it('leaves the date of an ANNUAL subscription alone', () => {
     const sub = makeSub({
       billingCycle: SubscriptionBillingCycle.ANNUAL,
       isFreeTrial: true,
-      trialEndsDate: past,
+      trialEndsDate: new Date(Date.now() - 1000 * 60 * 60 * 24),
       priceAfterTrialAgorot: 29900,
       billingDayOfMonth: undefined,
     });
-    const patch = endFreeTrialIfDue(sub);
-    expect(patch?.nextBillingDate).toBeInstanceOf(Date);
+    expect(endFreeTrialIfDue(sub)).not.toHaveProperty('nextBillingDate');
+  });
+
+  it('clears the special period, so the subscription no longer looks like a trial', () => {
+    const sub = makeSub({
+      isFreeTrial: true,
+      amountAgorot: 0,
+      specialPeriodType: 'trial',
+      specialPeriodUnit: 'months',
+      specialPeriodMonths: 1,
+      freeTrialMonths: 1,
+      trialEndsDate: new Date(Date.now() - 1000 * 60 * 60 * 24),
+      priceAfterTrialAgorot: 2990,
+      reminderSpecialPeriodEnabled: true,
+      specialPeriodNotificationId: 'n1',
+    });
+    const patch = endFreeTrialIfDue(sub)!;
+    const ended = { ...sub, ...patch };
+    expect(isTrialSubscription(ended)).toBe(false);
+    expect(getRegularAmountAgorot(ended)).toBe(2990);
+    // Present with the value undefined: that is what deletes them in Firestore.
+    for (const field of [
+      'specialPeriodType', 'specialPeriodUnit', 'specialPeriodMonths', 'specialPeriodDays',
+      'specialPeriodPriceAgorot', 'priceAfterTrialAgorot', 'trialEndsDate', 'freeTrialMonths',
+      'reminderSpecialPeriodEnabled', 'specialPeriodNotificationId',
+    ]) {
+      expect(Object.keys(patch)).toContain(field);
+      expect(patch[field as keyof Subscription]).toBeUndefined();
+    }
   });
 });
 
@@ -685,5 +719,113 @@ describe('advanceRenewalCycle', () => {
     const patch = advanceRenewalCycle(sub);
     expect(patch?.nextBillingDate).toBeInstanceOf(Date);
     expect((patch?.nextBillingDate as Date).getFullYear()).toBe(2026);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// By calendar day, with a fixed clock
+// ---------------------------------------------------------------------------
+
+describe('calendar-day behaviour', () => {
+  const { ANNUAL, MONTHLY } = SubscriptionBillingCycle;
+  const text = (date: Date | undefined) => date?.toDateString();
+  const setToday = (...args: [number, number, number, number?]) =>
+    jest.useFakeTimers({ now: new Date(args[0], args[1] - 1, args[2], args[3] ?? 10) });
+  const day = (year: number, month: number, date: number, hour = 0) => new Date(year, month - 1, date, hour);
+  afterEach(() => jest.useRealTimers());
+
+  it('a monthly subscription bills today on its billing day, and next month the day after', () => {
+    const sub = makeSub({ billingDayOfMonth: 15 });
+    setToday(2026, 6, 15, 23);
+    expect(daysUntilBilling(sub)).toBe(0);
+    expect(advanceBillingCycle(sub)).toBeNull();
+    setToday(2026, 6, 16, 0);
+    expect(text(getNextBillingDate(sub))).toBe(text(day(2026, 7, 15)));
+    expect(advanceBillingCycle(sub)).toEqual({ notificationIds: [], renewalNotificationId: undefined });
+  });
+
+  it('billing on the 31st follows the length of each month', () => {
+    const sub = makeSub({ billingDayOfMonth: 31 });
+    setToday(2026, 2, 10);
+    expect(text(getNextBillingDate(sub))).toBe(text(day(2026, 2, 28)));
+    setToday(2026, 3, 1);
+    expect(text(getNextBillingDate(sub))).toBe(text(day(2026, 3, 31)));
+    setToday(2026, 12, 31, 5);
+    expect(text(getNextBillingDate(sub))).toBe(text(day(2026, 12, 31)));
+  });
+
+  it('an automatic annual subscription moves on only after its billing day', () => {
+    const sub = makeSub({ billingCycle: ANNUAL, renewalType: 'auto', nextBillingDate: day(2026, 6, 15) });
+    setToday(2026, 6, 15);
+    expect(advanceBillingCycle(sub)).toBeNull();
+    expect(getNextReminderInfo(sub)).toEqual({ days: 0, type: 'renews' });
+    setToday(2026, 6, 16, 0);
+    expect(text(advanceBillingCycle(sub)?.nextBillingDate)).toBe(text(day(2027, 6, 15)));
+  });
+
+  it('counts days to the commitment end by date, not by hours', () => {
+    setToday(2026, 6, 15);
+    const sub = makeSub({ renewalType: 'manual', hasFixedPeriod: true, commitmentMonths: 12 });
+    expect(getNextReminderInfo({ ...sub, commitmentEndDate: day(2026, 6, 16, 18) })).toEqual({ days: 1, type: 'expires' });
+    expect(daysUntilSubscriptionEnd({ ...sub, commitmentEndDate: day(2026, 6, 15, 18) })).toBe(0);
+  });
+
+  it('asks about a manual renewal from the commitment-end date, at any hour, and not before', () => {
+    const sub = makeSub({
+      renewalType: 'manual', hasFixedPeriod: true, commitmentMonths: 12, billingDayOfMonth: 1,
+      commitmentEndDate: day(2026, 6, 15, 18),
+    });
+    setToday(2026, 6, 14, 23);
+    expect(subscriptionNeedsRenewalConfirmation(sub)).toBe(false);
+    setToday(2026, 6, 15, 8);
+    expect(subscriptionNeedsRenewalConfirmation(sub)).toBe(true);
+  });
+
+  it('keeps month ends within the month', () => {
+    expect(text(computeCommitmentEndDate(day(2026, 1, 31), 1))).toBe(text(day(2026, 2, 28)));
+    expect(text(computeCommitmentEndDate(day(2026, 8, 31), 6))).toBe(text(day(2027, 2, 28)));
+    expect(text(computeSpecialPeriodEndDate(day(2026, 1, 31, 15), 1, 'months'))).toBe(text(day(2026, 2, 28)));
+    expect(computeSpecialPeriodEndDate(day(2026, 1, 31, 15), 14, 'days')).toEqual(day(2026, 2, 14));
+  });
+
+  it('a renewed commitment returns to the registration day after a short month', () => {
+    const sub = makeSub({
+      billingCycle: MONTHLY, hasFixedPeriod: true, commitmentMonths: 6,
+      registrationDate: day(2026, 8, 31), commitmentEndDate: day(2027, 2, 28),
+    });
+    expect(text(advanceRenewalCycle(sub)?.commitmentEndDate)).toBe(text(day(2027, 8, 31)));
+  });
+
+  it('computes the next annual billing date from the signup date', () => {
+    setToday(2027, 3, 1);
+    expect(text(computeNextAnnualBillingDate(day(2024, 2, 29)))).toBe(text(day(2028, 2, 29)));
+    expect(text(computeNextAnnualBillingDate(day(2027, 3, 1)))).toBe(text(day(2028, 3, 1)));
+    expect(text(computeNextAnnualBillingDate(day(2025, 3, 2)))).toBe(text(day(2027, 3, 2)));
+  });
+
+  it('review dates are counted from the registration date without drifting', () => {
+    const sub = makeSub({ isFree: true, registrationDate: day(2025, 8, 31), freeReviewReminderMonths: 1 });
+    setToday(2026, 3, 1);
+    expect(text(getNextReviewDate(sub))).toBe(text(day(2026, 3, 31)));
+    setToday(2026, 2, 28);
+    expect(getNextReminderInfo(sub)).toEqual({ days: 0, type: 'review' });
+  });
+
+  it('a special period ends on trialEndsDate, the first day of the regular price', () => {
+    const sub = makeSub({ specialPeriodType: 'discounted', trialEndsDate: day(2026, 6, 15, 18) });
+    setToday(2026, 6, 14, 23);
+    expect(isSpecialPeriodActive(sub)).toBe(true);
+    setToday(2026, 6, 15, 8);
+    expect(isSpecialPeriodActive(sub)).toBe(false);
+  });
+
+  it('the monthly total uses the price paid now', () => {
+    setToday(2026, 6, 15);
+    const ends = { trialEndsDate: day(2026, 9, 1) };
+    const discounted = makeSub({ amountAgorot: 5000, specialPeriodType: 'discounted', specialPeriodPriceAgorot: 1000, ...ends });
+    const trial = makeSub({ amountAgorot: 0, isFreeTrial: true, specialPeriodType: 'trial', priceAfterTrialAgorot: 7000, currency: 'USD', ...ends });
+    expect(computeMonthlyTotalByCurrency([discounted, trial])).toEqual({ ILS: 1000, USD: 0 });
+    setToday(2026, 9, 1);
+    expect(computeMonthlyTotalByCurrency([discounted, trial])).toEqual({ ILS: 5000, USD: 7000 });
   });
 });
