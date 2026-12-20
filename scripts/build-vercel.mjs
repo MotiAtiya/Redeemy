@@ -26,7 +26,7 @@ await build({
   target: 'node22',
   format: 'cjs',
   tsconfig: path.join(root, 'tsconfig.json'),
-  // TZ is a reserved name in Vercel's settings, so it is set here, before any date is made
+  // Servers run in UTC. Set before any date is made, so a day means a day in Israel
   banner: { js: "process.env.TZ = 'Asia/Jerusalem';" },
   footer: { js: 'module.exports = module.exports.default;' },
   logLevel: 'warning',

@@ -21,7 +21,8 @@ Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settin
 - **React Native + Expo Router v3** (file-based routing under `src/app/`)
 - **Firebase**: Firestore (optimistic updates + onSnapshot), Auth, Storage
 - **Zustand v5** stores: `authStore`, `creditsStore`, `warrantiesStore`, `subscriptionsStore`, `occasionsStore`, `documentsStore`, `familyStore`, `settingsStore` (persisted via AsyncStorage), `uiStore`
-- **expo-notifications** — all notification logic in `src/lib/notifications.ts` and `src/lib/subscriptionNotifications.ts` and `src/lib/occasionNotifications.ts`
+- **Reminders** — decided in one pure function, `src/lib/reminders/computeReminders.ts`; delivered by `expo-notifications` on phones (`deliverReminders.ts`) and by web push in the browser (`server/`)
+- **Browser version** — the same app through react-native-web. Platform differences live in `.web.ts(x)` files next to the native file, never in copies of a screen
 - **react-i18next** — `he.json` + `en.json` under `src/locales/`
 - **TypeScript strict mode**
 - **Colors**: always via `useAppTheme()` hook (supports dark mode). Never hardcode colors.
@@ -36,7 +37,9 @@ Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settin
 - **Family sharing**: every item has optional `familyId`, `createdBy` (userId), `createdByName`. When user is in a family, all queries switch from `userId ==` to `familyId ==`.
 - **Optimistic UI**: Zustand store updated immediately, Firestore write in background.
 - **Multi-step forms**: `StepFormScreen` component + `StepProgressBar`. Each add screen has a typed `StepId` union and a `getSteps()` function. Steps animate with slide transitions. All values preserved on back navigation.
-- **Notifications**: old notification IDs are always cancelled before scheduling new ones. All `expo-notifications` calls are isolated in `src/lib/`.
+- **Reminders**: screens never schedule or cancel anything. `useReminderSync()` (root) recomputes all reminders whenever items or settings change and reconciles the device's schedule with them. Reminders go to the item's owner only. No notification ids are stored on items (old `notificationIds` fields are ignored).
+- **Images and items**: create the item before uploading its images, and delete the images before the item — the Storage rules look the item up.
+- **Edits** never send `userId`, `familyId` or `createdBy*` — the rules refuse an ownership change.
 - **Status enums**: each feature has its own `*Status` enum. Never use raw strings.
 
 ---
@@ -64,16 +67,13 @@ commitmentMonths: number
 commitmentEndDate: Date
 
 freeReviewReminderMonths: number          → for free subs: remind every N months to review
-notificationIds: string[]                 → array (up to 2: week + day before)
-renewalNotificationId: string             → on-day "did it renew?" notification
-specialPeriodNotificationId: string       → reminder before trial/discount ends
 ```
 
 `subscriptionUtils.ts` has all date/billing logic: `getNextBillingDate()`, `daysUntilBilling()`, `getNextReminderInfo()` (returns `ReminderType`: `'trial' | 'discounted' | 'review' | 'renews' | 'expires'`), `normalizeToMonthlyAgorot()`, `computeMonthlyTotal()`, `advanceBillingCycle()`, `endFreeTrialIfDue()`.
 
 ### Subscription Notification Logic
 
-All scheduling is in `subscriptionNotifications.ts`. The anchor date used for scheduling depends on the subscription type:
+All of it is in `computeReminders.ts`. The anchor date depends on the subscription type:
 
 | Type | Notification trigger |
 |------|---------------------|
@@ -82,7 +82,7 @@ All scheduling is in `subscriptionNotifications.ts`. The anchor date used for sc
 | `MONTHLY` + `hasFixedPeriod: true` | N days before **`commitmentEndDate`** (never before intermediate billing days) |
 | `ANNUAL` | N days before **`nextBillingDate`** (end of current annual term) |
 
-For the last two cases, N = `subscriptionReminderDays` from settings (default: 7). A second notification fires 1 day before if the user has enabled `subscriptionLastDayAlert` (auto) or always (manual).
+For the last two cases, N = `subscriptionReminderDays` from settings (default: 3). A second notification fires 1 day before if the user has enabled `subscriptionLastDayAlert` (auto) or always (manual).
 
 **Special period** (`trial` / `discounted`): if `reminderSpecialPeriodEnabled`, fires before `trialEndsDate`:
 - Period in months → 7 days before
@@ -102,10 +102,23 @@ date: Date                   → Gregorian date
 useHebrewDate: boolean        → if true, anniversary fires on Hebrew calendar date each year
 hebrewDay / hebrewMonth       → stored Hebrew date components
 label: string                 → custom name (for 'other' type)
-notificationIds: string[]
 ```
 
-Hebrew date logic is in `src/lib/hebrewDate.ts`.
+Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion (`getNextOccasionDate(occasion)` etc.): the Adar rules depend on the type and the original year.
+
+---
+
+## Browser Version and Push
+
+- `npm run build:web` (`scripts/build-vercel.mjs`) builds the site and the daily job into `.vercel/output`.
+- `server/sendReminders.ts` runs once a day, reuses `computeReminders` in Israel time, and sends through `web-push` to the browsers in `pushSubscriptions`. `public/sw.js` shows the notification; it caches nothing.
+- On iPhone, push works only after the site was added to the home screen. The hour setting applies to phones only.
+- Server settings: `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `CRON_SECRET`, `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` (the site's own URL).
+
+## Checks
+
+- `npm run typecheck`, `npm run test:ci`
+- `npm run test:rules` — security rules on the local emulator. Run it after every change in `firebase/*.rules`, and deploy rules before the app that needs them.
 
 ---
 
