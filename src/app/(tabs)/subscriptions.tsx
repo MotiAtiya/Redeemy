@@ -22,7 +22,7 @@ import { formatMultiCurrencyTotal } from '@/lib/formatCurrency';
 import { matchesSearch } from '@/lib/search';
 import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
 import { daysUntilBilling, computeMonthlyTotalByCurrency, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
-import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
+import { knownSubscriptionCategory } from '@/constants/subscriptionCategories';
 import type { AppColors } from '@/constants/colors';
 
 type SortOption = 'billingDate' | 'serviceAZ' | 'amount' | 'recent';
@@ -142,7 +142,7 @@ export default function SubscriptionsScreen() {
   );
 
   const availableCategories = useMemo(() => {
-    const cats = [...new Set(activeSubscriptions.map((s) => s.category))];
+    const cats = [...new Set(activeSubscriptions.map((s) => knownSubscriptionCategory(s.category)))];
     return cats.sort((a, b) => {
       if (a === 'other') return 1;
       if (b === 'other') return -1;
@@ -159,7 +159,7 @@ export default function SubscriptionsScreen() {
   const filtered = useMemo(
     () => sortSubscriptions(
       activeSubscriptions.filter((s) =>
-        (!selectedCategory || s.category === selectedCategory) &&
+        (!selectedCategory || knownSubscriptionCategory(s.category) === selectedCategory) &&
         matchesSearch(searchQuery, [s.serviceName, s.notes])
       ),
       sortOption
@@ -238,7 +238,6 @@ export default function SubscriptionsScreen() {
           >
             {[null, ...availableCategories].map((item) => {
               const isActive = item === selectedCategory;
-              const catMeta = item ? SUBSCRIPTION_CATEGORIES.find((c) => c.id === item) : null;
               return (
                 <TouchableOpacity
                   key={item ?? 'all'}
@@ -246,7 +245,7 @@ export default function SubscriptionsScreen() {
                   onPress={() => toggleCategory(item)}
                 >
                   <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                    {catMeta ? t('subscriptions.category.' + catMeta.id) : t('subscriptions.filter.all')}
+                    {item ? t('subscriptions.category.' + item) : t('subscriptions.filter.all')}
                   </Text>
                 </TouchableOpacity>
               );

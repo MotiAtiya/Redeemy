@@ -25,6 +25,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { sheetWidth } from '@/constants/layout';
 import { openStoreReview } from '@/lib/storeReview';
+import { useRemindersOn } from '@/hooks/usePush';
 
 const logoLight = require('../../../assets/images/logo-light.png');
 const logoDark = require('../../../assets/images/logo-dark.png');
@@ -210,7 +211,7 @@ export default function MoreScreen() {
   const setThemeMode = useSettingsStore((s) => s.setThemeMode);
   const language = useSettingsStore((s) => s.language);
   const setLanguage = useSettingsStore((s) => s.setLanguage);
-  const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
+  const remindersOn = useRemindersOn();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
   const setDateFormat = useSettingsStore((s) => s.setDateFormat);
   const currency = useSettingsStore((s) => s.currency);
@@ -392,7 +393,7 @@ export default function MoreScreen() {
                 <Text style={styles.settingsLabel}>{t('more.notifications.label')}</Text>
               </View>
               <Text style={styles.settingsSubtitle}>
-                {notificationsEnabled ? t('common.on') : t('common.off')}
+                {remindersOn ? t('common.on') : t('common.off')}
               </Text>
               <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
             </TouchableOpacity>

@@ -28,6 +28,8 @@ export function OfflineToast() {
     <Animated.View
       style={[styles.container, { transform: [{ translateY }] }]}
       pointerEvents="none"
+      // Off screen it is still in the tree: keep screen readers from announcing it
+      aria-hidden={!offlineMode}
     >
       <View style={styles.banner}>
         <Ionicons name="cloud-offline-outline" size={16} color="#FFFFFF" />

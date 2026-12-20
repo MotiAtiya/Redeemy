@@ -26,3 +26,8 @@ export const SUBSCRIPTION_CATEGORIES: SubscriptionCategory[] = [
   { id: 'loyalty',       label: 'Loyalty Club',     icon: 'pricetag-outline'           },
   { id: 'other',         label: 'Other',            icon: 'grid-outline'               },
 ];
+
+/** A category this version doesn't know (an old or newer record) counts as 'other'. */
+export function knownSubscriptionCategory(id: string): string {
+  return SUBSCRIPTION_CATEGORIES.some((c) => c.id === id) ? id : 'other';
+}

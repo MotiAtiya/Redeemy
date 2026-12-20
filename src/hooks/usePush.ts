@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import i18n from '@/lib/i18n';
 import { disablePush, enablePush, getPushState, refreshPush, type PushState } from '@/lib/push';
 import { getReminderSettings } from '@/lib/reminders/reminderSettings';
@@ -43,6 +44,21 @@ export function usePushToggle() {
   }, []);
 
   return { state, busy, failed, toggle };
+}
+
+/** Whether this device really gets reminders. Read again each time the screen comes into view. */
+export function useRemindersOn(): boolean {
+  const enabled = useSettingsStore((s) => s.notificationsEnabled);
+  const [pushOn, setPushOn] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    let active = true;
+    getPushState().then((s) => { if (active) setPushOn(s === 'on'); }, () => { if (active) setPushOn(false); });
+    return () => { active = false; };
+  }, []));
+
+  return Platform.OS === 'web' ? enabled && pushOn : enabled;
 }
 
 /** Keeps the server's copy of this browser's choices up to date. Call once at the root. */
