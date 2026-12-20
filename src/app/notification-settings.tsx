@@ -263,7 +263,8 @@ export default function NotificationSettingsScreen() {
           </View>
 
           {isWeb ? (
-            <Text style={styles.pushNote}>{t(pushNoteKey)}</Text>
+            // Empty until the browser was checked, so no wrong text flashes
+            <Text style={styles.pushNote}>{push.state === null ? ' ' : t(pushNoteKey)}</Text>
           ) : (
           <>
           <View style={styles.separator} />

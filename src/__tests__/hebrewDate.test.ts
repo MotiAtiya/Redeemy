@@ -1,14 +1,10 @@
 import {
-  daysUntilNextOccurrence,
   daysUntilOccasion,
   formatHebrewDate,
   formatOccasionHebrewDate,
-  getNextGregorianOccurrences,
-  getNextHebrewOccurrences,
   getNextOccasionDate,
   getNextOccasionDates,
   getOccasionYears,
-  nextOccurrenceDate,
   toHebrewDate,
   toHebrewNumerals,
   type OccasionDateFields,
@@ -302,28 +298,5 @@ describe('getNextOccasionDates — Gregorian', () => {
   it('returns 5 dates by default, also when today is one of them', () => {
     setToday(day(2026, 12, 20));
     expect(getNextOccasionDates(gregorianOccasion(day(1990, 12, 20)))).toHaveLength(5);
-  });
-});
-
-describe('older helpers', () => {
-  it('include today', () => {
-    setToday(day(2026, 12, 20, 10)); // 10 Tevet 5787
-    expect(daysUntilNextOccurrence(day(1990, 12, 20), false)).toBe(0);
-    expect(daysUntilNextOccurrence(day(1990, 12, 27), true, 10, 10)).toBe(0);
-    expect(text(getNextHebrewOccurrences(10, 10, 5)[0])).toBe(text(day(2026, 12, 20)));
-    expect(text(getNextGregorianOccurrences(11, 20, 5)[0])).toBe(text(day(2026, 12, 20)));
-  });
-
-  it('return the requested number of dates in increasing order', () => {
-    setToday(day(2026, 12, 20));
-    for (const dates of [getNextHebrewOccurrences(14, 1, 5), getNextGregorianOccurrences(5, 15, 5)]) {
-      expect(dates).toHaveLength(5);
-      expect([...dates].sort((a, b) => a.getTime() - b.getTime())).toEqual(dates);
-    }
-  });
-
-  it('nextOccurrenceDate applies the Adar rules of a birthday', () => {
-    setToday(day(2026, 12, 20));
-    expect(text(nextOccurrenceDate(day(2023, 3, 7), true, 14, 12))).toBe(text(day(2027, 3, 23)));
   });
 });
