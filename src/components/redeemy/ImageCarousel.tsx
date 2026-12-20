@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
   badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  thumbs: { flexDirection: 'row', gap: 8 },
+  thumbs: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   thumb: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', borderWidth: 2, padding: 2 },
   thumbImage: { flex: 1, borderRadius: 8 },
   thumbOther: { opacity: 0.6 },
