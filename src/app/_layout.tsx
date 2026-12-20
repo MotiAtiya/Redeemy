@@ -13,6 +13,7 @@ import { useDocumentsListener } from '@/hooks/useDocumentsListener';
 import { useSubscriptionsListener } from '@/hooks/useSubscriptionsListener';
 import { useOccasionsListener } from '@/hooks/useOccasionsListener';
 import { useReminderSync } from '@/hooks/useReminderSync';
+import { usePushSync } from '@/hooks/usePush';
 import { useNotificationNavigation } from '@/hooks/useNotificationNavigation';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { OfflineToast } from '@/components/redeemy/OfflineToast';
@@ -47,6 +48,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useSubscriptionsListener(currentUser?.uid ?? null, familyId ?? null);
   useOccasionsListener(currentUser?.uid ?? null, familyId ?? null);
   useReminderSync();
+  usePushSync();
   // Family migration runs on every launch / familyId change. Each migrate*ToFamily
   // function is idempotent — it skips docs already correctly tagged, so this is a
   // no-op when nothing needs updating. This makes the system self-healing when

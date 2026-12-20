@@ -2,17 +2,12 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppLanguage } from '@/lib/i18n';
+import type { CurrencyCode } from '@/constants/currencySymbols';
+
+export { CURRENCY_SYMBOLS, type CurrencyCode } from '@/constants/currencySymbols';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type DateFormat = 'DD/MM/YYYY' | 'MM/DD/YYYY';
-export type CurrencyCode = 'ILS' | 'USD' | 'EUR' | 'GBP';
-
-export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
-  ILS: '₪',
-  USD: '$',
-  EUR: '€',
-  GBP: '£',
-};
 
 interface SettingsStore {
   themeMode: ThemeMode;

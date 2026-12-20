@@ -23,6 +23,7 @@ import { REMINDER_PRESETS } from '@/constants/reminders';
 import { SUBSCRIPTION_REMINDER_PRESETS } from '@/constants/subscriptionReminders';
 import { OCCASION_REMINDER_PRESETS } from '@/constants/occasionReminders';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { usePushToggle } from '@/hooks/usePush';
 import i18n from '@/lib/i18n';
 import type { AppColors } from '@/constants/colors';
 
@@ -67,6 +68,7 @@ function makeStyles(colors: AppColors) {
     },
     rowLabel: { fontSize: 15, color: colors.textPrimary, alignSelf: 'flex-start' },
     rowSubtitle: { fontSize: 13, color: colors.textTertiary, marginEnd: 4 },
+    pushNote: { fontSize: 13, color: colors.textTertiary, textAlign: 'left', paddingHorizontal: 16, paddingBottom: 16 },
     rowLabelDisabled: { color: colors.textTertiary },
     // Notif-time bottom sheet (the one non-DaysPickerSheet modal)
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
@@ -101,8 +103,12 @@ export default function NotificationSettingsScreen() {
   const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
+  // In a browser reminders come from the server, per browser, once a day
+  const isWeb = Platform.OS === 'web';
+  const push = usePushToggle();
 
-  const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
+  const enabledInSettings = useSettingsStore((s) => s.notificationsEnabled);
+  const notificationsEnabled = enabledInSettings && (!isWeb || push.state === 'on');
   const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
   const notificationHour = useSettingsStore((s) => s.notificationHour);
   const notificationMinute = useSettingsStore((s) => s.notificationMinute);
@@ -202,9 +208,23 @@ export default function NotificationSettingsScreen() {
 
   // Changing a setting is enough: useReminderSync updates this device's reminders.
   function handleMasterToggle(enabled: boolean) {
+    if (isWeb) {
+      void push.toggle(enabled);
+      return;
+    }
     setNotificationsEnabled(enabled);
     if (enabled) void requestNotificationPermission();
   }
+
+  const pushNoteKey = push.failed
+    ? 'notificationSettings.push.failed'
+    : push.state === 'needs-install'
+      ? 'notificationSettings.push.needsInstall'
+      : push.state === 'denied'
+        ? 'notificationSettings.push.denied'
+        : push.state === 'unsupported'
+          ? 'notificationSettings.push.unsupported'
+          : 'notificationSettings.push.daily';
 
   function handleNotifTimeChange(event: DateTimePickerEvent, date?: Date) {
     // Android shows its own dialog: close first, or re-rendering opens it again
@@ -236,11 +256,16 @@ export default function NotificationSettingsScreen() {
               style={{ transform: [{ scaleX: Platform.OS === 'ios' && isRTL ? -1 : 1 }] }}
               value={notificationsEnabled}
               onValueChange={handleMasterToggle}
+              disabled={isWeb && (push.busy || (push.state !== 'on' && push.state !== 'off'))}
               trackColor={{ false: colors.separator, true: colors.primary }}
               thumbColor="#FFFFFF"
             />
           </View>
 
+          {isWeb ? (
+            <Text style={styles.pushNote}>{t(pushNoteKey)}</Text>
+          ) : (
+          <>
           <View style={styles.separator} />
 
           {/* Notification time */}
@@ -258,6 +283,8 @@ export default function NotificationSettingsScreen() {
             <Text style={styles.rowSubtitle}>{formatNotifTime(notificationHour, notificationMinute)}</Text>
             <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
           </TouchableOpacity>
+          </>
+          )}
         </View>
 
         {/* Auto reminders card */}
@@ -348,6 +375,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* App icon badge */}
+        {!isWeb && (
+        <>
         <Text style={styles.sectionLabel}>{t('notificationSettings.appIconBadge.section')}</Text>
         <View style={styles.card}>
           <View style={styles.row}>
@@ -370,6 +399,8 @@ export default function NotificationSettingsScreen() {
             />
           </View>
         </View>
+        </>
+        )}
       </ScrollView>
 
       {/* Notification Time bottom sheet — keeps its own inline impl since it's

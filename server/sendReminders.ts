@@ -1,0 +1,126 @@
+import { timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore, type DocumentData } from 'firebase-admin/firestore';
+import i18next from 'i18next';
+import { sendNotification } from 'web-push';
+import { CURRENCY_SYMBOLS, type CurrencyCode } from '../src/constants/currencySymbols';
+import { formatCurrency } from '../src/lib/formatCurrency';
+import type { ReminderItems } from '../src/lib/reminders/computeReminders';
+import en from '../src/locales/en.json';
+import he from '../src/locales/he.json';
+import { sendDueReminders, type PushDeps, type PushSubscriptionDoc } from './reminderPush';
+
+/* Daily job. The time zone is set by the build (see scripts/build-vercel.mjs). */
+
+const SUBSCRIPTIONS = 'pushSubscriptions';
+const SEND_TTL_SECONDS = 12 * 60 * 60;
+
+/** Endpoints come from browsers, so only real push services may be contacted. */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.apple\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
+
+export function isPushEndpoint(endpoint: unknown): boolean {
+  try {
+    const url = new URL(String(endpoint));
+    return url.protocol === 'https:' && !url.port && PUSH_HOSTS.some((h) => h.test(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing env var ${name}`);
+  return value;
+}
+
+function firestore() {
+  if (!getApps().length) {
+    const projectId = required('FIREBASE_ADMIN_PROJECT_ID');
+    initializeApp(
+      process.env.FIRESTORE_EMULATOR_HOST
+        ? { projectId }
+        : {
+            credential: cert({
+              projectId,
+              clientEmail: required('FIREBASE_ADMIN_CLIENT_EMAIL'),
+              privateKey: required('FIREBASE_ADMIN_PRIVATE_KEY').replace(/\\n/g, '\n'),
+            }),
+          },
+    );
+  }
+  return getFirestore();
+}
+
+/** Firestore timestamps become dates; everything else stays as stored. */
+function toItem(id: string, data: DocumentData): Record<string, unknown> {
+  const item: Record<string, unknown> = { id };
+  for (const [key, value] of Object.entries(data)) {
+    item[key] = typeof value?.toDate === 'function' ? value.toDate() : value;
+  }
+  return item;
+}
+
+async function createDeps(): Promise<PushDeps> {
+  const db = firestore();
+  const vapidDetails = {
+    // The site's own address: push services only need some way to reach the sender
+    subject: required('WEB_PUSH_SUBJECT'),
+    publicKey: required('WEB_PUSH_PUBLIC_KEY'),
+    privateKey: required('WEB_PUSH_PRIVATE_KEY'),
+  };
+  const i18n = i18next.createInstance();
+  await i18n.init({ resources: { en: { translation: en }, he: { translation: he } }, fallbackLng: 'en', interpolation: { escapeValue: false } });
+
+  const loadOwn = async (name: string, userId: string) => {
+    const snapshot = await db.collection(name).where('userId', '==', userId).get();
+    return snapshot.docs.map((d) => toItem(d.id, d.data()));
+  };
+
+  return {
+    loadSubscriptions: async () =>
+      (await db.collection(SUBSCRIPTIONS).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as PushSubscriptionDoc),
+    loadItems: async (userId) => {
+      const [credits, warranties, subscriptions, occasions, documents] = await Promise.all(
+        ['credits', 'warranties', 'subscriptions', 'occasions', 'documents'].map((name) => loadOwn(name, userId)),
+      );
+      return { credits, warranties, subscriptions, occasions, documents } as unknown as ReminderItems;
+    },
+    send: async (sub, payload) => {
+      if (!isPushEndpoint(sub.endpoint)) throw Object.assign(new Error('Not a push service'), { statusCode: 410 });
+      await sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { vapidDetails, TTL: SEND_TTL_SECONDS });
+    },
+    markSent: async (id, day) => { await db.collection(SUBSCRIPTIONS).doc(id).update({ lastSentDay: day }); },
+    remove: async (id) => { await db.collection(SUBSCRIPTIONS).doc(id).delete(); },
+    translate: (language) => {
+      const t = i18n.getFixedT(language);
+      return (key, params) => t(key, params ?? {}) as string;
+    },
+    formatAmount: (amount, currency) => formatCurrency(amount, CURRENCY_SYMBOLS[(currency as CurrencyCode) ?? 'ILS']),
+  };
+}
+
+function isAuthorized(header: string | undefined): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !header) return false;
+  const given = Buffer.from(header);
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const reply = (status: number, body: unknown) => {
+    res.statusCode = status;
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify(body));
+  };
+  if (!isAuthorized(req.headers.authorization)) return reply(401, { error: 'unauthorized' });
+  try {
+    const result = await sendDueReminders(await createDeps(), new Date());
+    // A failed run must show up as failed in the Vercel log
+    reply(result.failed > 0 ? 500 : 200, result);
+  } catch (err) {
+    console.error('send-reminders failed:', err instanceof Error ? err.message : err);
+    reply(500, { error: 'failed' });
+  }
+}

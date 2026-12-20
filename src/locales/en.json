@@ -636,6 +636,13 @@
       "section": "App Icon",
       "label": "Red dot badge",
       "subtitle": "Show a count on the app icon when credits are about to expire"
+    },
+    "push": {
+      "daily": "Reminders are sent to this browser once a day, in the morning.",
+      "needsInstall": "On iPhone, first add this site to your home screen: Share button, then \"Add to Home Screen\". Open it from there and turn this on.",
+      "denied": "Notifications are blocked for this site. You can allow them in your browser or device settings.",
+      "unsupported": "This browser does not support notifications.",
+      "failed": "We could not turn on notifications. Check your connection and try again."
     }
   },
   "reminder": {

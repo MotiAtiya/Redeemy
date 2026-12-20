@@ -141,6 +141,22 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // Browsers that asked for push reminders. Sending is done by the server job.
+    match /pushSubscriptions/{subscriptionId} {
+      function isValidPush() {
+        let d = request.resource.data;
+        return d.userId == request.auth.uid &&
+          d.keys().hasOnly(['userId', 'endpoint', 'keys', 'language', 'settings', 'updatedAt', 'lastSentDay']) &&
+          d.endpoint is string && d.endpoint.size() < 2048 && d.endpoint.matches('https://.*') &&
+          d.keys is map && d.settings is map && d.language in ['he', 'en'];
+      }
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && isValidPush();
+      // Another person signing in on the same browser takes it over; only that browser knows the address
+      allow update: if request.auth != null && isValidPush() &&
+        request.resource.data.endpoint == resource.data.endpoint;
+    }
+
     // Families collection
     match /families/{familyId} {
       // Any authenticated user can read to validate an invite code

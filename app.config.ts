@@ -89,6 +89,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     firebaseAppId: process.env.FIREBASE_APP_ID,
     firebaseEmulatorHost: process.env.FIREBASE_EMULATOR_HOST,
     googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID,
+    webPushPublicKey: process.env.WEB_PUSH_PUBLIC_KEY,
     eas: {
       projectId: process.env.EAS_PROJECT_ID ?? '1bba5598-7e1b-4a4c-b956-912de45854b6',
     },
