@@ -27,8 +27,29 @@ export async function deleteAllUserData(userId: string): Promise<void> {
 }
 
 /**
- * Clears all feature data from local Zustand stores.
- * Used by sign-out, delete-all-data, and delete-account flows.
+ * Removes one user's items from the local stores, after their data was deleted.
+ * They are still signed in and still in their family, so items shared by
+ * relatives stay.
+ */
+export function removeUserItemsFromStores(userId: string): void {
+  const isOthers = (item: { userId: string }) => item.userId !== userId;
+
+  const { credits, setCredits } = useCreditsStore.getState();
+  setCredits(credits.filter(isOthers));
+  const { warranties, setWarranties } = useWarrantiesStore.getState();
+  setWarranties(warranties.filter(isOthers));
+  const { subscriptions, setSubscriptions } = useSubscriptionsStore.getState();
+  setSubscriptions(subscriptions.filter(isOthers));
+  const { occasions, setOccasions } = useOccasionsStore.getState();
+  setOccasions(occasions.filter(isOthers));
+  const { documents, setDocuments } = useDocumentsStore.getState();
+  setDocuments(documents.filter(isOthers));
+}
+
+/**
+ * Clears everything that belongs to the signed-in user from the local stores,
+ * family included. Called by useAuthState whenever the user is signed out, for
+ * any reason — screens don't need to call it.
  */
 export function clearAllLocalStores(): void {
   const credits = useCreditsStore.getState();

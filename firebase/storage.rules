@@ -1,36 +1,49 @@
 rules_version = '2';
 
+// Tests: firebase/tests/rules.test.mjs — run with `npm run test:rules`.
+//
+// Permissions come from the Firestore item the images belong to, so the item
+// must exist before its first upload and its images must be deleted BEFORE it.
+// Deploying needs the one-time permission for Storage rules to read Firestore
+// (the Firebase CLI offers to grant it).
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Credit images
-    // Path: credits/{creditId}/full.jpg  or  credits/{creditId}/thumb.jpg
-    match /credits/{creditId}/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null;
-    }
+    // {collection}/{itemId}/{fileName}, e.g. credits/abc/0_full.jpg
+    match /{itemType}/{itemId}/{fileName} {
+      function isImageFolder() {
+        return itemType in ['credits', 'warranties', 'documents'];
+      }
 
-    // Warranty images
-    // Path: warranties/{warrantyId}/{index}_full.jpg  or  warranties/{warrantyId}/{index}_thumb.jpg
-    match /warranties/{warrantyId}/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null;
-    }
+      function item() {
+        return firestore.get(/databases/(default)/documents/$(itemType)/$(itemId)).data;
+      }
 
-    // Document images
-    // Path: documents/{documentId}/full.jpg  or  documents/{documentId}/thumb.jpg
-    match /documents/{documentId}/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
+      function family() {
+        return firestore.get(/databases/(default)/documents/families/$(item().familyId)).data;
+      }
+
+      function isOwner() {
+        return request.auth != null && isImageFolder() && item().userId == request.auth.uid;
+      }
+
+      function isRelative() {
+        return request.auth != null && isImageFolder() && request.auth.uid in family().members;
+      }
+
+      function isFamilyAdmin() {
+        return request.auth != null && isImageFolder() && family().adminId == request.auth.uid;
+      }
+
+      allow read: if isOwner() || isRelative();
+
+      // Relatives can edit each other's items, photos included
+      allow create, update: if (isOwner() || isRelative())
         && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null;
+        && request.resource.contentType == 'image/jpeg';
+
+      // Same people who can delete the item itself
+      allow delete: if isOwner() || isFamilyAdmin();
     }
   }
 }

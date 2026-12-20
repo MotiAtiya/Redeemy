@@ -3,12 +3,17 @@ import {
   doc,
   query,
   where,
+  getDoc,
   getDocs,
+  setDoc,
   writeBatch,
   updateDoc,
   serverTimestamp,
+  Timestamp,
 } from 'firebase/firestore';
+import type { User as FirebaseUser } from 'firebase/auth';
 import { db } from './firebase';
+import { stripUndefined } from './firestoreUtils';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 const ITEM_COLLECTIONS = [
@@ -18,6 +23,33 @@ const ITEM_COLLECTIONS = [
   'occasions',
   'documents',
 ] as const;
+
+/**
+ * Creates /users/{uid} if it is missing, and fills in fields that are missing
+ * from it. Never overwrites existing values. Accounts whose document was lost (a
+ * failed sign-up write) are repaired this way the next time they sign in.
+ */
+export async function ensureUserDocument(
+  user: FirebaseUser,
+  overrides: { displayName?: string } = {},
+): Promise<void> {
+  const ref = doc(db, 'users', user.uid);
+  const existing = (await getDoc(ref)).data() ?? {};
+  const createdAt = Date.parse(user.metadata?.creationTime ?? '');
+
+  // Firestore rejects undefined, and most accounts have no photo
+  const wanted = stripUndefined({
+    uid: user.uid,
+    email: user.email ?? undefined,
+    displayName: overrides.displayName || user.displayName || undefined,
+    photoURL: user.photoURL ?? undefined,
+    createdAt: Number.isNaN(createdAt) ? serverTimestamp() : Timestamp.fromMillis(createdAt),
+  });
+  const missing = Object.fromEntries(
+    Object.entries(wanted).filter(([field]) => existing[field] == null),
+  );
+  if (Object.keys(missing).length > 0) await setDoc(ref, missing, { merge: true });
+}
 
 /**
  * When a user renames themselves, propagate the new display name to the two

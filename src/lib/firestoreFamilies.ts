@@ -1,37 +1,67 @@
 import {
   collection,
-  addDoc,
   updateDoc,
   setDoc,
-  deleteDoc,
   deleteField,
   doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
   serverTimestamp,
   onSnapshot,
   runTransaction,
   query,
   where,
-  getDocs,
+  limit,
   Timestamp,
+  type Transaction,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { logEvent } from './eventLog';
+import { generateInviteCodeValue, normalizeInviteCode } from './inviteCode';
+import { unshareItemsFromFamily } from './familyItems';
+import { settleWithin } from './withTimeout';
 import { FamilyRole, type Family, type FamilyMember } from '@/types/familyTypes';
 import { useFamilyStore } from '@/stores/familyStore';
 import type { User } from '@/types/userTypes';
 
 const FAMILIES_COLLECTION = 'families';
-
-const INVITE_CODE_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-// Excludes: 0 (zero), O (letter O), 1 (one), I (letter I) — visually ambiguous
+/** invites/{code} → { familyId, expiresAt }. Can be opened by code, never listed. */
+const INVITES_COLLECTION = 'invites';
 
 const INVITE_CODE_TTL_MINUTES = 5;
 
-function generateCode(): string {
-  return Array.from({ length: 6 }, () =>
-    INVITE_CODE_CHARSET[Math.floor(Math.random() * INVITE_CODE_CHARSET.length)]
-  ).join('');
+const errorCode = (err: unknown): string => (err as { code?: string })?.code ?? '';
+
+function newInvite() {
+  return {
+    code: generateInviteCodeValue(),
+    expiresAt: new Date(Date.now() + INVITE_CODE_TTL_MINUTES * 60 * 1000),
+  };
+}
+
+/** The name shown to the family: display name, or the start of the email address. */
+export function familyDisplayName(user: User): string {
+  return user.displayName ?? user.email?.split('@')[0] ?? 'Member';
+}
+
+function newMemberEntry(user: User) {
+  return {
+    displayName: familyDisplayName(user),
+    ...(user.photoURL ? { photoURL: user.photoURL } : {}),
+    joinedAt: serverTimestamp(),
+  };
+}
+
+/**
+ * Finds the family's current invite, to be deleted in the same transaction.
+ * Families created before /invites existed have a code without an invite document.
+ */
+async function getCurrentInvite(transaction: Transaction, familyId: string, code?: string) {
+  if (!code) return null;
+  const snap = await transaction.get(doc(db, INVITES_COLLECTION, code));
+  return snap.exists() && snap.data().familyId === familyId ? snap.ref : null;
 }
 
 function mapFirebaseError(error: unknown): string {
@@ -43,60 +73,66 @@ function mapFirebaseError(error: unknown): string {
 }
 
 /**
- * Creates a new family document in Firestore.
+ * Creates a new family with its first invite code.
  * Returns the new family ID.
  */
 export async function createFamily(name: string, user: User): Promise<string> {
   try {
-    const expiresAt = new Date(Date.now() + INVITE_CODE_TTL_MINUTES * 60 * 1000);
-    const inviteCode = generateCode();
-    const colRef = collection(db, FAMILIES_COLLECTION);
+    const familyRef = doc(collection(db, FAMILIES_COLLECTION));
+    const familyId = familyRef.id;
+    const { code, expiresAt } = newInvite();
 
-    const memberEntry = {
-      displayName: user.displayName ?? user.email?.split('@')[0] ?? 'Member',
-      ...(user.photoURL ? { photoURL: user.photoURL } : {}),
-      joinedAt: serverTimestamp(),
-    };
-
-    const docRef = await addDoc(colRef, {
-      name,
-      adminId: user.uid,
-      maxMembers: 6,
-      inviteCode,
-      inviteCodeExpiresAt: Timestamp.fromDate(expiresAt),
-      members: { [user.uid]: memberEntry },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    // A transaction (and not a batch) because it fails right away when offline
+    await runTransaction(db, async (transaction) => {
+      transaction.set(familyRef, {
+        id: familyId,
+        name,
+        adminId: user.uid,
+        maxMembers: 6,
+        inviteCode: code,
+        inviteCodeExpiresAt: Timestamp.fromDate(expiresAt),
+        members: { [user.uid]: newMemberEntry(user) },
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      transaction.set(doc(db, INVITES_COLLECTION, code), {
+        familyId,
+        expiresAt: Timestamp.fromDate(expiresAt),
+      });
+      // Persist familyId on the user document so it can be rehydrated on sign-in
+      // if local AsyncStorage was cleared (e.g. after sign-out).
+      transaction.set(doc(db, 'users', user.uid), { familyId }, { merge: true });
     });
 
-    // Write the auto-generated ID back into the document
-    await updateDoc(docRef, { id: docRef.id });
-
-    // Persist familyId on the user document so it can be rehydrated on sign-in
-    // if local AsyncStorage was cleared (e.g. after sign-out).
-    await setDoc(doc(db, 'users', user.uid), { familyId: docRef.id }, { merge: true });
-
-    void logEvent('family_created', { metadata: { familyId: docRef.id } });
-    return docRef.id;
+    void logEvent('family_created', { metadata: { familyId } });
+    return familyId;
   } catch (error) {
     throw new Error(mapFirebaseError(error));
   }
 }
 
 /**
- * Generates a fresh invite code for an existing family.
- * Updates Firestore and returns the new code and expiry.
+ * Generates a fresh invite code for an existing family and cancels the previous
+ * one. Returns the new code and expiry.
  */
 export async function generateInviteCode(familyId: string): Promise<{ code: string; expiresAt: Date }> {
   try {
-    const code = generateCode();
-    const expiresAt = new Date(Date.now() + INVITE_CODE_TTL_MINUTES * 60 * 1000);
-    const docRef = doc(db, FAMILIES_COLLECTION, familyId);
+    const { code, expiresAt } = newInvite();
+    const familyRef = doc(db, FAMILIES_COLLECTION, familyId);
 
-    await updateDoc(docRef, {
-      inviteCode: code,
-      inviteCodeExpiresAt: Timestamp.fromDate(expiresAt),
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async (transaction) => {
+      const family = await transaction.get(familyRef);
+      const oldInvite = await getCurrentInvite(transaction, familyId, family.data()?.inviteCode);
+      if (oldInvite) transaction.delete(oldInvite);
+      transaction.set(doc(db, INVITES_COLLECTION, code), {
+        familyId,
+        expiresAt: Timestamp.fromDate(expiresAt),
+      });
+      transaction.update(familyRef, {
+        inviteCode: code,
+        inviteCodeExpiresAt: Timestamp.fromDate(expiresAt),
+        updatedAt: serverTimestamp(),
+      });
     });
 
     return { code, expiresAt };
@@ -108,47 +144,43 @@ export async function generateInviteCode(familyId: string): Promise<{ code: stri
 /**
  * Sets up a real-time onSnapshot listener for a family document.
  * Converts Timestamps to JS Dates and writes to familyStore.
- * Calls onUserRemoved when the current user transitions from member to non-member
- * (kicked by admin or family dissolved) — caller should clear familyId.
+ * Calls onUserRemoved when the server says the current user is not a member
+ * (left, kicked by admin, or family dissolved) — also when that happened while
+ * the app was closed. Caller should clear familyId.
  *
- * The kick callback only fires after we've confirmed membership at least once
- * in this listener's lifetime. This avoids a false positive on the very first
- * snapshot — e.g. just after joining, where a transient stale read could
- * otherwise wipe out a valid membership.
+ * Only the server decides: a locally cached snapshot can be older than a join
+ * that just went through, so it never counts as a removal. It also never counts
+ * as confirmed membership — see familyStore.confirmedMembership.
  *
  * Returns unsubscribe function — call on cleanup.
  */
 export function subscribeToFamily(
   familyId: string,
-  currentUid?: string,
+  currentUid: string,
   onUserRemoved?: () => void,
 ): Unsubscribe {
   const docRef = doc(db, FAMILIES_COLLECTION, familyId);
-  let seenAsMember = false;
   let backfilledUserDoc = false;
 
   return onSnapshot(
     docRef,
+    // Also report when a cached snapshot gets confirmed by the server unchanged
+    { includeMetadataChanges: true },
     (snapshot) => {
-      if (!snapshot.exists()) {
-        useFamilyStore.getState().setFamily(null);
-        if (seenAsMember) onUserRemoved?.();
-        return;
-      }
-
       const rawData = snapshot.data();
-      const isMember = !currentUid || currentUid in (rawData.members ?? {});
-      if (!isMember) {
+      if (!rawData || !(currentUid in (rawData.members ?? {}))) {
         useFamilyStore.getState().setFamily(null);
-        if (seenAsMember) onUserRemoved?.();
+        if (!snapshot.metadata.fromCache) onUserRemoved?.();
         return;
       }
-      seenAsMember = true;
+      if (!snapshot.metadata.fromCache) {
+        useFamilyStore.getState().confirmMembership(currentUid, familyId);
+      }
 
       // Self-heal: once we've confirmed membership, persist familyId on the
       // user doc so a future sign-in (with cleared AsyncStorage) can rehydrate
       // it. Best-effort, fire-and-forget — failure must not break the listener.
-      if (currentUid && !backfilledUserDoc) {
+      if (!snapshot.metadata.fromCache && !backfilledUserDoc) {
         backfilledUserDoc = true;
         setDoc(doc(db, 'users', currentUid), { familyId }, { merge: true })
           .catch(() => { backfilledUserDoc = false; });
@@ -196,7 +228,14 @@ export function subscribeToFamily(
 
       useFamilyStore.getState().setFamily(family);
     },
-    (_error) => {
+    (error) => {
+      // Families are readable by members only, so a removed member gets this error
+      // instead of a snapshot. After sign-out it only means nobody is signed in.
+      if (error.code === 'permission-denied' && auth.currentUser?.uid === currentUid) {
+        useFamilyStore.getState().setFamily(null);
+        onUserRemoved?.();
+        return;
+      }
       useFamilyStore.getState().setError('Could not load family. Check your connection.');
     }
   );
@@ -209,128 +248,192 @@ export type JoinFamilyError =
   | 'network-error';
 
 /**
- * Joins a family using an invite code.
- * Uses a Firestore transaction to atomically add the user to the family.
- * Returns the familyId on success.
+ * Joins a family using an invite code. The rules accept the new member only with
+ * a live code in their own entry. Returns the familyId on success.
  * Throws a JoinFamilyError string on validation failure.
  */
 export async function joinFamily(
   inviteCode: string,
   user: User
 ): Promise<string> {
-  // Step 1: Find the family with this invite code
-  const familiesRef = collection(db, FAMILIES_COLLECTION);
-  const q = query(familiesRef, where('inviteCode', '==', inviteCode.toUpperCase()));
-  const snapshot = await getDocs(q).catch(() => {
-    throw 'network-error' as JoinFamilyError;
-  });
+  const fail = (reason: JoinFamilyError): never => { throw reason; };
+  const code = normalizeInviteCode(inviteCode);
 
-  if (snapshot.empty) throw 'invalid-code' as JoinFamilyError;
+  // Step 1: Open the invite. From the server: a cached one may be outdated.
+  const invite = await getDocFromServer(doc(db, INVITES_COLLECTION, code))
+    .catch(() => fail('network-error'));
+  if (!invite.exists()) return fail('invalid-code');
+  const { familyId, expiresAt } = invite.data() as { familyId: string; expiresAt: Timestamp };
 
-  const familyDoc = snapshot.docs[0];
-  const familyId = familyDoc.id;
-  const familyRef = doc(db, FAMILIES_COLLECTION, familyId);
-
-  // Step 2: Atomic transaction
-  await runTransaction(db, async (transaction) => {
-    const snap = await transaction.get(familyRef);
-    if (!snap.exists()) throw 'invalid-code' as JoinFamilyError;
-
-    const data = snap.data();
-    const members: Record<string, unknown> = data.members ?? {};
-    const alreadyMember = user.uid in members;
-
-    // Expiry / capacity validation only applies to a fresh join.
-    // An already-member who reaches this path is rehydrating after lost local
-    // state — they should not be blocked by an expired code or full capacity.
-    if (!alreadyMember) {
-      const expiresAt: Date = data.inviteCodeExpiresAt instanceof Timestamp
-        ? data.inviteCodeExpiresAt.toDate()
-        : new Date(data.inviteCodeExpiresAt);
-      if (expiresAt < new Date()) throw 'expired-code' as JoinFamilyError;
-      if (Object.keys(members).length >= (data.maxMembers ?? 6)) throw 'family-full' as JoinFamilyError;
-
-      const memberEntry = {
-        displayName: user.displayName ?? user.email?.split('@')[0] ?? 'Member',
-        ...(user.photoURL ? { photoURL: user.photoURL } : {}),
-        joinedAt: serverTimestamp(),
-      };
-
-      transaction.update(familyRef, {
-        [`members.${user.uid}`]: memberEntry,
+  // Step 2: Join. Only members can read the family, so there is nothing to check
+  // beforehand — the rules check expiry and capacity. The transaction reads
+  // nothing; it is used because it fails right away when offline.
+  try {
+    await runTransaction(db, async (transaction) => {
+      transaction.update(doc(db, FAMILIES_COLLECTION, familyId), {
+        [`members.${user.uid}`]: { ...newMemberEntry(user), inviteCode: code },
         updatedAt: serverTimestamp(),
       });
-    }
-
-    // Persist familyId on the user doc — runs for both fresh joins and
-    // already-member rehydration so that sign-in can restore familyId
-    // even after local AsyncStorage was cleared.
-    transaction.set(doc(db, 'users', user.uid), { familyId }, { merge: true });
-  }).catch((err) => {
-    // Re-throw JoinFamilyError strings as-is; wrap anything else
-    if (typeof err === 'string') throw err;
-    const code = (err as { code?: string })?.code ?? '';
-    if (code === 'permission-denied') throw 'invalid-code' as JoinFamilyError;
-    throw 'network-error' as JoinFamilyError;
-  });
+      // Persist familyId on the user doc so that sign-in can restore it even
+      // after local AsyncStorage was cleared.
+      transaction.set(doc(db, 'users', user.uid), { familyId }, { merge: true });
+    });
+  } catch (err) {
+    if (errorCode(err) === 'not-found') return fail('invalid-code'); // family is gone
+    if (errorCode(err) !== 'permission-denied') return fail('network-error');
+    // The code exists, so it was refused for one of these two reasons
+    return fail(expiresAt.toDate() <= new Date() ? 'expired-code' : 'family-full');
+  }
 
   void logEvent('family_joined', { metadata: { familyId } });
   return familyId;
 }
 
 /**
- * Removes a user from a family.
+ * Finishes the user's exit from a family they are no longer a member of: takes
+ * their items out of it and clears the familyId saved on their user document.
+ *
+ * The saved familyId goes last. If this is interrupted, it stays behind and
+ * findFamilyId() finishes the job on the next launch.
+ */
+export async function detachFromFamily(userId: string, familyId: string): Promise<void> {
+  await unshareItemsFromFamily(userId, familyId);
+
+  const userRef = doc(db, 'users', userId);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userRef);
+    // They may have joined another family in the meantime
+    if (snap.data()?.familyId === familyId) {
+      transaction.update(userRef, { familyId: deleteField() });
+    }
+  });
+}
+
+/** How long leaving waits for the items to be taken out before moving on. */
+const DETACH_TIMEOUT_MS = 10_000;
+
+/**
+ * Removes the current user from their family. Once they are out, their items are
+ * taken out too (unless keepItemsShared — for when they are about to be deleted).
+ * If this throws, nothing changed: the user is still a member and still shares.
+ *
  * If the leaving user is admin and others remain, auto-transfers to first member.
  * If no members remain after leaving, the family document is deleted.
- * Note: caller is responsible for migrating credits (migrateCreditsFromFamily).
  */
-export async function leaveFamily(familyId: string, userId: string): Promise<void> {
+export async function leaveFamily(
+  familyId: string,
+  userId: string,
+  { keepItemsShared = false }: { keepItemsShared?: boolean } = {},
+): Promise<void> {
   const familyRef = doc(db, FAMILIES_COLLECTION, familyId);
-  const userRef = doc(db, 'users', userId);
 
   await runTransaction(db, async (transaction) => {
-    const snap = await transaction.get(familyRef);
-    if (!snap.exists()) {
-      // Family doc gone but the user doc may still carry a stale pointer — clear it.
-      transaction.set(userRef, { familyId: deleteField() }, { merge: true });
-      return;
-    }
+    const snap = await transaction.get(familyRef).catch((err) => {
+      if (errorCode(err) === 'permission-denied') return null; // not a member any more
+      throw err;
+    });
+    const data = snap?.data();
+    if (!data) return;
 
-    const data = snap.data();
+    const isAdmin = data.adminId === userId;
+    // A leaving admin cancels the live invite, which only an admin can do
+    const invite = isAdmin ? await getCurrentInvite(transaction, familyId, data.inviteCode) : null;
+    if (invite) transaction.delete(invite);
+
     const remainingMembers = Object.keys(data.members ?? {}).filter((uid) => uid !== userId);
-
     if (remainingMembers.length === 0) {
       transaction.delete(familyRef);
-    } else {
-      const updates: Record<string, unknown> = {
-        [`members.${userId}`]: deleteField(),
-        updatedAt: serverTimestamp(),
-      };
-      // If admin is leaving, auto-transfer to first remaining member
-      if (data.adminId === userId) {
-        updates.adminId = remainingMembers[0];
-      }
-      transaction.update(familyRef, updates);
+      return;
     }
-
-    // Clear familyId pointer on the leaving user's doc so a future sign-in
-    // doesn't rehydrate them into a family they no longer belong to.
-    transaction.set(userRef, { familyId: deleteField() }, { merge: true });
+    transaction.update(familyRef, {
+      [`members.${userId}`]: deleteField(),
+      // If admin is leaving, auto-transfer to first remaining member
+      ...(isAdmin ? { adminId: remainingMembers[0], ...noInvite() } : {}),
+      updatedAt: serverTimestamp(),
+    });
   });
 
   void logEvent('family_left', { metadata: { familyId } });
+
+  if (!keepItemsShared) {
+    await settleWithin(detachFromFamily(userId, familyId), DETACH_TIMEOUT_MS)
+      .catch(() => { /* finished on the next launch */ });
+  }
+}
+
+/** Family fields for "no live invite code"; the admin can generate a new one. */
+function noInvite() {
+  return { inviteCode: '', inviteCodeExpiresAt: Timestamp.now() };
 }
 
 /**
- * Admin removes a member from the family.
- * Caller is responsible for migrating that member's credits (migrateCreditsFromFamily).
+ * Admin removes a member from the family, and cancels the live invite code so
+ * they cannot use it to come back.
+ * Caller is responsible for taking that member's items out (unshareItemsFromFamily).
  */
 export async function removeMember(familyId: string, targetUid: string): Promise<void> {
   const familyRef = doc(db, FAMILIES_COLLECTION, familyId);
-  await updateDoc(familyRef, {
-    [`members.${targetUid}`]: deleteField(),
-    updatedAt: serverTimestamp(),
+  await runTransaction(db, async (transaction) => {
+    const family = await transaction.get(familyRef);
+    const invite = await getCurrentInvite(transaction, familyId, family.data()?.inviteCode);
+    if (invite) transaction.delete(invite);
+    transaction.update(familyRef, {
+      [`members.${targetUid}`]: deleteField(),
+      ...noInvite(),
+      updatedAt: serverTimestamp(),
+    });
   });
+}
+
+/**
+ * Looks up the family a user belongs to, when this device does not know it.
+ * Returns null if they are in none. Throws if that could not be determined.
+ *
+ * Resolution order:
+ *   1. users/{uid}.familyId  — primary mirror, written by createFamily /
+ *      joinFamily and self-healed by subscribeToFamily.
+ *   2. families where adminId == uid  — recovers admins whose family was
+ *      created before the mirror existed (they can never get the mirror
+ *      written by another path because nobody else can write their user doc).
+ *   3. families where members.{uid}.joinedAt is set  — recovers regular
+ *      members in the same situation. Uses Firestore's automatic single-field
+ *      indexing on map subfields.
+ *
+ * 2 and 3 also write the result back to users/{uid}.familyId so subsequent
+ * sign-ins take the cheap path 1.
+ */
+export async function findFamilyId(userId: string): Promise<string | null> {
+  const userRef = doc(db, 'users', userId);
+
+  const mirroredId = (await getDoc(userRef)).data()?.familyId as string | undefined;
+  if (mirroredId) {
+    const family = await getDoc(doc(db, FAMILIES_COLLECTION, mirroredId)).catch((err) => {
+      if (errorCode(err) === 'permission-denied') return null; // not a member
+      throw err;
+    });
+    if (userId in (family?.data()?.members ?? {})) return mirroredId;
+
+    // Removed while the app was closed, or an earlier exit was interrupted
+    await detachFromFamily(userId, mirroredId);
+  }
+
+  const families = collection(db, FAMILIES_COLLECTION);
+  const lookups = [
+    query(families, where('adminId', '==', userId), limit(1)),
+    query(families, where(`members.${userId}.joinedAt`, '!=', null), limit(1)),
+  ];
+  for (const lookup of lookups) {
+    const docs = await getDocs(lookup).then((snap) => snap.docs, (err) => {
+      if (errorCode(err) === 'permission-denied') return []; // nothing we may see
+      throw err;
+    });
+    if (docs.length > 0) {
+      const familyId = docs[0].id;
+      await setDoc(userRef, { familyId }, { merge: true }).catch(() => { /* silent */ });
+      return familyId;
+    }
+  }
+  return null;
 }
 
 /**

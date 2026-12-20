@@ -72,11 +72,16 @@ export async function refreshPush(userId: string, language: string, settings: Re
   if (subscription) await save(subscription, userId, language, settings);
 }
 
-/** Call before sign-out, while the rules still allow deleting the document. */
+/**
+ * Call before sign-out, while the rules still allow deleting the document.
+ * Unsubscribing comes first: it works offline, and the server job drops an
+ * address that no longer answers.
+ */
 export async function disablePush(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   const subscription = await currentSubscription();
   if (!subscription) return;
-  await deleteDoc(await docFor(subscription)).catch(() => {});
+  const saved = await docFor(subscription);
   await subscription.unsubscribe();
+  await deleteDoc(saved).catch(() => {});
 }

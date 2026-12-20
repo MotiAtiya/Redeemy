@@ -23,9 +23,9 @@ import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useFamilyStore } from '@/stores/familyStore';
-import { deleteAllUserData, clearAllLocalStores } from '@/lib/userDataCleanup';
+import { deleteAllUserData, removeUserItemsFromStores } from '@/lib/userDataCleanup';
 import { cancelAllNotifications } from '@/lib/notifications';
-import { leaveFamily } from '@/lib/firestoreFamilies';
+import { findFamilyId, leaveFamily } from '@/lib/firestoreFamilies';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { AppColors } from '@/constants/colors';
 
@@ -199,20 +199,34 @@ export default function AccountScreen() {
     try {
       // Step 1: Reauthenticate FIRST — throws immediately if password is wrong.
       // No data is touched until this succeeds.
-      await reauthenticateForDeletion(password);
-
-      // Step 2: Delete all user data only after successful authentication.
-      const familyId = useSettingsStore.getState().familyId;
-      if (familyId) {
-        await leaveFamily(familyId, uid).catch(() => { /* silent */ });
+      const confirmed = await reauthenticateForDeletion(password);
+      if (!confirmed) {
+        setDeletingAccount(false);
+        return; // cancelled
       }
+
+      // Step 2: Leave the family. Stop if that fails: going on would leave a
+      // member, or even an admin, who no longer exists.
+      try {
+        const familyId = useSettingsStore.getState().familyId ?? (await findFamilyId(uid));
+        if (familyId) {
+          await leaveFamily(familyId, uid, { keepItemsShared: true });
+          useFamilyStore.getState().setFamily(null);
+          useSettingsStore.getState().setFamilyId(null);
+        }
+      } catch {
+        setDeletingAccount(false);
+        setShowDeleteAccountSheet(false);
+        Alert.alert(t('common.error'), t('account.deleteAccount.leaveFamilyFailed'));
+        return;
+      }
+
+      // Step 3: Delete all user data.
       await deleteAllUserData(uid);
 
-      // Step 3: Delete Firebase Auth user + Firestore user doc.
+      // Step 4: Delete Firebase Auth user + Firestore user doc. That signs the
+      // user out, and useAuthState then clears all local stores.
       await deleteAccount();
-
-      // Step 4: Clear all local stores.
-      clearAllLocalStores();
     } catch (err: any) {
       setDeletingAccount(false);
       const code = err?.code ?? '';
@@ -237,7 +251,7 @@ export default function AccountScreen() {
           try {
             await cancelAllNotifications();
             await deleteAllUserData(currentUser.uid);
-            clearAllLocalStores();
+            removeUserItemsFromStores(currentUser.uid);
             setDeletingData(false);
             Alert.alert(t('more.deleteData.successTitle'), t('more.deleteData.successMessage'));
           } catch {
@@ -285,7 +299,7 @@ export default function AccountScreen() {
         onPress: async () => {
           setSigningOut(true);
           try {
-            clearAllLocalStores();
+            // useAuthState clears the local stores once this succeeded
             await signOut();
           } catch {
             setSigningOut(false);

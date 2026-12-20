@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { joinFamily, type JoinFamilyError } from '@/lib/firestoreFamilies';
+import { INVITE_CODE_LENGTH, formatInviteCode, normalizeInviteCode } from '@/lib/inviteCode';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -63,10 +64,10 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       borderRadius: 12,
       paddingHorizontal: 20,
       paddingVertical: 18,
-      fontSize: 28,
+      fontSize: 22,
       fontWeight: '700',
       color: colors.textPrimary,
-      letterSpacing: 8,
+      letterSpacing: 4,
       writingDirection: 'ltr',
       textAlign: 'center',
       borderWidth: 1,
@@ -124,22 +125,20 @@ export default function JoinFamilyScreen() {
   const inputRef = useRef<TextInput>(null);
 
   function handleChangeCode(text: string) {
-    const clean = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    setCode(clean);
+    setCode(normalizeInviteCode(text));
     if (error) setError(null);
   }
 
   async function handleJoin() {
-    const trimmed = code.trim();
-    if (trimmed.length !== 6 || !currentUser) return;
+    if (code.length !== INVITE_CODE_LENGTH || !currentUser) return;
 
     setIsLoading(true);
     setError(null);
 
     try {
-      const familyId = await joinFamily(trimmed, currentUser);
+      const familyId = await joinFamily(code, currentUser);
       // Persist familyId immediately — this triggers useFamilyListener and
-      // re-subscription of all listeners. The idempotent migration in _layout.tsx
+      // re-subscription of all listeners. The idempotent useFamilyMigration
       // then assigns familyId/createdBy to all of this user's items.
       setFamilyId(familyId);
       router.replace('/(tabs)');
@@ -150,7 +149,7 @@ export default function JoinFamilyScreen() {
     }
   }
 
-  const canJoin = code.length === 6 && !isLoading;
+  const canJoin = code.length === INVITE_CODE_LENGTH && !isLoading;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -183,11 +182,10 @@ export default function JoinFamilyScreen() {
           <TextInput
             ref={inputRef}
             style={[styles.codeInput, error ? styles.codeInputError : null]}
-            value={code}
+            value={formatInviteCode(code)}
             onChangeText={handleChangeCode}
-            placeholder="ABC123"
+            placeholder="ABCDE-FGH23"
             placeholderTextColor={colors.textTertiary}
-            maxLength={6}
             autoCapitalize="characters"
             autoCorrect={false}
             returnKeyType="done"

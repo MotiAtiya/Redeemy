@@ -38,11 +38,8 @@ import {
   renameFamily,
   transferAdmin,
 } from '@/lib/firestoreFamilies';
-import { migrateCreditsFromFamily } from '@/lib/firestoreCredits';
-import { migrateSubscriptionsFromFamily } from '@/lib/firestoreSubscriptions';
-import { migrateWarrantiesFromFamily } from '@/lib/firestoreWarranties';
-import { migrateOccasionsFromFamily } from '@/lib/firestoreOccasions';
-import { migrateDocumentsFromFamily } from '@/lib/firestoreDocuments';
+import { unshareItemsFromFamily } from '@/lib/familyItems';
+import { formatInviteCode } from '@/lib/inviteCode';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { FamilyRole, type FamilyMember } from '@/types/familyTypes';
 import type { AppColors } from '@/constants/colors';
@@ -95,10 +92,10 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
       marginBottom: 8,
     },
     inviteCode: {
-      fontSize: 28,
+      fontSize: 22,
       fontWeight: '700',
       color: colors.textPrimary,
-      letterSpacing: 4,
+      letterSpacing: 3,
       writingDirection: 'ltr',
       textAlign: 'center',
     },
@@ -299,13 +296,13 @@ export default function FamilyManageScreen() {
     if (!family || secondsLeft <= 0) return;
     if (clipboardModule) {
       try {
-        await clipboardModule.setStringAsync(family.inviteCode);
+        await clipboardModule.setStringAsync(formatInviteCode(family.inviteCode));
         showToast(t('toasts.inviteCopied'));
         return;
       } catch {}
     }
     // Fallback: show the code in a toast so the user can read it
-    showToast(family.inviteCode, 'info');
+    showToast(formatInviteCode(family.inviteCode), 'info');
   }
 
   async function handleRegenerate() {
@@ -390,13 +387,7 @@ export default function FamilyManageScreen() {
           onPress: async () => {
             setRemovingUid(member.userId);
             try {
-              await Promise.all([
-                migrateCreditsFromFamily(member.userId, family.id),
-                migrateSubscriptionsFromFamily(member.userId, family.id),
-                migrateWarrantiesFromFamily(member.userId, family.id),
-                migrateOccasionsFromFamily(member.userId, family.id),
-                migrateDocumentsFromFamily(member.userId, family.id),
-              ]);
+              await unshareItemsFromFamily(member.userId, family.id);
               await removeMember(family.id, member.userId);
             } catch {
               Alert.alert(t('common.error'), t('family.errors.removeFailed'));
@@ -426,13 +417,6 @@ export default function FamilyManageScreen() {
           onPress: async () => {
             setIsLeaving(true);
             try {
-              await Promise.all([
-                migrateCreditsFromFamily(currentUser.uid),
-                migrateSubscriptionsFromFamily(currentUser.uid),
-                migrateWarrantiesFromFamily(currentUser.uid),
-                migrateOccasionsFromFamily(currentUser.uid),
-                migrateDocumentsFromFamily(currentUser.uid),
-              ]);
               await leaveFamily(family.id, currentUser.uid);
               useFamilyStore.getState().setFamily(null);
               setFamilyId(null);
@@ -503,7 +487,7 @@ export default function FamilyManageScreen() {
                 /* Active: show code + countdown + actions */
                 <>
                   <View style={styles.inviteCodeRow}>
-                    <Text style={styles.inviteCode}>{family.inviteCode}</Text>
+                    <Text style={styles.inviteCode}>{formatInviteCode(family.inviteCode)}</Text>
                     <TouchableOpacity style={styles.copyButton} onPress={handleCopyCode}>
                       <Ionicons name="copy-outline" size={20} color={colors.primary} />
                     </TouchableOpacity>

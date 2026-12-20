@@ -131,4 +131,5 @@ src/
 
 ```bash
 npm test
+npm run test:rules   # security rules, on the local Firebase emulator (needs the Firebase CLI and Java)
 ```

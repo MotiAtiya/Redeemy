@@ -7,6 +7,7 @@ import { useBadgeUpdater } from '@/hooks/useBadgeUpdater';
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor';
 import { useFamilyListener } from '@/hooks/useFamilyListener';
 import { useFamilyIdRehydrate } from '@/hooks/useFamilyIdRehydrate';
+import { useFamilyMigration } from '@/hooks/useFamilyMigration';
 import { useWarrantiesListener } from '@/hooks/useWarrantiesListener';
 import { useCreditsListener } from '@/hooks/useCreditsListener';
 import { useDocumentsListener } from '@/hooks/useDocumentsListener';
@@ -20,11 +21,6 @@ import { OfflineToast } from '@/components/redeemy/OfflineToast';
 import { Toast } from '@/components/redeemy/Toast';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { migrateCreditsToFamily } from '@/lib/firestoreCredits';
-import { migrateSubscriptionsToFamily } from '@/lib/firestoreSubscriptions';
-import { migrateWarrantiesToFamily } from '@/lib/firestoreWarranties';
-import { migrateOccasionsToFamily } from '@/lib/firestoreOccasions';
-import { migrateDocumentsToFamily } from '@/lib/firestoreDocuments';
 import { AuthStatus } from '@/types/userTypes';
 import { configureGoogleSignIn } from '@/lib/auth';
 import { logEvent } from '@/lib/eventLog';
@@ -49,21 +45,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useOccasionsListener(currentUser?.uid ?? null, familyId ?? null);
   useReminderSync();
   usePushSync();
-  // Family migration runs on every launch / familyId change. Each migrate*ToFamily
-  // function is idempotent — it skips docs already correctly tagged, so this is a
-  // no-op when nothing needs updating. This makes the system self-healing when
-  // schema fields are added (e.g. createdByName on documents).
-  useEffect(() => {
-    if (!familyId || !currentUser?.uid) return;
-    const displayName = currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member';
-    Promise.all([
-      migrateCreditsToFamily(currentUser.uid, familyId, displayName),
-      migrateSubscriptionsToFamily(currentUser.uid, familyId, displayName),
-      migrateWarrantiesToFamily(currentUser.uid, familyId, displayName),
-      migrateOccasionsToFamily(currentUser.uid, familyId, displayName),
-      migrateDocumentsToFamily(currentUser.uid, familyId, displayName),
-    ]).catch(() => { /* silent — will retry next launch */ });
-  }, [familyId, currentUser?.uid]);
+  useFamilyMigration();
 
   const router = useRouter();
   const segments = useSegments();
