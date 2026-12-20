@@ -38,7 +38,8 @@ export function resolveLanguage(pref: AppLanguage): 'en' | 'he' {
   if (pref === 'system') {
     try {
       const languageCode = getLocales()[0]?.languageCode ?? 'en';
-      return languageCode === 'he' ? 'he' : 'en';
+      // Some Android versions still report Hebrew by its old code, 'iw'.
+      return languageCode === 'he' || languageCode === 'iw' ? 'he' : 'en';
     } catch {
       return 'en';
     }

@@ -9,18 +9,17 @@ import { useSettingsStore, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
-import {
-  SubscriptionBillingCycle,
-  type Subscription,
-} from '@/types/subscriptionTypes';
+import type { Subscription } from '@/types/subscriptionTypes';
 import {
   daysUntilBilling,
   normalizeToMonthlyAgorot,
   getNextReminderInfo,
+  isSpecialPeriodActive,
+  isTrialSubscription,
   subscriptionNeedsRenewalConfirmation,
 } from '@/lib/subscriptionUtils';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { normalizeTimestampOrNow, splitDaysLeft } from "@/lib/dateUtils";
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -117,11 +116,8 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
   const daysUntilNextBilling = useMemo(() => daysUntilBilling(sub), [sub]);
   const reminderInfo = useMemo(() => getNextReminderInfo(sub), [sub]);
 
-  const specialPeriodActive = useMemo(() => {
-    if (!sub.trialEndsDate) return false;
-    const d = normalizeTimestampOrNow(sub.trialEndsDate);
-    return d.getTime() > Date.now();
-  }, [sub.trialEndsDate]);
+  const specialPeriodActive = useMemo(() => isSpecialPeriodActive(sub), [sub]);
+  const isOnTrial = specialPeriodActive && isTrialSubscription(sub);
 
   const { urgencyText, urgencyBg } = useMemo(() => {
     if (reminderInfo.days < 7)
@@ -135,18 +131,11 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
     const { days, type } = reminderInfo;
     const time = (() => {
       if (days === 0) return t('subscriptionCard.badgeTimeToday');
-      if (days === 1) return t('subscriptionCard.badgeTimeOneDay');
-      if (days < 7) return t('subscriptionCard.badgeTimeDays', { days });
-      if (days < 30) {
-        const weeks = Math.ceil(days / 7);
-        return weeks === 1
-          ? t('subscriptionCard.badgeTimeOneWeek')
-          : t('subscriptionCard.badgeTimeWeeks', { weeks });
-      }
-      const months = Math.max(1, Math.round(days / 30.44));
-      return months === 1
-        ? t('subscriptionCard.badgeTimeOneMonth')
-        : t('subscriptionCard.badgeTimeMonths', { months });
+      if (days < 7) return t('subscriptionCard.badgeTimeDays', { count: days });
+      const { weeks, months } = splitDaysLeft(days);
+      return months === 0
+        ? t('subscriptionCard.badgeTimeWeeks', { count: weeks })
+        : t('subscriptionCard.badgeTimeMonths', { count: months });
     })();
     switch (type) {
       case 'trial':      return t('subscriptionCard.badgeTrialEnds', { time });
@@ -158,49 +147,27 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
   }, [reminderInfo, t]);
 
   const nextBillingLabel = useMemo(() => {
-    if (isHistorical) return null;
-    if (sub.isFree) return null;
-    const isTrialActive = (sub.isFreeTrial || sub.specialPeriodType === 'trial') && specialPeriodActive;
-    if (isTrialActive) return null;
+    // While waiting for "did you renew?" the billing date has passed or isn't known yet.
+    if (isHistorical || needsRenewalConfirmation || sub.isFree || isOnTrial) return null;
     const days = daysUntilNextBilling;
     if (days === 0) return t('subscriptionCard.renewsToday');
-    if (days === 1) return t('subscriptionCard.renewsTomorrow');
-    return t('subscriptionCard.renewsInDays', { days });
-  }, [sub, daysUntilNextBilling, specialPeriodActive, t, dateFormat, isHistorical]);
+    return t('subscriptionCard.renewsInDays', { count: days });
+  }, [sub, daysUntilNextBilling, isOnTrial, t, isHistorical, needsRenewalConfirmation]);
 
   const { amountLabel, periodLabel, amountStyle } = useMemo(() => {
     if (sub.isFree)
       return { amountLabel: t('subscriptionCard.free'), periodLabel: null, amountStyle: styles.amountNumberFree };
 
-    const isTrial = sub.isFreeTrial || sub.specialPeriodType === 'trial';
-
-    // Trial active → show "ניסיון"
-    if (isTrial && specialPeriodActive)
+    if (isOnTrial)
       return { amountLabel: t('subscriptionCard.trial'), periodLabel: null, amountStyle: styles.amountNumberTrial };
 
-    // Discounted period active → show discounted price in amber
-    if (sub.specialPeriodType === 'discounted' && sub.specialPeriodPriceAgorot && specialPeriodActive) {
-      const discountedMonthly = sub.billingCycle === SubscriptionBillingCycle.ANNUAL
-        ? Math.round(sub.specialPeriodPriceAgorot / 12)
-        : sub.specialPeriodPriceAgorot;
-      return {
-        amountLabel: formatCurrencyCompact(discountedMonthly, currencySymbol),
-        periodLabel: t('subscriptionCard.perMonth'),
-        amountStyle: styles.amountNumberTrial,
-      };
-    }
-
-    // Regular price — for trial subs amountAgorot=0, use priceAfterTrialAgorot
-    const regularAgorot = isTrial ? (sub.priceAfterTrialAgorot ?? 0) : sub.amountAgorot;
-    const monthly = sub.billingCycle === SubscriptionBillingCycle.ANNUAL
-      ? Math.round(regularAgorot / 12)
-      : regularAgorot;
+    const isDiscounted = specialPeriodActive && sub.specialPeriodType === 'discounted' && !!sub.specialPeriodPriceAgorot;
     return {
-      amountLabel: formatCurrencyCompact(monthly, currencySymbol),
+      amountLabel: formatCurrencyCompact(normalizeToMonthlyAgorot(sub), currencySymbol),
       periodLabel: t('subscriptionCard.perMonth'),
-      amountStyle: styles.amountNumber,
+      amountStyle: isDiscounted ? styles.amountNumberTrial : styles.amountNumber,
     };
-  }, [sub, t, currencySymbol, styles, specialPeriodActive]);
+  }, [sub, t, currencySymbol, styles, specialPeriodActive, isOnTrial]);
 
   return (
     <BaseCard onPress={onPress} dimmed={isHistorical} accessibilityLabel={sub.serviceName}>
