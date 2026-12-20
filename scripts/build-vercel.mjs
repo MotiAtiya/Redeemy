@@ -14,7 +14,8 @@ rmSync(path.join(root, '.vercel', 'output'), { recursive: true, force: true });
 mkdirSync(fn, { recursive: true });
 
 if (!process.argv.includes('--function-only')) {
-  execFileSync('npx', ['--no-install', 'expo', 'export', '--platform', 'web', '--output-dir', path.join(out, 'static')], { cwd: root, stdio: 'inherit' });
+  // --clear: Metro's cache keeps old environment values from app.config.ts
+  execFileSync('npx', ['--no-install', 'expo', 'export', '--platform', 'web', '--clear', '--output-dir', path.join(out, 'static')], { cwd: root, stdio: 'inherit' });
 }
 
 await build({
