@@ -13,6 +13,7 @@ import { DetailAddedFooter } from './DetailAddedFooter';
 import { DetailFooter, EndedNote } from './DetailFooter';
 import { DetailScreenHeader } from './DetailScreenHeader';
 import { ItemPhotos } from './ItemPhotos';
+import type { PhotoCaption } from './PhotoViewer';
 import { PrimaryButton } from './PrimaryButton';
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
   kind: ItemKind;
   item: { userId: string; createdAt: unknown; familyId?: string | null; createdBy?: string; createdByName?: string };
   images?: DocumentImage[];
+  /** What the photos are of, shown with them full screen. */
+  photoCaption?: PhotoCaption;
   onEdit: () => void;
   /** Set when the item is in the history: says how it ended, and brings it back. */
   ended?: { note: string; onRestore: () => void; restoring?: boolean } | null;
@@ -31,7 +34,7 @@ interface Props {
 }
 
 /** The frame of the five detail screens: header, menu, photos, content and footer. */
-export function DetailScreen({ feature, kind, item, images, onEdit, ended, deletion, footer, children }: Props) {
+export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit, ended, deletion, footer, children }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const canDelete = useCanDelete(item);
@@ -47,7 +50,7 @@ export function DetailScreen({ feature, kind, item, images, onEdit, ended, delet
         onMenu={() => setMenuOpen(true)}
       />
       <ScrollView style={styles.safe} contentContainerStyle={styles.content}>
-        <ItemPhotos images={images} filenamePrefix={`redeemy-${kind}`} />
+        <ItemPhotos images={images} filenamePrefix={`redeemy-${kind}`} caption={photoCaption} />
         {children}
         <DetailAddedFooter item={item} canDelete={canDelete} />
       </ScrollView>

@@ -1179,5 +1179,13 @@
     "turnOn": "Turn on",
     "howTo": "How to turn on",
     "turnedOn": "Reminders are on"
+  },
+  "photoViewer": {
+    "roleDescription": "zoomable photo",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "hint": "Pinch or double-tap to zoom",
+    "validUntil": "Valid until {{date}}",
+    "open": "open full screen"
   }
 }

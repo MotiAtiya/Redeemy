@@ -90,6 +90,11 @@ export default function CreditDetailScreen() {
         kind="credit"
         item={c}
         images={c.images}
+        photoCaption={{
+          title: c.storeName,
+          detail: [formatCurrency(c.amount, symbol), expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry')].join(' · '),
+          code: c.notes?.trim() || undefined,
+        }}
         onEdit={editForm}
         ended={isRedeemed || hasExpired
           ? {

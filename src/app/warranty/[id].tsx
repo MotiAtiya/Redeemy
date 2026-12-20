@@ -75,6 +75,11 @@ export default function WarrantyDetailScreen() {
       kind="warranty"
       item={w}
       images={w.images ?? (w.imageUrl ? [{ url: w.imageUrl, thumbnailUrl: w.thumbnailUrl ?? w.imageUrl }] : [])}
+      photoCaption={{
+        title: product || w.storeName,
+        detail: [product ? w.storeName : '', expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry')].filter(Boolean).join(' · '),
+        code: w.notes?.trim() || undefined,
+      }}
       onEdit={editForm}
       ended={isClosed || hasExpired
         ? {

@@ -1,103 +1,67 @@
-import { useRef, useState } from 'react';
-import {
-  View,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-  I18nManager,
-  Platform,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import type { DocumentImage } from '@/lib/imageUpload';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import type { AppColors } from '@/constants/colors';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { useContentWidth } from '@/hooks/useContentWidth';
+import type { DocumentImage } from '@/lib/imageUpload';
 
-const SIDE_MARGINS = 32;
-const IS_WEB = Platform.OS === 'web';
-
-interface ImageCarouselProps {
+interface Props {
   images: DocumentImage[];
-  /** Called with the tapped image index; use to open the fullscreen viewer. */
+  /** Opens the photo full screen. */
   onImagePress: (index: number) => void;
 }
 
-export function ImageCarousel({ images, onImagePress }: ImageCarouselProps) {
+/**
+ * The photos on a detail screen: one large photo, and under it the others as
+ * thumbnails. Swiping between photos is left to the full-screen viewer, where
+ * there is room for it.
+ */
+export function ImageCarousel({ images, onImagePress }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
-  const [activeIndex, setActiveIndex] = useState(0);
-  const isRTL = I18nManager.isRTL;
-  const imageWidth = useContentWidth() - SIDE_MARGINS;
-  const styles = makeStyles(colors, imageWidth);
-  const listRef = useRef<FlatList<DocumentImage>>(null);
-
-  function handleScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    const rawIdx = Math.round(e.nativeEvent.contentOffset.x / imageWidth);
-    if (IS_WEB) {
-      // Browsers count RTL scrolling from 0 down to negative numbers.
-      setActiveIndex(Math.min(images.length - 1, Math.abs(rawIdx)));
-    } else {
-      setActiveIndex(isRTL ? images.length - 1 - rawIdx : rawIdx);
-    }
-  }
-
-  // A mouse cannot swipe, so on web the dots are buttons.
-  function showImage(index: number) {
-    const offset = index * imageWidth;
-    listRef.current?.scrollToOffset({ offset: isRTL ? -offset : offset, animated: true });
-  }
-
-  const photoLabel = (index: number) => t('common.photoNumber', { number: index + 1, total: images.length });
+  const [shown, setShown] = useState(0);
+  const current = Math.min(shown, images.length - 1);
+  const label = (index: number) => t('common.photoNumber', { number: index + 1, total: images.length });
 
   return (
-    <View>
-      <View style={styles.carouselContainer}>
-        <FlatList
-          ref={listRef}
-          data={images}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(_, i) => String(i)}
-          // Browsers have no "momentum end" event.
-          {...(IS_WEB
-            ? { onScroll: handleScroll, scrollEventThrottle: 50 }
-            : { onMomentumScrollEnd: handleScroll })}
-          renderItem={({ item, index }) => (
-            <TouchableOpacity
-              onPress={() => onImagePress(index)}
-              activeOpacity={0.9}
+    <View style={styles.container}>
+      <Pressable
+        onPress={() => onImagePress(current)}
+        style={[styles.main, { backgroundColor: colors.separator }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${label(current)}, ${t('photoViewer.open')}`}
+      >
+        <Image
+          source={{ uri: images[current].url }}
+          placeholder={{ uri: images[current].thumbnailUrl }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={200}
+        />
+        {/* Says that the photo opens, and how many there are */}
+        <View style={styles.badge}>
+          <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
+          {images.length > 1 && <Text style={styles.badgeText}>{`${current + 1}/${images.length}`}</Text>}
+        </View>
+      </Pressable>
+      {images.length > 1 && (
+        <View style={styles.thumbs}>
+          {images.map((image, index) => (
+            <Pressable
+              key={image.url}
+              onPress={() => setShown(index)}
+              style={[styles.thumb, { borderColor: index === current ? colors.primary : 'transparent' }]}
               accessibilityRole="button"
-              accessibilityLabel={photoLabel(index)}
+              accessibilityLabel={label(index)}
+              aria-current={index === current}
             >
               <Image
-                source={{ uri: item.url }}
-                style={styles.image}
+                source={{ uri: image.thumbnailUrl || image.url }}
+                style={[styles.thumbImage, index !== current && styles.thumbOther]}
                 contentFit="cover"
-                placeholder={{ blurhash: 'L6PZfSi_.AyE_3t7t7R**0o#DgR4' }}
-                transition={300}
               />
-            </TouchableOpacity>
-          )}
-        />
-      </View>
-      {images.length > 1 && (
-        <View style={styles.dotRow}>
-          {images.map((_, i) => (
-            <TouchableOpacity
-              key={i}
-              style={IS_WEB && styles.dotButton}
-              onPress={() => showImage(i)}
-              disabled={!IS_WEB}
-              accessibilityRole={IS_WEB ? 'button' : 'none'}
-              accessibilityLabel={photoLabel(i)}
-              aria-current={i === activeIndex}
-            >
-              <View style={[styles.dot, i === activeIndex && styles.dotActive]} />
-            </TouchableOpacity>
+            </Pressable>
           ))}
         </View>
       )}
@@ -105,18 +69,24 @@ export function ImageCarousel({ images, onImagePress }: ImageCarouselProps) {
   );
 }
 
-function makeStyles(colors: AppColors, imageWidth: number) {
-  return StyleSheet.create({
-    carouselContainer: { borderRadius: 14, overflow: 'hidden' },
-    image: { width: imageWidth, height: 220, backgroundColor: colors.separator },
-    dotRow: { flexDirection: 'row', justifyContent: 'center', gap: IS_WEB ? 0 : 6, marginTop: IS_WEB ? 0 : 8 },
-    dotButton: { minWidth: 28, height: 36, alignItems: 'center', justifyContent: 'center' },
-    dot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: colors.border,
-    },
-    dotActive: { backgroundColor: colors.primary, width: 18 },
-  });
-}
+const styles = StyleSheet.create({
+  container: { gap: 8 },
+  main: { height: 220, borderRadius: 14, overflow: 'hidden' },
+  badge: {
+    position: 'absolute',
+    bottom: 10,
+    end: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  thumbs: { flexDirection: 'row', gap: 8 },
+  thumb: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', borderWidth: 2, padding: 2 },
+  thumbImage: { flex: 1, borderRadius: 8 },
+  thumbOther: { opacity: 0.6 },
+});

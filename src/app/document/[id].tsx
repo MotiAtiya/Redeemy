@@ -31,6 +31,11 @@ export default function DocumentDetailScreen() {
       kind="document"
       item={document}
       images={document.images}
+      photoCaption={{
+        title: `${typeLabel} · ${document.ownerName}`,
+        detail: expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry'),
+        code: document.notes?.trim() || undefined,
+      }}
       onEdit={() => router.push(`/add-document?documentId=${document.id}`)}
       deletion={{
         message: t('document.delete.message', { name: typeLabel }),
