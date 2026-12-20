@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { textStart } from '@/lib/textStart';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
@@ -32,7 +33,7 @@ export function DetailRow({ icon, label, value, showSeparator = false, multiline
               style={[
                 styles.value,
                 { color: colors.textPrimary },
-                multiline && styles.multiline,
+                multiline && textStart,
               ]}
             >
               {value}
@@ -54,6 +55,5 @@ const styles = StyleSheet.create({
   content: { flex: 1, gap: 2 },
   label: { fontSize: 12, fontWeight: '500', alignSelf: 'flex-start' },
   value: { fontSize: 15, alignSelf: 'flex-start' },
-  multiline: { textAlign: 'left' },
   separator: { height: 1, marginStart: 44 },
 });

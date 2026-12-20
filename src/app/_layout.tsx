@@ -13,6 +13,8 @@ import { useCreditsListener } from '@/hooks/useCreditsListener';
 import { useDocumentsListener } from '@/hooks/useDocumentsListener';
 import { useSubscriptionsListener } from '@/hooks/useSubscriptionsListener';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { AlertHost } from '@/components/redeemy/AlertHost';
+import { AppFrame } from '@/components/redeemy/AppFrame';
 import { OfflineToast } from '@/components/redeemy/OfflineToast';
 import { Toast } from '@/components/redeemy/Toast';
 import { useAuthStore } from '@/stores/authStore';
@@ -126,12 +128,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <View style={styles.flex}>
+    <AppFrame>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {children}
       <OfflineToast />
       <Toast />
-    </View>
+      <AlertHost />
+    </AppFrame>
   );
 }
 
@@ -223,6 +226,5 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

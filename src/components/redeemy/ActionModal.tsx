@@ -2,6 +2,7 @@ import { type ComponentProps, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { sheetWidth } from '@/constants/layout';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
@@ -51,7 +52,7 @@ export function ActionModal({ visible, onClose, actions, cancelLabel, onDismiss 
         activeOpacity={1}
         onPress={onClose}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+      <View style={[styles.sheet, sheetWidth, { backgroundColor: colors.surface }]}>
         <View style={[styles.handle, { backgroundColor: colors.separator }]} />
         {actions.map((action, idx) =>
           action ? (
