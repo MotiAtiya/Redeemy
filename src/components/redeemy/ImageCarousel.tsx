@@ -1,19 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   View,
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Dimensions,
   I18nManager,
+  Platform,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { DocumentImage } from '@/lib/imageUpload';
 import type { AppColors } from '@/constants/colors';
+import { useContentWidth } from '@/hooks/useContentWidth';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const IMAGE_WIDTH = SCREEN_WIDTH - 32;
+const SIDE_MARGINS = 32;
+const IS_WEB = Platform.OS === 'web';
 
 interface ImageCarouselProps {
   images: DocumentImage[];
@@ -34,7 +37,25 @@ export function ImageCarousel({
 }: ImageCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const isRTL = I18nManager.isRTL;
-  const styles = makeStyles(colors, imageHeight);
+  const imageWidth = useContentWidth() - SIDE_MARGINS;
+  const styles = makeStyles(colors, imageHeight, imageWidth);
+  const listRef = useRef<FlatList<DocumentImage>>(null);
+
+  function handleScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    const rawIdx = Math.round(e.nativeEvent.contentOffset.x / imageWidth);
+    if (IS_WEB) {
+      // Browsers count RTL scrolling from 0 down to negative numbers.
+      setActiveIndex(Math.min(images.length - 1, Math.abs(rawIdx)));
+    } else {
+      setActiveIndex(isRTL ? images.length - 1 - rawIdx : rawIdx);
+    }
+  }
+
+  // A mouse cannot swipe, so on web the dots are buttons.
+  function showImage(index: number) {
+    const offset = index * imageWidth;
+    listRef.current?.scrollToOffset({ offset: isRTL ? -offset : offset, animated: true });
+  }
 
   if (images.length === 0) {
     if (!emptyIcon) return null;
@@ -49,16 +70,16 @@ export function ImageCarousel({
     <View>
       <View style={styles.carouselContainer}>
         <FlatList
+          ref={listRef}
           data={images}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           keyExtractor={(_, i) => String(i)}
-          onMomentumScrollEnd={(e) => {
-            const rawIdx = Math.round(e.nativeEvent.contentOffset.x / IMAGE_WIDTH);
-            const idx = isRTL ? images.length - 1 - rawIdx : rawIdx;
-            setActiveIndex(idx);
-          }}
+          // Browsers have no "momentum end" event.
+          {...(IS_WEB
+            ? { onScroll: handleScroll, scrollEventThrottle: 50 }
+            : { onMomentumScrollEnd: handleScroll })}
           renderItem={({ item, index }) => (
             <TouchableOpacity
               onPress={() => onImagePress(index)}
@@ -78,7 +99,13 @@ export function ImageCarousel({
       {images.length > 1 && (
         <View style={styles.dotRow}>
           {images.map((_, i) => (
-            <View key={i} style={[styles.dot, i === activeIndex && styles.dotActive]} />
+            <TouchableOpacity
+              key={i}
+              style={[styles.dot, i === activeIndex && styles.dotActive]}
+              onPress={() => showImage(i)}
+              disabled={!IS_WEB}
+              hitSlop={8}
+            />
           ))}
         </View>
       )}
@@ -86,10 +113,10 @@ export function ImageCarousel({
   );
 }
 
-function makeStyles(colors: AppColors, imageHeight: number) {
+function makeStyles(colors: AppColors, imageHeight: number, imageWidth: number) {
   return StyleSheet.create({
     carouselContainer: { borderRadius: 14, overflow: 'hidden' },
-    image: { width: IMAGE_WIDTH, height: imageHeight, backgroundColor: colors.separator },
+    image: { width: imageWidth, height: imageHeight, backgroundColor: colors.separator },
     placeholder: {
       width: '100%',
       height: imageHeight,
@@ -99,7 +126,13 @@ function makeStyles(colors: AppColors, imageHeight: number) {
       alignItems: 'center',
     },
     dotRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
-    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.separator },
+    dot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      // On web the dots are buttons, so they must be easy to see.
+      backgroundColor: IS_WEB ? colors.textTertiary : colors.separator,
+    },
     dotActive: { backgroundColor: colors.primary, width: 18 },
   });
 }

@@ -1,6 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { Alert, Platform } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { CropModal } from '@/components/redeemy/CropModal';
-import { openCamera, openGallery, type PickedImage } from '@/lib/imageUpload';
+import { openCamera, openGallery, type PickedImage } from '@/lib/photoPicker';
 
 interface Options {
   /** Cap on how many photos the host screen accepts. */
@@ -27,7 +29,14 @@ interface PhotoPicker {
  */
 export function usePhotoPicker({ maxPhotos, currentCount, onAdd }: Options): PhotoPicker {
   const [cropImage, setCropImage] = useState<PickedImage | null>(null);
+  const { t } = useTranslation();
   const atLimit = currentCount >= maxPhotos;
+
+  // Native pickers report problems themselves. A browser can pick files it is
+  // unable to read (e.g. HEIC on Windows), which would otherwise look dead.
+  const reportFailure = useCallback(() => {
+    if (Platform.OS === 'web') Alert.alert(t('common.error'), t('image.openError'));
+  }, [t]);
 
   const fromCamera = useCallback(async () => {
     if (atLimit) return;
@@ -35,15 +44,20 @@ export function usePhotoPicker({ maxPhotos, currentCount, onAdd }: Options): Pho
       const picked = await openCamera();
       if (picked) setCropImage(picked);
     } catch {
-      // Camera unavailable (e.g. simulator) — silently skip.
+      // Camera unavailable (e.g. simulator) — silently skip on native.
+      reportFailure();
     }
-  }, [atLimit]);
+  }, [atLimit, reportFailure]);
 
   const fromGallery = useCallback(async () => {
     if (atLimit) return;
-    const picked = await openGallery();
-    if (picked) setCropImage(picked);
-  }, [atLimit]);
+    try {
+      const picked = await openGallery();
+      if (picked) setCropImage(picked);
+    } catch {
+      reportFailure();
+    }
+  }, [atLimit, reportFailure]);
 
   const handleCropDone = useCallback((uri: string) => {
     onAdd(uri);

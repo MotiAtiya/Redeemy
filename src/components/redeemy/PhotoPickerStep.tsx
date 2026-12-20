@@ -65,7 +65,7 @@ function makeStyles(colors: AppColors) {
     removePhotoBtn: {
       position: 'absolute',
       top: 4,
-      right: 4,
+      end: 4,
       backgroundColor: 'rgba(0,0,0,0.55)',
       borderRadius: 11,
       padding: 1,
