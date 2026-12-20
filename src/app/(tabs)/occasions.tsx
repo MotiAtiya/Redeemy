@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,11 +15,10 @@ import { OccasionCard } from '@/components/redeemy/OccasionCard';
 import { SearchBar } from '@/components/redeemy/SearchBar';
 import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useOccasionsStore } from '@/stores/occasionsStore';
-import { useAuthStore } from '@/stores/authStore';
-import { useSettingsStore } from '@/stores/settingsStore';
-import { subscribeToOccasions } from '@/lib/firestoreOccasions';
-import { daysUntilNextOccurrence } from '@/lib/hebrewDate';
+import { daysUntilOccasion } from '@/lib/hebrewDate';
+import { matchesSearch } from '@/lib/search';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useListFilter } from '@/hooks/useListFilter';
 import { type OccasionType } from '@/types/occasionTypes';
 import type { AppColors } from '@/constants/colors';
 import { normalizeTimestampOrNow } from "@/lib/dateUtils";
@@ -112,61 +111,40 @@ export default function OccasionsScreen() {
     { key: 'year',      label: t('occasions.sort.year')      },
   ];
 
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const familyId = useSettingsStore((s) => s.familyId);
   const occasions = useOccasionsStore((s) => s.occasions);
+  const isLoading = useOccasionsStore((s) => s.isLoading);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState<OccasionType | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('daysUntil');
   const [showSortMenu, setShowSortMenu] = useState(false);
-
-  useEffect(() => {
-    if (!currentUser) return;
-    const unsub = subscribeToOccasions(currentUser.uid, familyId);
-    return unsub;
-  }, [currentUser, familyId]);
 
   const availableTypes = useMemo(
     () => TYPE_FILTERS.filter((type) => occasions.some((o) => o.type === type)),
     [occasions]
   );
+  const [selectedType, toggleType] = useListFilter(availableTypes);
 
   const filteredOccasions = useMemo(() => {
-    let list = occasions;
+    const list = occasions.filter((o) =>
+      (!selectedType || o.type === selectedType) &&
+      matchesSearch(searchQuery, [o.name, o.nameNote, o.customLabel])
+    );
+    const daysUntil = new Map(list.map((o) => [o.id, daysUntilOccasion(o)]));
 
-    if (selectedType) {
-      list = list.filter((o) => o.type === selectedType);
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter((o) =>
-        o.name.toLowerCase().includes(q) ||
-        (o.nameNote ?? '').toLowerCase().includes(q) ||
-        (o.customLabel ?? '').toLowerCase().includes(q)
-      );
-    }
-
-    return [...list].sort((a, b) => {
-      const dateA = normalizeTimestampOrNow(a.eventDate);
-      const dateB = normalizeTimestampOrNow(b.eventDate);
-
+    return list.sort((a, b) => {
       if (sortKey === 'daysUntil') {
-        return (
-          daysUntilNextOccurrence(dateA, a.useHebrewDate, a.hebrewDay, a.hebrewMonth) -
-          daysUntilNextOccurrence(dateB, b.useHebrewDate, b.hebrewDay, b.hebrewMonth)
-        );
+        return daysUntil.get(a.id)! - daysUntil.get(b.id)!;
       }
       if (sortKey === 'name') {
         return a.name.localeCompare(b.name, 'he');
       }
       // year — oldest event first
-      return dateA.getFullYear() - dateB.getFullYear();
+      return normalizeTimestampOrNow(a.eventDate).getFullYear() - normalizeTimestampOrNow(b.eventDate).getFullYear();
     });
   }, [occasions, searchQuery, selectedType, sortKey]);
 
   function renderEmpty() {
+    if (isLoading) return null;
     if (occasions.length > 0) {
       return (
         <EmptyState
@@ -230,7 +208,7 @@ export default function OccasionsScreen() {
               <TouchableOpacity
                 key={type ?? 'all'}
                 style={[styles.filterChip, isActive && styles.filterChipActive]}
-                onPress={() => setSelectedType(isActive ? null : type)}
+                onPress={() => toggleType(type)}
               >
                 <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                   {type ? t(`occasions.types.${type}`) : t('occasions.filter.all')}

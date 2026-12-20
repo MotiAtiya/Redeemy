@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -17,22 +17,37 @@ import { CreditCard } from '@/components/redeemy/CreditCard';
 import { SearchBar } from '@/components/redeemy/SearchBar';
 import { WarrantyCard } from '@/components/redeemy/WarrantyCard';
 import { SubscriptionCard } from '@/components/redeemy/SubscriptionCard';
+import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { sortCreditsHistory, filterHistoryCredits, dateRangeStart, type HistorySortKey, type HistoryDateRange } from '@/lib/creditUtils';
 import { normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
+import { normalizeTimestampOrNow } from '@/lib/dateUtils';
+import { matchesSearch } from '@/lib/search';
+import { isWarrantyExpired, warrantyMatchesSearch } from '@/lib/warrantyUtils';
 import { CATEGORIES } from '@/constants/categories';
 import { CreditStatus } from '@/types/creditTypes';
-import { WarrantyStatus } from '@/types/warrantyTypes';
-import { SubscriptionStatus } from '@/types/subscriptionTypes';
+import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
+import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
 import type { AppColors } from '@/constants/colors';
 
 type SortKey = HistorySortKey;
 type DateRange = HistoryDateRange;
 
 type ItemType = 'all' | 'credits' | 'warranties' | 'subscriptions';
+
+/** When the item reached the history (newest first is the default order). */
+function getWarrantyEndDate(w: Warranty): Date {
+  const ended = w.status === WarrantyStatus.CLOSED ? w.closedAt : w.expirationDate;
+  return normalizeTimestampOrNow(ended ?? w.updatedAt ?? w.createdAt);
+}
+
+function getSubscriptionEndDate(s: Subscription): Date {
+  const ended = s.status === SubscriptionStatus.EXPIRED ? s.expiredAt : s.cancelledAt;
+  return normalizeTimestampOrNow(ended ?? s.updatedAt ?? s.createdAt);
+}
 
 interface FilterState {
   categories: string[];
@@ -83,15 +98,6 @@ function makeStyles(colors: AppColors) {
       alignSelf: 'flex-start',
     },
     scrollContent: { paddingBottom: 32 },
-    emptyState: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 40,
-      gap: 12,
-    },
-    emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-    emptySubtitle: { fontSize: 14, color: colors.textTertiary, textAlign: 'center', lineHeight: 20 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
     filterSheet: {
       backgroundColor: colors.surface,
@@ -150,7 +156,7 @@ export default function HistoryScreen() {
   const colors = useAppTheme();
   const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const credits = useCreditsStore((s) => s.credits);
   const warranties = useWarrantiesStore((s) => s.warranties);
   const subscriptions = useSubscriptionsStore((s) => s.subscriptions);
@@ -200,90 +206,52 @@ export default function HistoryScreen() {
     [credits, search, filters, sortKey]
   );
 
-  // Closed (redeemed) warranties
-  const closedWarranties = useMemo(() => {
-    return warranties
+  // Date range and category apply to every item type, like in filterHistoryCredits.
+  const matchesFilters = useCallback((endDate: Date, category: string | undefined) => {
+    const { dateRange, categories } = filters;
+    return endDate >= dateRangeStart(dateRange)
+      && (categories.length === 0 || (!!category && categories.includes(category)));
+  }, [filters]);
+
+  // Closed by the user, or expired (see isWarrantyExpired)
+  const { closedWarranties, expiredWarranties } = useMemo(() => {
+    const ended = warranties
       .filter((w) =>
-        w.status === WarrantyStatus.CLOSED
-        && (!search.trim() ||
-          w.storeName.toLowerCase().includes(search.toLowerCase()) ||
-          (w.productName ?? '').toLowerCase().includes(search.toLowerCase()))
+        (w.status === WarrantyStatus.CLOSED || isWarrantyExpired(w)) &&
+        matchesFilters(getWarrantyEndDate(w), w.category) &&
+        warrantyMatchesSearch(w, search, i18n.language)
       )
-      .sort((a, b) => {
-        const aDate = (a.closedAt ?? a.updatedAt ?? a.createdAt).getTime();
-        const bDate = (b.closedAt ?? b.updatedAt ?? b.createdAt).getTime();
-        return bDate - aDate;
-      });
-  }, [warranties, search]);
+      .sort((a, b) =>
+        // Warranties have no amount, so sorting by amount keeps the default order.
+        sortKey === 'storeName'
+          ? a.storeName.localeCompare(b.storeName)
+          : getWarrantyEndDate(b).getTime() - getWarrantyEndDate(a).getTime()
+      );
+    return {
+      closedWarranties: ended.filter((w) => w.status === WarrantyStatus.CLOSED),
+      expiredWarranties: ended.filter((w) => w.status !== WarrantyStatus.CLOSED),
+    };
+  }, [warranties, search, matchesFilters, sortKey, i18n.language]);
 
   // Subscriptions in a terminal state — CANCELLED (user cancelled) or
   // EXPIRED (user declined to renew a manual sub, Story 19.5).
-  const filteredSubscriptions = useMemo(() => {
-    const rangeStart = dateRangeStart(filters.dateRange);
-    const q = search.trim().toLowerCase();
-    const sortFn = (a: typeof subscriptions[number], b: typeof subscriptions[number]) => {
-      switch (sortKey) {
-        case 'storeName':
-          return a.serviceName.localeCompare(b.serviceName);
-        case 'amount':
-          return normalizeToMonthlyAgorot(b) - normalizeToMonthlyAgorot(a);
-        case 'redeemedAt':
-        default: {
-          const aT = (a.cancelledAt ?? a.expiredAt ?? a.updatedAt ?? a.createdAt).getTime();
-          const bT = (b.cancelledAt ?? b.expiredAt ?? b.updatedAt ?? b.createdAt).getTime();
-          return bT - aT;
-        }
-      }
-    };
-    const filterByDateAndQuery = (when: Date | undefined, name: string, notes?: string) => {
-      if (!when) return false;
-      if (when < rangeStart) return false;
-      if (q && !name.toLowerCase().includes(q) && !(notes ?? '').toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    };
-    const cancelled = subscriptions
+  const { cancelledSubscriptions, expiredSubscriptions } = useMemo(() => {
+    const ended = subscriptions
       .filter((s) =>
-        s.status === SubscriptionStatus.CANCELLED &&
-        filterByDateAndQuery(s.cancelledAt ?? s.updatedAt ?? s.createdAt, s.serviceName, s.notes)
+        s.status !== SubscriptionStatus.ACTIVE &&
+        matchesFilters(getSubscriptionEndDate(s), s.category) &&
+        matchesSearch(search, [s.serviceName, s.notes])
       )
-      .sort(sortFn);
-    const expired = subscriptions
-      .filter((s) =>
-        s.status === SubscriptionStatus.EXPIRED &&
-        filterByDateAndQuery(s.expiredAt ?? s.updatedAt ?? s.createdAt, s.serviceName, s.notes)
-      )
-      .sort(sortFn);
-    return { cancelled, expired };
-  }, [subscriptions, search, filters.dateRange, sortKey]);
-  const cancelledSubscriptions = filteredSubscriptions.cancelled;
-  const expiredSubscriptions = filteredSubscriptions.expired;
-
-  // Expired warranties — Story 19.4's auto-expire flips ACTIVE → EXPIRED on the
-  // listener tick. Older records on a pre-19.4 device may still be ACTIVE with
-  // an expirationDate in the past until that tick lands, so accept both.
-  const expiredWarranties = useMemo(() => {
-    const now = new Date();
-    return warranties
-      .filter((w) => {
-        const isExpired =
-          w.status === WarrantyStatus.EXPIRED ||
-          (w.status === WarrantyStatus.ACTIVE && w.expirationDate && w.expirationDate < now);
-        if (!isExpired) return false;
-        if (!search.trim()) return true;
-        const q = search.toLowerCase();
-        return (
-          w.storeName.toLowerCase().includes(q) ||
-          (w.productName ?? '').toLowerCase().includes(q)
-        );
-      })
       .sort((a, b) => {
-        const aDate = (a.expirationDate ?? a.updatedAt ?? a.createdAt).getTime();
-        const bDate = (b.expirationDate ?? b.updatedAt ?? b.createdAt).getTime();
-        return bDate - aDate;
+        if (sortKey === 'storeName') return a.serviceName.localeCompare(b.serviceName);
+        if (sortKey === 'amount') return normalizeToMonthlyAgorot(b) - normalizeToMonthlyAgorot(a);
+        return getSubscriptionEndDate(b).getTime() - getSubscriptionEndDate(a).getTime();
       });
-  }, [warranties, search]);
+    return {
+      cancelledSubscriptions: ended.filter((s) => s.status === SubscriptionStatus.CANCELLED),
+      expiredSubscriptions: ended.filter((s) => s.status === SubscriptionStatus.EXPIRED),
+    };
+  }, [subscriptions, search, matchesFilters, sortKey]);
 
   const activeFilterChips = useMemo(() => {
     const chips: { key: string; label: string }[] = [];
@@ -318,6 +286,7 @@ export default function HistoryScreen() {
   const showCredits       = filters.type !== 'warranties' && filters.type !== 'subscriptions';
   const showWarranties    = filters.type !== 'credits' && filters.type !== 'subscriptions';
   const showSubscriptions = filters.type !== 'credits' && filters.type !== 'warranties';
+  const hasActiveFilters = search.trim() !== '' || activeFilterChips.length > 0;
   const isEmpty =
     (showCredits ? redeemedCredits.length + expiredCredits.length : 0) === 0 &&
     (showWarranties ? closedWarranties.length + expiredWarranties.length : 0) === 0 &&
@@ -361,13 +330,15 @@ export default function HistoryScreen() {
       )}
 
       {isEmpty ? (
-        <View style={{ flex: 1 }}>
-          <View style={styles.emptyState}>
-            <Ionicons name="time-outline" size={56} color={colors.textTertiary} />
-            <Text style={styles.emptyTitle}>{t('history.empty.title')}</Text>
-            <Text style={styles.emptySubtitle}>{t('history.empty.subtitle')}</Text>
-          </View>
-        </View>
+        hasActiveFilters ? (
+          <EmptyState icon="search-outline" iconSize={48} title={t('history.noResults')} />
+        ) : (
+          <EmptyState
+            icon="time-outline"
+            title={t('history.empty.title')}
+            subtitle={t('history.empty.subtitle')}
+          />
+        )
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
           {showCredits && redeemedCredits.length > 0 && (

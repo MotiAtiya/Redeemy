@@ -16,13 +16,11 @@ import { SearchBar } from '@/components/redeemy/SearchBar';
 import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useListFilter } from '@/hooks/useListFilter';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
+import { getWarrantyDisplayName, isWarrantyExpired, warrantyMatchesSearch } from '@/lib/warrantyUtils';
 import type { AppColors } from '@/constants/colors';
-
-function warrantyProductDisplay(w: Warranty, language: string | undefined): string {
-  return getWarrantyProductLabel(w.productType, language) || w.productName || '';
-}
 
 type SortOption = 'expiry' | 'productName' | 'storeName' | 'recent';
 
@@ -107,7 +105,7 @@ function sortWarranties(warranties: Warranty[], sortOption: SortOption, language
         if (b.noExpiry) return -1;
         return (a.expirationDate!.getTime()) - (b.expirationDate!.getTime());
       case 'productName':
-        return warrantyProductDisplay(a, language).localeCompare(warrantyProductDisplay(b, language), collatorLocale);
+        return getWarrantyDisplayName(a, language).localeCompare(getWarrantyDisplayName(b, language), collatorLocale);
       case 'storeName':
         return a.storeName.localeCompare(b.storeName, collatorLocale);
       case 'recent':
@@ -122,12 +120,11 @@ export default function WarrantiesScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t, i18n } = useTranslation();
   const warranties = useWarrantiesStore((s) => s.warranties);
+  const isLoading = useWarrantiesStore((s) => s.isLoading);
 
   const [sortOption, setSortOption] = useState<SortOption>('expiry');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-
-  const [selectedProductType, setSelectedProductType] = useState<string | null>(null);
 
   const SORT_OPTIONS: { key: SortOption; label: string }[] = [
     { key: 'expiry',       label: t('warranties.sort.expiry')       },
@@ -137,10 +134,7 @@ export default function WarrantiesScreen() {
   ];
 
   const activeWarranties = useMemo(() =>
-    warranties.filter((w) =>
-      w.status === WarrantyStatus.ACTIVE &&
-      (w.noExpiry || !w.expirationDate || w.expirationDate > new Date())
-    ),
+    warranties.filter((w) => w.status === WarrantyStatus.ACTIVE && !isWarrantyExpired(w)),
   [warranties]);
 
   // Collect unique productType values present in active warranties (for filter chips)
@@ -148,27 +142,22 @@ export default function WarrantiesScreen() {
     () => [...new Set(activeWarranties.map((w) => w.productType).filter((p): p is string => !!p))],
     [activeWarranties]
   );
+  const [selectedProductType, toggleProductType] = useListFilter(availableProductTypes);
 
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return sortWarranties(
-      activeWarranties.filter((w) => {
-        if (selectedProductType && w.productType !== selectedProductType) return false;
-        if (!q) return true;
-        return (
-          w.storeName.toLowerCase().includes(q) ||
-          warrantyProductDisplay(w, i18n.language).toLowerCase().includes(q) ||
-          (w.brand ?? '').toLowerCase().includes(q) ||
-          (w.model ?? '').toLowerCase().includes(q) ||
-          (w.notes ?? '').toLowerCase().includes(q)
-        );
-      }),
+  const filtered = useMemo(
+    () => sortWarranties(
+      activeWarranties.filter((w) =>
+        (!selectedProductType || w.productType === selectedProductType) &&
+        warrantyMatchesSearch(w, searchQuery, i18n.language)
+      ),
       sortOption,
       i18n.language,
-    );
-  }, [activeWarranties, searchQuery, selectedProductType, sortOption, i18n.language]);
+    ),
+    [activeWarranties, searchQuery, selectedProductType, sortOption, i18n.language]
+  );
 
   function renderEmpty() {
+    if (isLoading) return null;
     if (activeWarranties.length > 0) {
       return (
         <EmptyState
@@ -235,7 +224,7 @@ export default function WarrantiesScreen() {
                 <TouchableOpacity
                   key={item ?? 'all'}
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => setSelectedProductType(isActive ? null : (item ?? null))}
+                  onPress={() => toggleProductType(item)}
                 >
                   <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                     {typeLabel}

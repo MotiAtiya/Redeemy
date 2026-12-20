@@ -1,4 +1,6 @@
 import { CreditStatus, type Credit } from '@/types/creditTypes';
+import { addMonths, startOfDay } from './dateUtils';
+import { matchesSearch } from './search';
 
 // ---------------------------------------------------------------------------
 // Sort
@@ -55,11 +57,8 @@ export function dateRangeStart(range: HistoryDateRange): Date {
   switch (range) {
     case 'thisMonth':
       return new Date(now.getFullYear(), now.getMonth(), 1);
-    case 'last3Months': {
-      const d = new Date(now);
-      d.setMonth(d.getMonth() - 3);
-      return d;
-    }
+    case 'last3Months':
+      return startOfDay(addMonths(now, -3));
     case 'thisYear':
       return new Date(now.getFullYear(), 0, 1);
     case 'allTime':
@@ -84,14 +83,7 @@ export function filterHistoryCredits(
     return new Date(date as Date) >= rangeStart;
   });
 
-  if (searchQuery.trim()) {
-    const q = searchQuery.toLowerCase();
-    result = result.filter(
-      (c) =>
-        c.storeName.toLowerCase().includes(q) ||
-        c.notes?.toLowerCase().includes(q)
-    );
-  }
+  result = result.filter((c) => matchesSearch(searchQuery, [c.storeName, c.notes]));
 
   if (selectedCategories.length > 0) {
     result = result.filter((c) => selectedCategories.includes(c.category));
@@ -107,14 +99,7 @@ export function filterActiveCredits(
 ): Credit[] {
   let result = credits.filter((c) => c.status === CreditStatus.ACTIVE);
 
-  if (searchQuery.trim()) {
-    const q = searchQuery.toLowerCase();
-    result = result.filter(
-      (c) =>
-        c.storeName.toLowerCase().includes(q) ||
-        c.notes?.toLowerCase().includes(q)
-    );
-  }
+  result = result.filter((c) => matchesSearch(searchQuery, [c.storeName, c.notes]));
 
   if (selectedCategory) {
     result = result.filter((c) => c.category === selectedCategory);

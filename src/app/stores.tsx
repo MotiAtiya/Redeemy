@@ -14,10 +14,11 @@ import { useTranslation } from 'react-i18next';
 import { SearchBar } from '@/components/redeemy/SearchBar';
 import { EmptyState } from '@/components/redeemy/EmptyState';
 import { useCreditsStore } from '@/stores/creditsStore';
-import { useSettingsStore, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
+import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { formatCurrency } from '@/lib/formatCurrency';
-import { CreditStatus } from '@/types/creditTypes';
+import { formatMultiCurrencyTotal, sumByCurrency } from '@/lib/formatCurrency';
+import { matchesSearch } from '@/lib/search';
+import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { CATEGORIES, DEFAULT_CATEGORY_ID } from '@/constants/categories';
 import { getCategoryForStore } from '@/data/israeliStores';
 import type { AppColors } from '@/constants/colors';
@@ -28,7 +29,8 @@ type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 interface StoreRow {
   storeName: string;
   activeCount: number;
-  totalAgot: number;
+  /** Amount per currency — different currencies are never added together. */
+  totals: Partial<Record<string, number>>;
   category: string;
 }
 
@@ -86,38 +88,33 @@ export default function StoresScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
   const credits = useCreditsStore((s) => s.credits);
-  const currencySymbol = CURRENCY_SYMBOLS[useSettingsStore((s) => s.currency)];
   const [search, setSearch] = useState('');
 
   const stores = useMemo<StoreRow[]>(() => {
-    const map = new Map<string, StoreRow>();
+    const byStore = new Map<string, Credit[]>();
     for (const credit of credits) {
       if (credit.status !== CreditStatus.ACTIVE) continue;
-      const existing = map.get(credit.storeName);
-      if (existing) {
-        existing.activeCount += 1;
-        existing.totalAgot += credit.amount;
-      } else {
-        const category =
-          credit.category && credit.category !== DEFAULT_CATEGORY_ID
-            ? credit.category
-            : getCategoryForStore(credit.storeName) ?? DEFAULT_CATEGORY_ID;
-        map.set(credit.storeName, {
-          storeName: credit.storeName,
-          activeCount: 1,
-          totalAgot: credit.amount,
-          category,
-        });
-      }
+      byStore.set(credit.storeName, [...(byStore.get(credit.storeName) ?? []), credit]);
     }
-    return [...map.values()].sort((a, b) => a.storeName.localeCompare(b.storeName));
+    return [...byStore]
+      .map(([storeName, storeCredits]) => {
+        const { category } = storeCredits[0];
+        return {
+          storeName,
+          activeCount: storeCredits.length,
+          totals: sumByCurrency(storeCredits),
+          category: category && category !== DEFAULT_CATEGORY_ID
+            ? category
+            : getCategoryForStore(storeName) ?? DEFAULT_CATEGORY_ID,
+        };
+      })
+      .sort((a, b) => a.storeName.localeCompare(b.storeName));
   }, [credits]);
 
-  const filtered = useMemo(() => {
-    if (!search.trim()) return stores;
-    const q = search.toLowerCase();
-    return stores.filter((s) => s.storeName.toLowerCase().includes(q));
-  }, [stores, search]);
+  const filtered = useMemo(
+    () => stores.filter((s) => matchesSearch(search, [s.storeName])),
+    [stores, search]
+  );
 
   function renderEmpty() {
     if (stores.length > 0) {
@@ -154,26 +151,28 @@ export default function StoresScreen() {
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.storeName}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.row}
-            onPress={() => router.push({ pathname: '/store/[name]', params: { name: item.storeName } })}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.storeName}, ${item.activeCount} credits, ${formatCurrency(item.totalAgot, currencySymbol)}`}
-          >
-            <View style={styles.rowIcon}>
-              <Ionicons name={getIconForCategory(item.category)} size={20} color={colors.primary} />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowName} numberOfLines={1}>{item.storeName}</Text>
-              <Text style={styles.rowMeta}>
-                {t('stores.activeCredits', { count: item.activeCount })}
-              </Text>
-            </View>
-            <Text style={styles.rowAmount}>{formatCurrency(item.totalAgot, currencySymbol)}</Text>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
-          </TouchableOpacity>
-        )}
+        renderItem={({ item }) => {
+          const total = formatMultiCurrencyTotal(item.totals, CURRENCY_SYMBOLS);
+          const countLabel = t('stores.activeCredits', { count: item.activeCount });
+          return (
+            <TouchableOpacity
+              style={styles.row}
+              onPress={() => router.push({ pathname: '/store/[name]', params: { name: item.storeName } })}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.storeName}, ${countLabel}, ${total}`}
+            >
+              <View style={styles.rowIcon}>
+                <Ionicons name={getIconForCategory(item.category)} size={20} color={colors.primary} />
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowName} numberOfLines={1}>{item.storeName}</Text>
+                <Text style={styles.rowMeta}>{countLabel}</Text>
+              </View>
+              <Text style={styles.rowAmount}>{total}</Text>
+              <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.textTertiary} />
+            </TouchableOpacity>
+          );
+        }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[styles.listContent, filtered.length === 0 && styles.listContentEmpty]}
