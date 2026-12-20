@@ -44,6 +44,21 @@ describe('documentNeedsRenewal', () => {
   });
 });
 
+describe('documentNeedsRenewal — by calendar day', () => {
+  const expirationDate = new Date(2026, 5, 10, 8, 0);
+  afterEach(() => jest.useRealTimers());
+
+  it('is valid through the whole expiry day', () => {
+    jest.useFakeTimers({ now: new Date(2026, 5, 10, 23, 59) });
+    expect(documentNeedsRenewal(makeDoc({ expirationDate }))).toBe(false);
+  });
+
+  it('needs renewal from the next midnight', () => {
+    jest.useFakeTimers({ now: new Date(2026, 5, 11, 0, 0) });
+    expect(documentNeedsRenewal(makeDoc({ expirationDate }))).toBe(true);
+  });
+});
+
 describe('getDocumentExpirationDate', () => {
   it('returns a Date for any acceptable input form', () => {
     expect(getDocumentExpirationDate(makeDoc({ expirationDate: new Date('2030-01-01') }))).toBeInstanceOf(Date);
