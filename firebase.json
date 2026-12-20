@@ -5,5 +5,26 @@
   },
   "storage": {
     "rules": "firebase/storage.rules"
+  },
+  "emulators": {
+    "auth": {
+      "port": 29099
+    },
+    "firestore": {
+      "port": 28080,
+      "websocketPort": 29150
+    },
+    "storage": {
+      "port": 29199
+    },
+    "hub": {
+      "port": 24400
+    },
+    "logging": {
+      "port": 24500
+    },
+    "ui": {
+      "enabled": false
+    }
   }
 }

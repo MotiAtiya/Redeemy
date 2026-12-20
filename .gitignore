@@ -59,3 +59,6 @@ expo-env.d.ts
 # Local-only — never commit these
 .claude/scheduled_tasks.lock
 REDEEMY_OVERVIEW.md
+
+# Firebase emulator logs
+*-debug.log

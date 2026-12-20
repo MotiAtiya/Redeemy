@@ -37,7 +37,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: {
     bundler: 'metro',
-    output: 'static',
+    output: 'single',
     favicon: './assets/images/favicon.png',
   },
   plugins: [
@@ -87,6 +87,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     firebaseStorageBucket: process.env.FIREBASE_STORAGE_BUCKET,
     firebaseMessagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
     firebaseAppId: process.env.FIREBASE_APP_ID,
+    firebaseEmulatorHost: process.env.FIREBASE_EMULATOR_HOST,
     googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID,
     eas: {
       projectId: process.env.EAS_PROJECT_ID ?? '1bba5598-7e1b-4a4c-b956-912de45854b6',

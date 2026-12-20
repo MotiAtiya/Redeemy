@@ -1,17 +1,17 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { initializeAuth, getAuth } from 'firebase/auth';
-import { getReactNativePersistence } from '@firebase/auth';
+import { initializeAuth, getAuth, connectAuthEmulator } from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
+  connectFirestoreEmulator,
   persistentLocalCache,
   persistentMultipleTabManager,
   memoryLocalCache,
 } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import { getStorage, connectStorageEmulator } from 'firebase/storage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { authDependencies } from './authPersistence';
 
 const {
   firebaseApiKey,
@@ -20,6 +20,7 @@ const {
   firebaseStorageBucket,
   firebaseMessagingSenderId,
   firebaseAppId,
+  firebaseEmulatorHost,
 } = Constants.expoConfig?.extra ?? {};
 
 const firebaseConfig = {
@@ -35,11 +36,9 @@ const firebaseConfig = {
 const isFirstInit = getApps().length === 0;
 const app = isFirstInit ? initializeApp(firebaseConfig) : getApp();
 
-// Auth — persist tokens across app restarts via AsyncStorage
+// Auth — session persistence is platform-specific (see authPersistence.ts / .web.ts)
 const auth = isFirstInit
-  ? initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
-    })
+  ? initializeAuth(app, authDependencies)
   : getAuth(app);
 
 // Firestore — persistent cache on web only; IndexedDB is not available on native
@@ -52,5 +51,14 @@ const db = isFirstInit
   : getFirestore(app);
 
 const storage = getStorage(app);
+
+// Local testing only: set FIREBASE_EMULATOR_HOST to use `firebase emulators:start`.
+// Ports must match the "emulators" section of firebase.json.
+if (isFirstInit && firebaseEmulatorHost) {
+  const host = firebaseEmulatorHost as string;
+  connectAuthEmulator(auth, `http://${host}:29099`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, 28080);
+  connectStorageEmulator(storage, host, 29199);
+}
 
 export { app, auth, db, storage };
