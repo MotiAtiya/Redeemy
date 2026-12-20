@@ -187,6 +187,7 @@
       "passwordRequired": "Password is required to delete your account",
       "wrongPassword": "Incorrect password",
       "error": "Could not delete account. Sign out and back in, then try again.",
+      "leaveFamilyFailed": "Couldn't leave your family, so nothing was deleted. Check your connection and try again.",
       "reauthTitle": "Confirm Deletion",
       "reauthMessage": "Your account and all data will be permanently deleted. Continue?"
     }
@@ -229,6 +230,7 @@
       "invalidCredential": "Incorrect email or password",
       "tooManyRequests": "Too many attempts. Please try again later",
       "networkError": "Network error. Check your connection",
+      "popupBlocked": "Your browser blocked the sign-in window. Allow pop-ups for this site and try again",
       "unexpected": "An unexpected error occurred. Please try again"
     },
     "strength": {
@@ -672,7 +674,7 @@
     },
     "join": {
       "title": "Join Family",
-      "subtitle": "Enter the 6-character invite code shared by your family admin.",
+      "subtitle": "Enter the 10-character invite code shared by your family admin.",
       "codeLabel": "INVITE CODE",
       "button": "Join",
       "errors": {
