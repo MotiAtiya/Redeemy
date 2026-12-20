@@ -1,190 +1,246 @@
 rules_version = '2';
 
+// Tests: firebase/tests/rules.test.mjs — run with `npm run test:rules`.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function familyPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
 
     // Helper: check if user is a member of a given family
     function isFamilyMember(familyId) {
       return familyId != null &&
-        exists(/databases/$(database)/documents/families/$(familyId)) &&
-        request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.members;
+        exists(familyPath(familyId)) &&
+        request.auth.uid in get(familyPath(familyId)).data.members;
     }
 
     // Helper: check if user is the admin of a given family
     function isFamilyAdmin(familyId) {
       return familyId != null &&
-        exists(/databases/$(database)/documents/families/$(familyId)) &&
-        get(/databases/$(database)/documents/families/$(familyId)).data.adminId == request.auth.uid;
+        exists(familyPath(familyId)) &&
+        get(familyPath(familyId)).data.adminId == request.auth.uid;
+    }
+
+    // -----------------------------------------------------------------------
+    // Items — the same rules for all five feature collections
+    // -----------------------------------------------------------------------
+
+    function oldFamilyId() {
+      return resource.data.get('familyId', null);
+    }
+
+    function newFamilyId() {
+      return request.resource.data.get('familyId', null);
+    }
+
+    // Keep the plain field access here (no .get()): Firestore must be able to
+    // match this condition against the familyId / userId list queries.
+    function canReadItem() {
+      return signedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isFamilyMember(resource.data.familyId)
+      );
+    }
+
+    // An item can only be put in a family its creator belongs to
+    function canCreateItem() {
+      return signedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.get('createdBy', request.auth.uid) == request.auth.uid &&
+        (newFamilyId() == null || isFamilyMember(newFamilyId()));
+    }
+
+    function canUpdateItem() {
+      return signedIn() &&
+        // Nobody can take over an item, not even a family member who edits it
+        request.resource.data.userId == resource.data.userId &&
+        (
+          request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null) ||
+          request.resource.data.get('createdBy', resource.data.userId) == resource.data.userId
+        ) &&
+        (
+          // Owner: edit, share with a family they are in, or stop sharing
+          (
+            request.auth.uid == resource.data.userId &&
+            (
+              newFamilyId() == null ||
+              newFamilyId() == oldFamilyId() ||
+              isFamilyMember(newFamilyId())
+            )
+          ) ||
+          // Family member: edit without moving the item.
+          // Family admin: may also take it out of the family (member removal).
+          (
+            isFamilyMember(oldFamilyId()) &&
+            (
+              newFamilyId() == oldFamilyId() ||
+              (newFamilyId() == null && isFamilyAdmin(oldFamilyId()))
+            )
+          )
+        );
+    }
+
+    // Only the item owner OR the family admin can delete
+    function canDeleteItem() {
+      return signedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isFamilyAdmin(oldFamilyId())
+      );
+    }
+
+    match /credits/{creditId} {
+      allow read: if canReadItem();
+      allow create: if canCreateItem();
+      allow update: if canUpdateItem();
+      allow delete: if canDeleteItem();
+    }
+
+    match /warranties/{warrantyId} {
+      allow read: if canReadItem();
+      allow create: if canCreateItem();
+      allow update: if canUpdateItem();
+      allow delete: if canDeleteItem();
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read: if canReadItem();
+      allow create: if canCreateItem();
+      allow update: if canUpdateItem();
+      allow delete: if canDeleteItem();
+    }
+
+    match /occasions/{occasionId} {
+      allow read: if canReadItem();
+      allow create: if canCreateItem();
+      allow update: if canUpdateItem();
+      allow delete: if canDeleteItem();
+    }
+
+    match /documents/{documentId} {
+      allow read: if canReadItem();
+      allow create: if canCreateItem();
+      allow update: if canUpdateItem();
+      allow delete: if canDeleteItem();
     }
 
     // Users — each user can only read/write their own profile
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // Credits — owner OR family member can read/write
-    match /credits/{creditId} {
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
-
-      allow update: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      // Only the credit owner OR the family admin can delete
-      allow delete: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyAdmin(resource.data.familyId)
-      );
-    }
-
-    // Warranties — owner OR family member can read/write
-    match /warranties/{warrantyId} {
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
-
-      allow update: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      // Only the warranty owner OR the family admin can delete
-      allow delete: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyAdmin(resource.data.familyId)
-      );
-    }
-
-    // Subscriptions — owner OR family member can read/write
-    match /subscriptions/{subscriptionId} {
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
-
-      allow update: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      // Only the subscription owner OR the family admin can delete
-      allow delete: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyAdmin(resource.data.familyId)
-      );
-    }
-
-    // Occasions — owner OR family member can read/write
-    match /occasions/{occasionId} {
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
-
-      allow update: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      // Only the occasion owner OR the family admin can delete
-      allow delete: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyAdmin(resource.data.familyId)
-      );
-    }
-
-    // Documents — owner OR family member can read/write
-    match /documents/{documentId} {
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
-
-      allow update: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyMember(resource.data.familyId)
-      );
-
-      // Only the document owner OR the family admin can delete
-      allow delete: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        isFamilyAdmin(resource.data.familyId)
-      );
+      allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
     // Events — write-only audit log consumed by the admin dashboard.
     // Clients can create their own events; reads/updates/deletes are
     // server-only via the Admin SDK.
     match /events/{eventId} {
-      allow create: if request.auth != null &&
+      allow create: if signedIn() &&
         request.resource.data.userId == request.auth.uid;
       allow read, update, delete: if false;
     }
 
-    // Families collection
+    // -----------------------------------------------------------------------
+    // Families
+    // -----------------------------------------------------------------------
+
     match /families/{familyId} {
-      // Any authenticated user can read to validate an invite code
-      allow read: if request.auth != null;
+      function membersChange() {
+        return request.resource.data.members.diff(resource.data.members);
+      }
 
-      // Only authenticated users can create (they must set themselves as admin)
-      allow create: if request.auth != null &&
-        request.resource.data.adminId == request.auth.uid;
+      function changedFields() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
 
-      // Update — three distinct cases:
-      allow update: if request.auth != null && (
+      // Joining means writing your own member entry with a live invite code in
+      // it. The code is a document id in /invites, so it has to be known.
+      function hasValidInvite() {
+        let code = request.resource.data.members[request.auth.uid].inviteCode;
+        let invite = get(/databases/$(database)/documents/invites/$(code)).data;
+        return invite.familyId == familyId && invite.expiresAt > request.time;
+      }
 
-        // Case 1: Admin can update any field
+      // Members only. A family that does not exist reads as "missing" instead of
+      // "denied", so the app can tell that its saved familyId is out of date.
+      allow get: if signedIn() && (
+        resource == null ||
+        request.auth.uid in resource.data.members
+      );
+
+      // Membership lookup after sign-in: "families I manage" and "families with
+      // a members.{myUid}.joinedAt". Both are empty for somebody with no family.
+      allow list: if signedIn() && (
         resource.data.adminId == request.auth.uid ||
+        resource.data.members[request.auth.uid].joinedAt != null
+      );
 
-        // Case 2: Non-admin current member can update (leave, etc.)
-        // but cannot change protected fields
+      // The creator starts as admin and only member
+      allow create: if signedIn() &&
+        request.resource.data.adminId == request.auth.uid &&
+        request.resource.data.members.keys().hasOnly([request.auth.uid]) &&
+        request.auth.uid in request.resource.data.members &&
+        request.resource.data.maxMembers is int &&
+        request.resource.data.maxMembers <= 6;
+
+      allow update: if signedIn() && (
+        // Case 1: Admin — manage the family and remove members. Cannot add
+        // people or rewrite their entries, and the admin must be a member.
         (
-          request.auth.uid in resource.data.members &&
-          resource.data.adminId != request.auth.uid &&
-          request.resource.data.adminId == resource.data.adminId &&
-          request.resource.data.name == resource.data.name &&
-          request.resource.data.maxMembers == resource.data.maxMembers &&
-          request.resource.data.inviteCode == resource.data.inviteCode &&
-          request.resource.data.inviteCodeExpiresAt == resource.data.inviteCodeExpiresAt
+          resource.data.adminId == request.auth.uid &&
+          changedFields().hasOnly([
+            'id', 'name', 'adminId', 'members',
+            'inviteCode', 'inviteCodeExpiresAt', 'updatedAt'
+          ]) &&
+          membersChange().addedKeys().size() == 0 &&
+          membersChange().changedKeys().hasOnly([request.auth.uid]) &&
+          request.resource.data.adminId in request.resource.data.members
         ) ||
 
-        // Case 3: Non-member joining with a valid, unexpired invite code
-        // Critical fields must be unchanged — the client cannot forge an extension
+        // Case 2: Other member — change or remove their own entry only
+        (
+          resource.data.adminId != request.auth.uid &&
+          request.auth.uid in resource.data.members &&
+          changedFields().hasOnly(['members', 'updatedAt']) &&
+          membersChange().affectedKeys().hasOnly([request.auth.uid])
+        ) ||
+
+        // Case 3: Not a member — add themselves, with a live invite code
         (
           !(request.auth.uid in resource.data.members) &&
-          resource.data.inviteCodeExpiresAt > request.time &&
-          resource.data.members.size() < resource.data.maxMembers &&
-          request.resource.data.adminId == resource.data.adminId &&
-          request.resource.data.name == resource.data.name &&
-          request.resource.data.maxMembers == resource.data.maxMembers &&
-          request.resource.data.inviteCode == resource.data.inviteCode &&
-          request.resource.data.inviteCodeExpiresAt == resource.data.inviteCodeExpiresAt
+          changedFields().hasOnly(['members', 'updatedAt']) &&
+          membersChange().affectedKeys().hasOnly([request.auth.uid]) &&
+          request.auth.uid in request.resource.data.members &&
+          resource.data.members.size() < resource.data.get('maxMembers', 6) &&
+          hasValidInvite()
         )
       );
 
       // Only admin can delete the family
-      allow delete: if request.auth != null &&
+      allow delete: if signedIn() &&
         request.auth.uid == resource.data.adminId;
+    }
+
+    // Invites — the document id IS the code. Reading one requires knowing it;
+    // the collection can never be listed.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      // getAfter: the first invite is written together with the new family
+      allow create: if signedIn() &&
+        code.matches('^[A-HJ-NP-Z2-9]{10}$') &&
+        request.resource.data.keys().hasOnly(['familyId', 'expiresAt']) &&
+        request.resource.data.familyId is string &&
+        request.resource.data.expiresAt is timestamp &&
+        request.resource.data.expiresAt < request.time + duration.value(1, 'd') &&
+        getAfter(familyPath(request.resource.data.familyId)).data.adminId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if signedIn() && isFamilyAdmin(resource.data.familyId);
     }
   }
 }

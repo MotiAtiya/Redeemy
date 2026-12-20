@@ -11,6 +11,7 @@
     "lint": "expo lint",
     "test": "jest --watchAll",
     "test:ci": "jest --ci --forceExit",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-redeemy \"node --test firebase/tests/rules.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "update": "eas update --branch production --non-interactive",
     "build:dev": "eas build --profile development --platform ios"
