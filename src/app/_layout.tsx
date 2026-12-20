@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, I18nManager, Platform } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as Notifications from 'expo-notifications';
 import { useAuthState } from '@/hooks/useAuthState';
 import { useBadgeUpdater } from '@/hooks/useBadgeUpdater';
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor';
@@ -12,6 +11,9 @@ import { useWarrantiesListener } from '@/hooks/useWarrantiesListener';
 import { useCreditsListener } from '@/hooks/useCreditsListener';
 import { useDocumentsListener } from '@/hooks/useDocumentsListener';
 import { useSubscriptionsListener } from '@/hooks/useSubscriptionsListener';
+import { useOccasionsListener } from '@/hooks/useOccasionsListener';
+import { useReminderSync } from '@/hooks/useReminderSync';
+import { useNotificationNavigation } from '@/hooks/useNotificationNavigation';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { OfflineToast } from '@/components/redeemy/OfflineToast';
 import { Toast } from '@/components/redeemy/Toast';
@@ -25,13 +27,10 @@ import { migrateDocumentsToFamily } from '@/lib/firestoreDocuments';
 import { AuthStatus } from '@/types/userTypes';
 import { configureGoogleSignIn } from '@/lib/auth';
 import { logEvent } from '@/lib/eventLog';
-import { registerNotificationCategories, getCreditIdFromNotification } from '@/lib/notifications';
-import { getSubscriptionIdFromNotification } from '@/lib/subscriptionNotifications';
 import { getSavedLanguage, resolveLanguage, initI18n, applyRTL, restartApp } from '@/lib/i18n';
 
 // One-time module-level setup
 configureGoogleSignIn();
-// registerNotificationCategories() is called after the user grants permission in onboarding
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   useAuthState();
@@ -46,6 +45,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useCreditsListener(currentUser?.uid ?? null, familyId ?? null);
   useDocumentsListener(currentUser?.uid ?? null, familyId ?? null);
   useSubscriptionsListener(currentUser?.uid ?? null, familyId ?? null);
+  useOccasionsListener(currentUser?.uid ?? null, familyId ?? null);
+  useReminderSync();
   // Family migration runs on every launch / familyId change. Each migrate*ToFamily
   // function is idempotent — it skips docs already correctly tagged, so this is a
   // no-op when nothing needs updating. This makes the system self-healing when
@@ -93,29 +94,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }, [authStatus, segments, router, hasOnboarded]);
 
-  useEffect(() => {
-    Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (!response) return;
-      if (authStatus !== AuthStatus.AUTHENTICATED) return;
-      const subscriptionId = getSubscriptionIdFromNotification(response);
-      if (subscriptionId) {
-        router.push(`/subscription/${subscriptionId}`);
-        return;
-      }
-      const creditId = getCreditIdFromNotification(response);
-      if (creditId) router.push(`/credit/${creditId}`);
-    });
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const subscriptionId = getSubscriptionIdFromNotification(response);
-      if (subscriptionId) {
-        router.push(`/subscription/${subscriptionId}`);
-        return;
-      }
-      const creditId = getCreditIdFromNotification(response);
-      if (creditId) router.push(`/credit/${creditId}`);
-    });
-    return () => sub.remove();
-  }, [authStatus, router]);
+  useNotificationNavigation(authStatus === AuthStatus.AUTHENTICATED);
 
   if (authStatus === AuthStatus.LOADING) {
     return (
@@ -139,14 +118,6 @@ export default function RootLayout() {
   const [i18nReady, setI18nReady] = useState(false);
   const setLanguage = useSettingsStore((s) => s.setLanguage);
   const colors = useAppTheme();
-
-  useEffect(() => {
-    // Register notification categories only if permission is already granted
-    // (avoids triggering the OS dialog prematurely on fresh installs)
-    Notifications.getPermissionsAsync().then(({ status }) => {
-      if (status === 'granted') registerNotificationCategories();
-    });
-  }, []);
 
   useEffect(() => {
     getSavedLanguage().then((pref) => {

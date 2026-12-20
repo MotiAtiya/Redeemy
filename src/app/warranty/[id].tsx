@@ -19,13 +19,12 @@ import { HeroCard } from '@/components/redeemy/HeroCard';
 import { HeroBadge } from '@/components/redeemy/HeroBadge';
 import { ImageCarousel } from '@/components/redeemy/ImageCarousel';
 import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
-import { NotFoundScreen } from '@/components/redeemy/NotFoundScreen';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { DetailRow } from '@/components/redeemy/DetailRow';
 import { ActionModal } from '@/components/redeemy/ActionModal';
 import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
 import { FullscreenImageViewer } from '@/components/redeemy/FullscreenImageViewer';
 import { deleteWarranty, updateWarranty } from '@/lib/firestoreWarranties';
-import { cancelCreditNotifications } from '@/lib/notifications';
 import { logEvent } from '@/lib/eventLog';
 import { formatDate } from '@/lib/formatDate';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
@@ -122,7 +121,7 @@ export default function WarrantyDetailScreen() {
   const productDisplay = useMemo(() => warranty ? getProductDisplay(warranty, i18n.language) : { type: '—' }, [warranty, i18n.language]);
 
   if (!warranty) {
-    return <NotFoundScreen message={t('warranty.notFound')} />;
+    return <MissingItem feature="warranties" message={t('warranty.notFound')} />;
   }
 
   async function handleMarkClosed() {
@@ -141,14 +140,13 @@ export default function WarrantyDetailScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              await cancelCreditNotifications(w.notificationId, w.expirationNotificationId);
               updateWarrantyInStore(w.id, { status: WarrantyStatus.CLOSED, closedAt: new Date() });
               await updateWarranty(w.id, { status: WarrantyStatus.CLOSED, closedAt: new Date() }, { silent: true });
               void logEvent('warranty_closed', { itemCategory: 'warranty', itemId: w.id });
               showToast(t('toasts.warrantyClosed'));
               router.back();
             } catch {
-              updateWarrantyInStore(w.id, { status: WarrantyStatus.ACTIVE, closedAt: undefined });
+              updateWarrantyInStore(w.id, { status: w.status, closedAt: w.closedAt });
               Alert.alert(t('common.error'), t('warranty.markClosed.error'));
             } finally {
               setLoading(false);
@@ -182,7 +180,6 @@ export default function WarrantyDetailScreen() {
             router.back();
             showToast(t('toasts.deleted.warranty'));
             try {
-              await cancelCreditNotifications(w.notificationId, w.expirationNotificationId);
               removeWarranty(w.id);
               await deleteWarranty(w.id);
             } catch {

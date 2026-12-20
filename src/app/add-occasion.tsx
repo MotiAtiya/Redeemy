@@ -21,7 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
 import { createOccasion, updateOccasion } from '@/lib/firestoreOccasions';
-import { scheduleOccasionNotifications, cancelOccasionNotifications } from '@/lib/occasionNotifications';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { toHebrewDate, formatHebrewDate } from '@/lib/hebrewDate';
 import { useAuthStore } from '@/stores/authStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
@@ -258,6 +258,15 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 // ---------------------------------------------------------------------------
 
 export default function AddOccasionScreen() {
+  const { t } = useTranslation();
+  const { occasionId } = useLocalSearchParams<{ occasionId?: string }>();
+  const ready = useOccasionsStore((s) => !occasionId || s.occasions.some((item) => item.id === occasionId));
+  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  if (!ready) return <MissingItem feature="occasions" message={t('occasion.notFound')} />;
+  return <AddOccasionForm />;
+}
+
+function AddOccasionForm() {
   const router = useRouter();
   const { occasionId } = useLocalSearchParams<{ occasionId?: string }>();
   const isEditing = !!occasionId;
@@ -355,6 +364,8 @@ export default function AddOccasionScreen() {
   // Can continue
   // ---------------------------------------------------------------------------
 
+  const formComplete = name.trim().length > 0 && (occasionType !== 'other' || customLabel.trim().length > 0);
+
   const canContinue = useMemo(() => {
     switch (currentStepId) {
       case 'type':
@@ -380,31 +391,33 @@ export default function AddOccasionScreen() {
       Alert.alert(t('offline.title'), t('offline.cannotSave'));
       return;
     }
+    if (!formComplete) {
+      Alert.alert(t('common.error'), t('common.missingDetails'));
+      return;
+    }
     setSaving(true);
 
     const displayName = currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member';
-    const data: Omit<Occasion, 'id' | 'createdAt' | 'updatedAt'> = {
-      userId: currentUser.uid,
+    // Cleared optional fields must be sent as undefined so an edit removes them.
+    const details = {
       type: occasionType,
       name: name.trim(),
       eventDate,
       afterSunset,
       useHebrewDate,
-      ...(occasionType === 'other' && customLabel.trim() ? { customLabel: customLabel.trim() } : {}),
-      ...(nameNote.trim() ? { nameNote: nameNote.trim() } : {}),
-      ...(hebrewDateDisplay ? { hebrewDateStr: hebrewDateDisplay } : {}),
-      ...(hebrewDate ? { hebrewDay: hebrewDate.getDate(), hebrewMonth: hebrewDate.getMonth() } : {}),
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
-      ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
+      customLabel: occasionType === 'other' ? customLabel.trim() || undefined : undefined,
+      nameNote: nameNote.trim() || undefined,
+      hebrewDateStr: hebrewDateDisplay || undefined,
+      hebrewDay: hebrewDate?.getDate(),
+      hebrewMonth: hebrewDate?.getMonth(),
+      notes: notes.trim() || undefined,
     };
 
     if (isEditing && existingOccasion) {
       try {
-        updateOccasionInStore(existingOccasion.id, data);
-        await cancelOccasionNotifications(existingOccasion.notificationIds);
-        const ids = await scheduleOccasionNotifications({ ...data, id: existingOccasion.id, createdAt: existingOccasion.createdAt, updatedAt: new Date() });
-        updateOccasionInStore(existingOccasion.id, { notificationIds: ids });
-        await updateOccasion(existingOccasion.id, { ...data, notificationIds: ids });
+        // Ownership fields are never part of an edit: the item stays its creator's.
+        updateOccasionInStore(existingOccasion.id, details);
+        await updateOccasion(existingOccasion.id, details);
         showToast(t('toasts.updated.occasion'));
         router.back();
       } catch (err) {
@@ -416,22 +429,23 @@ export default function AddOccasionScreen() {
       return;
     }
 
+    const data: Omit<Occasion, 'id' | 'createdAt' | 'updatedAt'> = {
+      userId: currentUser.uid,
+      ...details,
+      ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
+    };
+
     const tempId = `temp-${Date.now()}`;
     const optimistic: Occasion = {
       ...data,
       id: tempId,
-      notificationIds: [],
       createdAt: new Date(),
       updatedAt: new Date(),
     };
     addOccasionToStore(optimistic);
 
     try {
-      const newId = await createOccasion(data);
-      const fullOccasion: Occasion = { ...data, id: newId, notificationIds: [], createdAt: new Date(), updatedAt: new Date() };
-      const ids = await scheduleOccasionNotifications(fullOccasion);
-      // Post-create system fixup — already logged item_created from createOccasion.
-      if (ids.length) await updateOccasion(newId, { notificationIds: ids }, { silent: true });
+      await createOccasion(data);
       removeOccasionFromStore(tempId);
       showToast(t('toasts.created.occasion'));
       router.back();
@@ -693,7 +707,7 @@ export default function AddOccasionScreen() {
       fadeAnim={fadeAnim}
       slideAnim={slideAnim}
       footerButton={renderFooterButton()}
-      onSave={isEditing ? handleSave : undefined}
+      onSave={isEditing && formComplete ? handleSave : undefined}
       isSaving={saving}
     >
       {renderCurrentStep()}

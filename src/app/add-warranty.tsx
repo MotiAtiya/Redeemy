@@ -22,11 +22,11 @@ import { StoreAutocomplete } from '@/components/redeemy/StoreAutocomplete';
 import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
 import { AutocompleteInput, type AutocompleteItem } from '@/components/redeemy/AutocompleteInput';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
-import { uploadEntityImage, type DocumentImage } from '@/lib/imageUpload';
+import { deleteImages, removedImages, uploadFormPhotos } from '@/lib/imageUpload';
 import { usePhotoPicker } from '@/hooks/usePhotoPicker';
 import { PhotoPickerStep, type PhotoItem } from '@/components/redeemy/PhotoPickerStep';
 import { createWarranty, updateWarranty } from '@/lib/firestoreWarranties';
-import { scheduleReminderNotification, cancelNotification } from '@/lib/notifications';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { useAuthStore } from '@/stores/authStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { useUIStore } from '@/stores/uiStore';
@@ -197,6 +197,15 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 // ---------------------------------------------------------------------------
 
 export default function AddWarrantyScreen() {
+  const { t } = useTranslation();
+  const { warrantyId } = useLocalSearchParams<{ warrantyId?: string }>();
+  const ready = useWarrantiesStore((s) => !warrantyId || s.warranties.some((item) => item.id === warrantyId));
+  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  if (!ready) return <MissingItem feature="warranties" message={t('warranty.notFound')} />;
+  return <AddWarrantyForm />;
+}
+
+function AddWarrantyForm() {
   const router = useRouter();
   const { warrantyId } = useLocalSearchParams<{ warrantyId?: string }>();
   const isEditing = !!warrantyId;
@@ -401,7 +410,12 @@ export default function AddWarrantyScreen() {
       return;
     }
 
-    const { warrantyReminderDays, warrantyLastDayAlert } = useSettingsStore.getState();
+    if (!storeName.trim() || !productType.trim()) {
+      Alert.alert(t('common.error'), t('common.missingDetails'));
+      return;
+    }
+
+    const { warrantyReminderDays } = useSettingsStore.getState();
     setSaving(true);
 
     if (isEditing && existingWarranty) {
@@ -418,45 +432,15 @@ export default function AddWarrantyScreen() {
           notes: notes.trim(),
           updatedAt: new Date(),
         };
+        const before = existingWarranty.images
+          ?? (existingWarranty.imageUrl ? [{ url: existingWarranty.imageUrl, thumbnailUrl: existingWarranty.thumbnailUrl ?? existingWarranty.imageUrl }] : []);
+        const removed = removedImages(before, photoItems);
+        if (removed.length > 0 || photoItems.some((item) => item.type === 'local')) {
+          changes.images = await uploadFormPhotos(photoItems, 'warranties', existingWarranty.id);
+        }
         updateWarrantyInStore(existingWarranty.id, changes);
-
-        // Cancel old notifications and schedule new ones
-        await cancelNotification(existingWarranty.notificationId);
-        await cancelNotification(existingWarranty.expirationNotificationId);
-        if (finalExpiry) {
-          const { reminderId, expiryId } = await scheduleReminderNotification(
-            {
-              id: existingWarranty.id,
-              storeName: storeName.trim(),
-              amount: 0,
-              expirationDate: finalExpiry,
-            },
-            warrantyReminderDays,
-            warrantyLastDayAlert,
-          );
-          if (reminderId) {
-            changes.notificationId = reminderId;
-            updateWarrantyInStore(existingWarranty.id, { notificationId: reminderId });
-          }
-          if (expiryId) {
-            changes.expirationNotificationId = expiryId;
-            updateWarrantyInStore(existingWarranty.id, { expirationNotificationId: expiryId });
-          }
-        }
-        const hasLocalPhotos = photoItems.some((item) => item.type === 'local');
-        const existingImgCount = existingWarranty.images?.length ?? (existingWarranty.imageUrl ? 1 : 0);
-        if (hasLocalPhotos || photoItems.length !== existingImgCount) {
-          const uploadedImages = await Promise.all(
-            photoItems.map((item, i) =>
-              item.type === 'existing'
-                ? Promise.resolve(item.image)
-                : uploadEntityImage(item.uri, 'warranties', existingWarranty.id, i)
-            )
-          );
-          changes.images = uploadedImages;
-          updateWarrantyInStore(existingWarranty.id, { images: uploadedImages });
-        }
         await updateWarranty(existingWarranty.id, changes);
+        void deleteImages(removed);
         showToast(t('toasts.updated.warranty'));
         router.back();
       } catch (err) {
@@ -504,35 +488,9 @@ export default function AddWarrantyScreen() {
         ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
       });
 
-      if (finalExpiry) {
-        const { reminderId, expiryId } = await scheduleReminderNotification(
-          {
-            id: newWarrantyId,
-            storeName: storeName.trim(),
-            amount: 0,
-            expirationDate: finalExpiry,
-          },
-          warrantyReminderDays,
-          warrantyLastDayAlert,
-        );
-        if (reminderId || expiryId) {
-          // Post-create system fixup — already logged item_created above; suppress duplicate.
-          await updateWarranty(newWarrantyId, {
-            ...(reminderId ? { notificationId: reminderId } : {}),
-            ...(expiryId ? { expirationNotificationId: expiryId } : {}),
-          }, { silent: true });
-        }
-      }
-
       if (photoItems.length > 0) {
         try {
-          const uploadedImages = await Promise.all(
-            photoItems.map((item, i) =>
-              item.type === 'existing'
-                ? Promise.resolve(item.image)
-                : uploadEntityImage(item.uri, 'warranties', newWarrantyId, i)
-            )
-          );
+          const uploadedImages = await uploadFormPhotos(photoItems, 'warranties', newWarrantyId);
           await updateWarranty(newWarrantyId, { images: uploadedImages }, { silent: true });
         } catch {
           Alert.alert(t('addWarranty.error.photo'));
@@ -800,7 +758,7 @@ export default function AddWarrantyScreen() {
       fadeAnim={fadeAnim}
       slideAnim={slideAnim}
       footerButton={renderFooterButton()}
-      onSave={isEditing ? handleSave : undefined}
+      onSave={isEditing && storeName.trim() && productType.trim() ? handleSave : undefined}
       isSaving={saving}
       extras={cropOverlay ?? undefined}
     >

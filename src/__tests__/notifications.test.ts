@@ -1,4 +1,4 @@
-import { updateBadgeCount, getCreditIdFromNotification } from '@/lib/notifications';
+import { updateBadgeCount, getUrlFromNotification } from '@/lib/notifications';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import * as Notifications from 'expo-notifications';
 
@@ -118,25 +118,22 @@ describe('updateBadgeCount', () => {
 });
 
 // ---------------------------------------------------------------------------
-// getCreditIdFromNotification
+// getUrlFromNotification
 // ---------------------------------------------------------------------------
 
-describe('getCreditIdFromNotification', () => {
-  function makeResponse(data: Record<string, unknown>): Notifications.NotificationResponse {
-    return {
-      notification: { request: { content: { data } } },
-    } as unknown as Notifications.NotificationResponse;
-  }
+describe('getUrlFromNotification', () => {
+  const response = (data: unknown) =>
+    ({ notification: { request: { content: { data } } } }) as unknown as Notifications.NotificationResponse;
 
-  it('returns the creditId when present', () => {
-    expect(getCreditIdFromNotification(makeResponse({ creditId: 'credit-abc' }))).toBe('credit-abc');
+  it('returns the route of a reminder', () => {
+    expect(getUrlFromNotification(response({ url: '/warranty/w1' }))).toBe('/warranty/w1');
   });
-
-  it('returns null when creditId is absent', () => {
-    expect(getCreditIdFromNotification(makeResponse({}))).toBeNull();
+  it('supports reminders scheduled by older app versions', () => {
+    expect(getUrlFromNotification(response({ creditId: 'c1' }))).toBe('/credit/c1');
+    expect(getUrlFromNotification(response({ subscriptionId: 's1', type: 'subscription' }))).toBe('/subscription/s1');
   });
-
-  it('returns null for unrelated data', () => {
-    expect(getCreditIdFromNotification(makeResponse({ other: 'stuff' }))).toBeNull();
+  it('returns null for unrelated or missing data', () => {
+    expect(getUrlFromNotification(response({ other: 1 }))).toBeNull();
+    expect(getUrlFromNotification(response(undefined))).toBeNull();
   });
 });

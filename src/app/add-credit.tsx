@@ -23,11 +23,11 @@ import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
 import { CategorySelector } from '@/components/redeemy/CategorySelector';
 import { CurrencyPicker } from '@/components/redeemy/CurrencyPicker';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
-import { uploadEntityImage, type DocumentImage } from '@/lib/imageUpload';
+import { deleteImages, removedImages, uploadFormPhotos } from '@/lib/imageUpload';
 import { usePhotoPicker } from '@/hooks/usePhotoPicker';
 import { PhotoPickerStep, type PhotoItem } from '@/components/redeemy/PhotoPickerStep';
 import { createCredit, updateCredit } from '@/lib/firestoreCredits';
-import { scheduleReminderNotification } from '@/lib/notifications';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { parseAmountToAgot } from '@/constants/currencies';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { useAuthStore } from '@/stores/authStore';
@@ -251,6 +251,15 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 // ---------------------------------------------------------------------------
 
 export default function AddCreditScreen() {
+  const { t } = useTranslation();
+  const { creditId } = useLocalSearchParams<{ creditId?: string }>();
+  const ready = useCreditsStore((s) => !creditId || s.credits.some((item) => item.id === creditId));
+  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  if (!ready) return <MissingItem feature="credits" message={t('credit.notFound')} />;
+  return <AddCreditForm />;
+}
+
+function AddCreditForm() {
   const router = useRouter();
   const { creditId } = useLocalSearchParams<{ creditId?: string }>();
   const isEditing = !!creditId;
@@ -307,7 +316,8 @@ export default function AddCreditScreen() {
     if (!isEditing || !existingCredit) return;
     setStoreName(existingCredit.storeName);
     setAmountInput((existingCredit.amount / 100).toFixed(2));
-    if (existingCredit.currency) setCurrency(existingCredit.currency);
+    // Records from before currencies existed are shown in ILS everywhere.
+    setCurrency(existingCredit.currency ?? 'ILS');
     setCategory(existingCredit.category);
     if (existingCredit.expirationDate) {
       const d =
@@ -351,6 +361,7 @@ export default function AddCreditScreen() {
   }
 
   function handleTapCategoryRow() {
+    if (!storeName.trim()) return;
     animateTransition('forward', () => {
       setCategoryChosen(true);
       setCurrentStepId('category');
@@ -407,7 +418,9 @@ export default function AddCreditScreen() {
 
   function handleContinue() {
     if (!validateCurrentStep()) return;
-    if (currentStepId === 'storeName') applyStoreCategoryIfNeeded(storeName);
+    if (currentStepId === 'storeName' && storeName.trim() !== existingCredit?.storeName) {
+      applyStoreCategoryIfNeeded(storeName);
+    }
     goNext();
   }
 
@@ -475,7 +488,15 @@ export default function AddCreditScreen() {
     }
 
     const agot = parseAmountToAgot(amountInput);
-    const { creditReminderDays, creditLastDayAlert } = useSettingsStore.getState();
+    if (!storeName.trim()) {
+      Alert.alert(t('common.error'), t('addCredit.validation.storeRequired'));
+      return;
+    }
+    if (isNaN(agot)) {
+      Alert.alert(t('common.error'), t('addCredit.validation.amountInvalid'));
+      return;
+    }
+    const { creditReminderDays } = useSettingsStore.getState();
     setSaving(true);
 
     if (isEditing && existingCredit) {
@@ -491,41 +512,14 @@ export default function AddCreditScreen() {
           notes: notes.trim(),
           updatedAt: new Date(),
         };
+        const before = existingCredit.images ?? [];
+        const removed = removedImages(before, photoItems);
+        if (removed.length > 0 || photoItems.some((item) => item.type === 'local')) {
+          changes.images = await uploadFormPhotos(photoItems, 'credits', existingCredit.id);
+        }
         updateCreditInStore(existingCredit.id, changes);
-        const { reminderId, expiryId } = await scheduleReminderNotification(
-          {
-            id: existingCredit.id,
-            storeName: storeName.trim(),
-            amount: agot,
-            expirationDate: finalExpiry,
-          },
-          creditReminderDays,
-          creditLastDayAlert,
-          existingCredit.notificationId,
-          existingCredit.expirationNotificationId
-        );
-        if (reminderId) {
-          changes.notificationId = reminderId;
-          updateCreditInStore(existingCredit.id, { notificationId: reminderId });
-        }
-        if (expiryId) {
-          changes.expirationNotificationId = expiryId;
-          updateCreditInStore(existingCredit.id, { expirationNotificationId: expiryId });
-        }
-        const hasLocalPhotos = photoItems.some((item) => item.type === 'local');
-        const existingImgCount = existingCredit.images?.length ?? (existingCredit.imageUrl ? 1 : 0);
-        if (hasLocalPhotos || photoItems.length !== existingImgCount) {
-          const uploadedImages = await Promise.all(
-            photoItems.map((item, i) =>
-              item.type === 'existing'
-                ? Promise.resolve(item.image)
-                : uploadEntityImage(item.uri, 'credits', existingCredit.id, i)
-            )
-          );
-          changes.images = uploadedImages;
-          updateCreditInStore(existingCredit.id, { images: uploadedImages });
-        }
         await updateCredit(existingCredit.id, changes);
+        void deleteImages(removed);
         showToast(t('toasts.updated.credit'));
         router.back();
       } catch (err) {
@@ -570,32 +564,9 @@ export default function AddCreditScreen() {
         status: CreditStatus.ACTIVE,
         ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
       });
-      const { reminderId, expiryId } = await scheduleReminderNotification(
-        {
-          id: newCreditId,
-          storeName: storeName.trim(),
-          amount: agot,
-          expirationDate: finalExpiry,
-        },
-        creditReminderDays,
-        creditLastDayAlert,
-      );
-      if (reminderId || expiryId) {
-        // Post-create system fixup — already logged item_created above; suppress duplicate.
-        await updateCredit(newCreditId, {
-          ...(reminderId ? { notificationId: reminderId } : {}),
-          ...(expiryId ? { expirationNotificationId: expiryId } : {}),
-        }, { silent: true });
-      }
       if (photoItems.length > 0) {
         try {
-          const uploadedImages = await Promise.all(
-            photoItems.map((item, i) =>
-              item.type === 'existing'
-                ? Promise.resolve(item.image)
-                : uploadEntityImage(item.uri, 'credits', newCreditId, i)
-            )
-          );
+          const uploadedImages = await uploadFormPhotos(photoItems, 'credits', newCreditId);
           await updateCredit(newCreditId, { images: uploadedImages }, { silent: true });
         } catch {
           Alert.alert(t('addCredit.error.photo'));
@@ -881,7 +852,7 @@ export default function AddCreditScreen() {
       fadeAnim={fadeAnim}
       slideAnim={slideAnim}
       footerButton={renderFooterButton()}
-      onSave={isEditing ? handleSave : undefined}
+      onSave={isEditing && storeName.trim() && !isNaN(parseAmountToAgot(amountInput)) ? handleSave : undefined}
       isSaving={saving}
       extras={cropOverlay ?? undefined}
     >

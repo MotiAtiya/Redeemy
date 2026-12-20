@@ -1,7 +1,7 @@
-import { deleteCreditImages } from './imageUpload';
+import { deleteEntityImages } from './imageUpload';
 import {
   collection,
-  addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   getDocs,
@@ -20,6 +20,7 @@ import { logEvent } from './eventLog';
 import { autoExpireOverdue } from './autoExpire';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { useCreditsStore } from '@/stores/creditsStore';
+import { useSyncStore } from '@/stores/syncStore';
 
 const CREDITS_COLLECTION = 'credits';
 
@@ -35,8 +36,11 @@ const CREDITS_COLLECTION = 'credits';
  * Returns an unsubscribe function — call on screen unmount.
  */
 export function subscribeToCredits(userId: string, familyId?: string | null): Unsubscribe {
+  useSyncStore.getState().setConfirmed('credits', false);
   return onSnapshot(
     ownerQuery(CREDITS_COLLECTION, userId, familyId),
+    // Metadata changes are needed to learn when the server has confirmed a cached list.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const credits: Credit[] = snapshot.docs.map((d) => {
         const data = d.data();
@@ -54,8 +58,10 @@ export function subscribeToCredits(userId: string, familyId?: string | null): Un
 
       useCreditsStore.getState().setCredits(credits);
       useCreditsStore.getState().setLoading(false);
+      if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('credits', true);
 
-      autoExpireOverdue({
+      // A cached date may be stale: another device could have extended it.
+      if (!snapshot.metadata.fromCache) autoExpireOverdue({
         items: credits,
         activeStatus: CreditStatus.ACTIVE,
         expiredStatus: CreditStatus.EXPIRED,
@@ -89,10 +95,8 @@ export async function createCredit(
   try {
     const colRef = collection(db, CREDITS_COLLECTION);
     const data = stripUndefined({ ...creditData, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    const docRef = await addDoc(colRef, data);
-
-    // Write the auto-generated ID back into the document
-    await updateDoc(docRef, { id: docRef.id });
+    const docRef = doc(colRef);
+    await setDoc(docRef, { ...data, id: docRef.id });
 
     void logEvent('item_created', { itemCategory: 'credit', itemId: docRef.id });
     return docRef.id;
@@ -125,10 +129,9 @@ export async function updateCredit(
  * Permanently deletes a credit document.
  */
 export async function deleteCredit(creditId: string): Promise<void> {
-  await Promise.all([
-    deleteDoc(doc(db, CREDITS_COLLECTION, creditId)),
-    deleteCreditImages(creditId),
-  ]);
+  // Images first: the storage rules look the item up to decide who may delete.
+  await deleteEntityImages('credits', creditId);
+  await deleteDoc(doc(db, CREDITS_COLLECTION, creditId));
   void logEvent('item_deleted', { itemCategory: 'credit', itemId: creditId });
 }
 
@@ -139,9 +142,10 @@ export async function deleteAllUserCredits(userId: string): Promise<void> {
   const q = query(collection(db, CREDITS_COLLECTION), where('userId', '==', userId));
   const snapshot = await getDocs(q);
   await Promise.all(
-    snapshot.docs.map((d) =>
-      Promise.all([deleteDoc(d.ref), deleteCreditImages(d.id)])
-    )
+    snapshot.docs.map(async (d) => {
+      await deleteEntityImages('credits', d.id);
+      await deleteDoc(d.ref);
+    })
   );
 }
 

@@ -315,7 +315,8 @@
       "categoryRequired": "נדרשת קטגוריה",
       "dateRequired": "נדרש תאריך תפוגה",
       "datePast": "תאריך התפוגה חייב להיות בעתיד",
-      "photoRequired": "נדרשת תמונה"
+      "photoRequired": "נדרשת תמונה",
+      "storeRequired": "נדרש שם חנות"
     }
   },
   "addWarranty": {
@@ -507,38 +508,56 @@
     "title": "אין חיבור לאינטרנט",
     "cannotSave": "לא ניתן לשמור במצב לא מקוון."
   },
-  "notifications": {
-    "reminder": {
+  "reminders": {
+    "credit": {
       "title": "זיכוי עומד לפוג",
-      "body": "{{storeName}} — {{amount}} פג עוד {{days}} ימים"
+      "body_one": "{{storeName}} — {{amount}} פג מחר",
+      "body_two": "{{storeName}} — {{amount}} פג בעוד יומיים",
+      "body_other": "{{storeName}} — {{amount}} פג בעוד {{count}} ימים",
+      "lastDayTitle": "היום הוא היום האחרון!",
+      "lastDayBody": "היום הוא היום האחרון למימוש זיכוי {{storeName}} — {{amount}}"
     },
-    "expiry": {
-      "title": "היום הוא היום האחרון!",
-      "body": "היום הוא היום האחרון למימוש זיכוי {{storeName}} — {{amount}}"
+    "warranty": {
+      "title": "אחריות עומדת להסתיים",
+      "body_one": "האחריות על {{name}} מסתיימת מחר",
+      "body_two": "האחריות על {{name}} מסתיימת בעוד יומיים",
+      "body_other": "האחריות על {{name}} מסתיימת בעוד {{count}} ימים",
+      "lastDayTitle": "היום האחרון של האחריות",
+      "lastDayBody": "האחריות על {{name}} מסתיימת היום"
+    },
+    "document": {
+      "title": "מסמך עומד לפוג",
+      "body_one": "{{name}}: התוקף פג מחר",
+      "body_two": "{{name}}: התוקף פג בעוד יומיים",
+      "body_other": "{{name}}: התוקף פג בעוד {{count}} ימים",
+      "lastDayTitle": "היום האחרון של המסמך",
+      "lastDayBody": "{{name}}: התוקף פג היום"
     },
     "subscription": {
-      "auto": {
-        "reminder": {
-          "title": "תזכורת חידוש",
-          "body": "המנוי שלך ל-{{serviceName}} מתחדש בעוד {{days}} ימים"
-        },
-        "renewal": {
-          "title": "{{serviceName}} התחדש",
-          "body": "המנוי שלך ל-{{serviceName}} התחדש ✓ — האם הסכום השתנה?"
-        }
-      },
-      "manual": {
-        "title": "זכור לבטל",
-        "body": "המנוי שלך ל-{{serviceName}} מתחדש בעוד {{days}} ימים — זכרת לבטל?"
-      },
-      "freeReview": {
-        "title": "כדאי לבדוק",
-        "body": "עדיין נהנה מ-{{serviceName}}? שווה לוודא שהמנוי החינמי עדיין מתאים לך"
-      },
-      "specialPeriodEnd": {
-        "title": "תקופה מיוחדת מסתיימת",
-        "body": "התקופה המיוחדת של {{serviceName}} מסתיימת בעוד שבוע — תכנן בהתאם"
-      }
+      "renewsTitle": "מנוי עומד להתחדש",
+      "renewsBody_one": "המנוי ל-{{name}} מתחדש מחר",
+      "renewsBody_two": "המנוי ל-{{name}} מתחדש בעוד יומיים",
+      "renewsBody_other": "המנוי ל-{{name}} מתחדש בעוד {{count}} ימים",
+      "endsTitle": "מנוי עומד להסתיים",
+      "endsBody_one": "המנוי ל-{{name}} מסתיים מחר ולא יתחדש לבד",
+      "endsBody_two": "המנוי ל-{{name}} מסתיים בעוד יומיים ולא יתחדש לבד",
+      "endsBody_other": "המנוי ל-{{name}} מסתיים בעוד {{count}} ימים ולא יתחדש לבד",
+      "reviewTitle": "כדאי לבדוק",
+      "reviewBody": "המנוי ל-{{name}} עדיין בשימוש? שווה לוודא שהוא עדיין מתאים",
+      "trialTitle": "תקופת הניסיון מסתיימת",
+      "trialBody_one": "תקופת הניסיון של {{name}} מסתיימת מחר",
+      "trialBody_two": "תקופת הניסיון של {{name}} מסתיימת בעוד יומיים",
+      "trialBody_other": "תקופת הניסיון של {{name}} מסתיימת בעוד {{count}} ימים",
+      "discountTitle": "תקופת ההנחה מסתיימת",
+      "discountBody_one": "תקופת ההנחה של {{name}} מסתיימת מחר",
+      "discountBody_two": "תקופת ההנחה של {{name}} מסתיימת בעוד יומיים",
+      "discountBody_other": "תקופת ההנחה של {{name}} מסתיימת בעוד {{count}} ימים"
+    },
+    "occasion": {
+      "todayBody": "היום!",
+      "soonBody_one": "מחר",
+      "soonBody_two": "בעוד יומיים",
+      "soonBody_other": "בעוד {{count}} ימים"
     }
   },
   "common": {
@@ -554,7 +573,8 @@
       "title": "לצאת מהטופס?",
       "message": "הנתונים שהזנת לא יישמרו",
       "confirm": "יציאה"
-    }
+    },
+    "missingDetails": "חסרים פרטי חובה. השלם אותם ונסה שוב."
   },
   "image": {
     "savedTitle": "נשמר",
@@ -1235,7 +1255,8 @@
     "error": {
       "save": "לא ניתן לשמור",
       "saveMessage": "השמירה נכשלה. נסה שוב.",
-      "photoRequired": "יש לצרף תמונה של המסמך"
+      "photoRequired": "יש לצרף תמונה של המסמך",
+      "photo": "העלאת התמונה נכשלה — המסמך נשמר ללא תמונה."
     }
   },
   "document": {

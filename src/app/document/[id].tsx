@@ -18,7 +18,7 @@ import { HeroCard } from '@/components/redeemy/HeroCard';
 import { HeroBadge } from '@/components/redeemy/HeroBadge';
 import { ImageCarousel } from '@/components/redeemy/ImageCarousel';
 import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
-import { NotFoundScreen } from '@/components/redeemy/NotFoundScreen';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { ActionModal } from '@/components/redeemy/ActionModal';
 import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
 import { DocumentRenewalPrompt, documentNeedsRenewal } from '@/components/redeemy/DocumentRenewalPrompt';
@@ -75,7 +75,7 @@ export default function DocumentDetailScreen() {
   const images = document?.images ?? [];
 
   if (!document) {
-    return <NotFoundScreen message={t('document.notFound')} />;
+    return <MissingItem feature="documents" message={t('document.notFound')} />;
   }
 
   const expirationDate = normalizeTimestampOrNow(document.expirationDate);

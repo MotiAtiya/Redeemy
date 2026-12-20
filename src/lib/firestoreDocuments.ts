@@ -1,6 +1,6 @@
 import {
   collection,
-  addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   getDocs,
@@ -19,6 +19,7 @@ import { normalizeTimestamp, normalizeImages, stripUndefined, buildUpdatePayload
 import { logEvent } from './eventLog';
 import { type Document } from '@/types/documentTypes';
 import { useDocumentsStore } from '@/stores/documentsStore';
+import { useSyncStore } from '@/stores/syncStore';
 
 const DOCUMENTS_COLLECTION = 'documents';
 
@@ -27,8 +28,11 @@ const DOCUMENTS_COLLECTION = 'documents';
 // ---------------------------------------------------------------------------
 
 export function subscribeToDocuments(userId: string, familyId?: string | null): Unsubscribe {
+  useSyncStore.getState().setConfirmed('documents', false);
   return onSnapshot(
     ownerQuery(DOCUMENTS_COLLECTION, userId, familyId),
+    // Metadata changes are needed to learn when the server has confirmed a cached list.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const documents: Document[] = snapshot.docs.map((d) => {
         const data = d.data();
@@ -43,6 +47,7 @@ export function subscribeToDocuments(userId: string, familyId?: string | null): 
       });
       useDocumentsStore.getState().setDocuments(documents);
       useDocumentsStore.getState().setLoading(false);
+      if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('documents', true);
     },
     (error) => {
       console.error('Documents snapshot error:', error);
@@ -60,8 +65,8 @@ export async function createDocument(
 ): Promise<string> {
   try {
     const clean = stripUndefined({ ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    const docRef = await addDoc(collection(db, DOCUMENTS_COLLECTION), clean);
-    await updateDoc(docRef, { id: docRef.id });
+    const docRef = doc(collection(db, DOCUMENTS_COLLECTION));
+    await setDoc(docRef, { ...clean, id: docRef.id });
     void logEvent('item_created', { itemCategory: 'document', itemId: docRef.id });
     return docRef.id;
   } catch (err) {
@@ -103,17 +108,21 @@ export async function confirmDocumentRenewal(
 }
 
 export async function deleteDocument(id: string): Promise<void> {
-  await Promise.all([
-    deleteDoc(doc(db, DOCUMENTS_COLLECTION, id)),
-    deleteEntityImages('documents', id),
-  ]);
+  // Images first: the storage rules look the item up to decide who may delete.
+  await deleteEntityImages('documents', id);
+  await deleteDoc(doc(db, DOCUMENTS_COLLECTION, id));
   void logEvent('item_deleted', { itemCategory: 'document', itemId: id });
 }
 
 export async function deleteAllUserDocuments(userId: string): Promise<void> {
   const q = query(collection(db, DOCUMENTS_COLLECTION), where('userId', '==', userId));
   const snapshot = await getDocs(q);
-  await Promise.all(snapshot.docs.map((d) => deleteDoc(d.ref)));
+  await Promise.all(
+    snapshot.docs.map(async (d) => {
+      await deleteEntityImages('documents', d.id);
+      await deleteDoc(d.ref);
+    })
+  );
 }
 
 /**

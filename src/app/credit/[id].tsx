@@ -18,13 +18,12 @@ import { HeroCard } from '@/components/redeemy/HeroCard';
 import { HeroBadge } from '@/components/redeemy/HeroBadge';
 import { ImageCarousel } from '@/components/redeemy/ImageCarousel';
 import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
-import { NotFoundScreen } from '@/components/redeemy/NotFoundScreen';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { DetailRow } from '@/components/redeemy/DetailRow';
 import { ActionModal } from '@/components/redeemy/ActionModal';
 import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
 import { FullscreenImageViewer } from '@/components/redeemy/FullscreenImageViewer';
 import { deleteCredit, updateCredit } from '@/lib/firestoreCredits';
-import { cancelCreditNotifications } from '@/lib/notifications';
 import { logEvent } from '@/lib/eventLog';
 import { downloadImageToLibrary } from '@/lib/imageDownload';
 import { formatCurrency } from '@/lib/formatCurrency';
@@ -114,7 +113,7 @@ export default function CreditDetailScreen() {
   );
 
   if (!credit) {
-    return <NotFoundScreen message={t('credit.notFound')} />;
+    return <MissingItem feature="credits" message={t('credit.notFound')} />;
   }
 
   async function handleMarkRedeemed() {
@@ -130,14 +129,13 @@ export default function CreditDetailScreen() {
         onPress: async () => {
           setLoading(true);
           try {
-            await cancelCreditNotifications(c.notificationId, c.expirationNotificationId);
             updateCreditInStore(c.id, { status: CreditStatus.REDEEMED, redeemedAt: new Date() });
             await updateCredit(c.id, { status: CreditStatus.REDEEMED, redeemedAt: new Date() }, { silent: true });
             void logEvent('credit_redeemed', { itemCategory: 'credit', itemId: c.id });
             showToast(t('toasts.creditRedeemed'));
             router.back();
           } catch {
-            updateCreditInStore(c.id, { status: CreditStatus.ACTIVE });
+            updateCreditInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt });
             Alert.alert(t('common.error'), t('credit.markRedeemed.error'));
           } finally {
             setLoading(false);
@@ -166,7 +164,6 @@ export default function CreditDetailScreen() {
           router.back();
           showToast(t('toasts.deleted.credit'));
           try {
-            await cancelCreditNotifications(c.notificationId, c.expirationNotificationId);
             removeCredit(c.id);
             await deleteCredit(c.id);
           } catch {
@@ -201,16 +198,20 @@ export default function CreditDetailScreen() {
 
   async function handleRestore() {
     setShowActionSheet(false);
+    if (useUIStore.getState().offlineMode) {
+      Alert.alert(t('offline.title'), t('offline.cannotSave'));
+      return;
+    }
     const c = credit!;
     setLoading(true);
     try {
       updateCreditInStore(c.id, { status: CreditStatus.ACTIVE, redeemedAt: undefined });
-      await updateCredit(c.id, { status: CreditStatus.ACTIVE, redeemedAt: null as any }, { silent: true });
+      await updateCredit(c.id, { status: CreditStatus.ACTIVE, redeemedAt: undefined }, { silent: true });
       void logEvent('credit_unredeemed', { itemCategory: 'credit', itemId: c.id });
       showToast(t('toasts.creditRestored'));
       router.back();
     } catch {
-      updateCreditInStore(c.id, { status: CreditStatus.REDEEMED, redeemedAt: c.redeemedAt });
+      updateCreditInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt });
       Alert.alert(t('common.error'), t('credit.restore.error'));
     } finally {
       setLoading(false);

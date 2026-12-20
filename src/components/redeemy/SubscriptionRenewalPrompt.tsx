@@ -7,10 +7,6 @@ import {
   declineSubscriptionRenewal,
 } from '@/lib/firestoreSubscriptions';
 import { advanceRenewalCycle } from '@/lib/subscriptionUtils';
-import {
-  cancelSubscriptionNotifications,
-  scheduleSubscriptionNotifications,
-} from '@/lib/subscriptionNotifications';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -44,16 +40,8 @@ export function SubscriptionRenewalPrompt({ subscription, onResolved }: Props) {
     if (!advancePatch) return;
     setBusy('confirm');
     try {
-      await cancelSubscriptionNotifications(subscription);
-      const merged: Subscription = { ...subscription, ...advancePatch };
-      const scheduled = await scheduleSubscriptionNotifications(merged);
-      const fullPatch = {
-        ...advancePatch,
-        notificationIds: scheduled.notificationIds,
-        renewalNotificationId: scheduled.renewalNotificationId,
-      };
-      updateSubInStore(subscription.id, fullPatch);
-      await confirmSubscriptionRenewal(subscription.id, fullPatch);
+      updateSubInStore(subscription.id, advancePatch);
+      await confirmSubscriptionRenewal(subscription.id, advancePatch);
       showToast(t('toasts.subscriptionRenewed'));
       onResolved?.();
     } catch (err) {
@@ -78,7 +66,6 @@ export function SubscriptionRenewalPrompt({ subscription, onResolved }: Props) {
           onPress: async () => {
             setBusy('decline');
             try {
-              await cancelSubscriptionNotifications(subscription);
               updateSubInStore(subscription.id, {
                 status: SubscriptionStatus.EXPIRED,
                 expiredAt: new Date(),

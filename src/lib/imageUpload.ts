@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Linking from 'expo-linking';
+import * as Crypto from 'expo-crypto';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { ref, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 import { auth, storage } from './firebase';
@@ -346,86 +347,6 @@ async function uploadFileNative(localUri: string, storagePath: string): Promise<
   }
 }
 
-/**
- * Compresses `localUri` and uploads both sizes to Firebase Storage.
- *
- * Storage paths:
- *   credits/{creditId}/full.jpg
- *   credits/{creditId}/thumb.jpg
- *
- * @returns Firebase Storage download URLs for full and thumbnail images.
- */
-export async function uploadCreditImage(
-  localUri: string,
-  creditId: string
-): Promise<UploadedImages> {
-  const { fullUri, thumbUri } = await compressImage(localUri);
-
-  const fullPath = `credits/${creditId}/full.jpg`;
-  const thumbPath = `credits/${creditId}/thumb.jpg`;
-
-  await Promise.all([
-    uploadFileNative(fullUri, fullPath),
-    uploadFileNative(thumbUri, thumbPath),
-  ]);
-
-  const [imageUrl, thumbnailUrl] = await Promise.all([
-    getDownloadURL(ref(storage, fullPath)),
-    getDownloadURL(ref(storage, thumbPath)),
-  ]);
-
-  return { imageUrl, thumbnailUrl };
-}
-
-// ---------------------------------------------------------------------------
-// Delete
-// ---------------------------------------------------------------------------
-
-/**
- * Deletes both the full and thumbnail images for a credit from Firebase Storage.
- * Silently ignores errors (e.g. if no image was ever uploaded).
- */
-export async function deleteCreditImages(creditId: string): Promise<void> {
-  return deleteEntityImages('credits', creditId);
-}
-
-/**
- * Compresses `localUri` and uploads both sizes to Firebase Storage.
- *
- * Storage paths:
- *   documents/{documentId}/full.jpg
- *   documents/{documentId}/thumb.jpg
- */
-export async function uploadDocumentImage(
-  localUri: string,
-  documentId: string
-): Promise<UploadedImages> {
-  const { fullUri, thumbUri } = await compressImage(localUri);
-
-  const fullPath = `documents/${documentId}/full.jpg`;
-  const thumbPath = `documents/${documentId}/thumb.jpg`;
-
-  await Promise.all([
-    uploadFileNative(fullUri, fullPath),
-    uploadFileNative(thumbUri, thumbPath),
-  ]);
-
-  const [imageUrl, thumbnailUrl] = await Promise.all([
-    getDownloadURL(ref(storage, fullPath)),
-    getDownloadURL(ref(storage, thumbPath)),
-  ]);
-
-  return { imageUrl, thumbnailUrl };
-}
-
-/**
- * Deletes both the full and thumbnail images for a document from Firebase Storage.
- * Silently ignores errors.
- */
-export async function deleteDocumentImages(documentId: string): Promise<void> {
-  return deleteEntityImages('documents', documentId);
-}
-
 // ---------------------------------------------------------------------------
 // Generic multi-image upload / delete
 // ---------------------------------------------------------------------------
@@ -436,20 +357,23 @@ type EntityType = 'credits' | 'warranties' | 'documents';
  * Compresses `localUri` and uploads both sizes to Firebase Storage.
  *
  * Storage paths:
- *   {entityType}/{entityId}/{index}_full.jpg
- *   {entityType}/{entityId}/{index}_thumb.jpg
+ *   {entityType}/{entityId}/{uuid}_full.jpg
+ *   {entityType}/{entityId}/{uuid}_thumb.jpg
+ *
+ * The name must be unique per upload. Using the photo's position overwrote
+ * another photo of the same item after a photo had been removed.
  */
 export async function uploadEntityImage(
   localUri: string,
   entityType: EntityType,
   entityId: string,
-  index: number,
 ): Promise<DocumentImage> {
   try {
     const { fullUri, thumbUri } = await compressImage(localUri);
 
-    const fullPath = `${entityType}/${entityId}/${index}_full.jpg`;
-    const thumbPath = `${entityType}/${entityId}/${index}_thumb.jpg`;
+    const name = Crypto.randomUUID();
+    const fullPath = `${entityType}/${entityId}/${name}_full.jpg`;
+    const thumbPath = `${entityType}/${entityId}/${name}_thumb.jpg`;
 
     await Promise.all([
       uploadFileNative(fullUri, fullPath),
@@ -469,6 +393,45 @@ export async function uploadEntityImage(
     });
     throw err;
   }
+}
+
+/** A photo in an add/edit form: already stored, or picked and not uploaded yet. */
+export type FormPhoto =
+  | { type: 'existing'; image: DocumentImage }
+  | { type: 'local'; uri: string };
+
+/** Deletes specific stored images. Best-effort: a missing file is not an error. */
+export async function deleteImages(images: DocumentImage[]): Promise<void> {
+  const urls = new Set(images.flatMap((i) => [i.url, i.thumbnailUrl]).filter(Boolean));
+  await Promise.allSettled([...urls].map(async (url) => deleteObject(ref(storage, url))));
+}
+
+/**
+ * Uploads the new photos of a form and returns the full image list in order.
+ * If one upload fails, the ones that succeeded are removed again.
+ */
+export async function uploadFormPhotos(
+  photos: FormPhoto[],
+  entityType: EntityType,
+  entityId: string,
+): Promise<DocumentImage[]> {
+  const results = await Promise.allSettled(
+    photos.map((p) => (p.type === 'existing' ? Promise.resolve(p.image) : uploadEntityImage(p.uri, entityType, entityId))),
+  );
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) {
+    void deleteImages(
+      results.flatMap((r, i) => (r.status === 'fulfilled' && photos[i].type === 'local' ? [r.value] : [])),
+    );
+    throw (failed as PromiseRejectedResult).reason;
+  }
+  return results.map((r) => (r as PromiseFulfilledResult<DocumentImage>).value);
+}
+
+/** The images in `before` that the form no longer contains. */
+export function removedImages(before: DocumentImage[], photos: FormPhoto[]): DocumentImage[] {
+  const kept = new Set(photos.flatMap((p) => (p.type === 'existing' ? [p.image.url] : [])));
+  return before.filter((image) => !kept.has(image.url));
 }
 
 /**

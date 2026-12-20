@@ -316,7 +316,8 @@
       "categoryRequired": "Category is required",
       "dateRequired": "Expiration date is required",
       "datePast": "Expiration date must be in the future",
-      "photoRequired": "A photo is required"
+      "photoRequired": "A photo is required",
+      "storeRequired": "Store name is required"
     }
   },
   "addWarranty": {
@@ -508,38 +509,48 @@
     "title": "No Internet Connection",
     "cannotSave": "Can't save while offline."
   },
-  "notifications": {
-    "reminder": {
-      "title": "Credit Expiring Soon",
-      "body": "{{storeName}} — {{amount}} expires in {{days}} day(s)"
+  "reminders": {
+    "credit": {
+      "title": "Credit expiring soon",
+      "body_one": "{{storeName}} — {{amount}} expires tomorrow",
+      "body_other": "{{storeName}} — {{amount}} expires in {{count}} days",
+      "lastDayTitle": "Last day to redeem!",
+      "lastDayBody": "Today is the last day to redeem your {{storeName}} credit — {{amount}}"
     },
-    "expiry": {
-      "title": "Last Day to Redeem!",
-      "body": "Today is the last day to redeem your {{storeName}} credit — {{amount}}"
+    "warranty": {
+      "title": "Warranty ending soon",
+      "body_one": "The warranty on {{name}} ends tomorrow",
+      "body_other": "The warranty on {{name}} ends in {{count}} days",
+      "lastDayTitle": "Last day of the warranty",
+      "lastDayBody": "The warranty on {{name}} ends today"
+    },
+    "document": {
+      "title": "Document expiring soon",
+      "body_one": "{{name}}: expires tomorrow",
+      "body_other": "{{name}}: expires in {{count}} days",
+      "lastDayTitle": "Document expires today",
+      "lastDayBody": "{{name}}: expires today"
     },
     "subscription": {
-      "auto": {
-        "reminder": {
-          "title": "Renewal reminder",
-          "body": "Your {{serviceName}} subscription renews in {{days}} days"
-        },
-        "renewal": {
-          "title": "{{serviceName}} renewed",
-          "body": "Your {{serviceName}} subscription just renewed ✓ — did the amount change?"
-        }
-      },
-      "manual": {
-        "title": "Remember to cancel",
-        "body": "Your {{serviceName}} subscription renews in {{days}} day(s) — did you remember to cancel?"
-      },
-      "freeReview": {
-        "title": "Worth a check",
-        "body": "Still enjoying {{serviceName}}? Make sure your free subscription still works for you"
-      },
-      "specialPeriodEnd": {
-        "title": "Special period ending",
-        "body": "{{serviceName}}'s special period ends in a week — plan accordingly"
-      }
+      "renewsTitle": "Subscription renewing soon",
+      "renewsBody_one": "Your {{name}} subscription renews tomorrow",
+      "renewsBody_other": "Your {{name}} subscription renews in {{count}} days",
+      "endsTitle": "Subscription ending soon",
+      "endsBody_one": "Your {{name}} subscription ends tomorrow and won't renew by itself",
+      "endsBody_other": "Your {{name}} subscription ends in {{count}} days and won't renew by itself",
+      "reviewTitle": "Worth a check",
+      "reviewBody": "Still using {{name}}? Make sure the subscription still works for you",
+      "trialTitle": "Trial ending soon",
+      "trialBody_one": "Your {{name}} trial ends tomorrow",
+      "trialBody_other": "Your {{name}} trial ends in {{count}} days",
+      "discountTitle": "Discount ending soon",
+      "discountBody_one": "Your {{name}} discount ends tomorrow",
+      "discountBody_other": "Your {{name}} discount ends in {{count}} days"
+    },
+    "occasion": {
+      "todayBody": "Today!",
+      "soonBody_one": "Tomorrow",
+      "soonBody_other": "In {{count}} days"
     }
   },
   "common": {
@@ -555,7 +566,8 @@
       "title": "Exit form?",
       "message": "Your entered data will not be saved",
       "confirm": "Exit"
-    }
+    },
+    "missingDetails": "Some required details are missing. Fill them in and try again."
   },
   "image": {
     "savedTitle": "Saved",
@@ -1236,7 +1248,8 @@
     "error": {
       "save": "Couldn't save",
       "saveMessage": "Save failed. Please try again.",
-      "photoRequired": "Please attach a photo of the document"
+      "photoRequired": "Please attach a photo of the document",
+      "photo": "Photo upload failed — the document was saved without a photo."
     }
   },
   "document": {

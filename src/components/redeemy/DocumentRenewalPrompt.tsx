@@ -13,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { confirmDocumentRenewal, deleteDocument } from '@/lib/firestoreDocuments';
+import { useAuthStore } from '@/stores/authStore';
+import { useFamilyStore } from '@/stores/familyStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { showToast } from '@/stores/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -43,6 +45,10 @@ export function DocumentRenewalPrompt({ document, onResolved }: Props) {
   const updateDocInStore = useDocumentsStore((s) => s.updateDocument);
   const removeDocFromStore = useDocumentsStore((s) => s.removeDocument);
 
+  const currentUid = useAuthStore((st) => st.currentUser?.uid);
+  const familyAdminId = useFamilyStore((st) => st.family?.adminId);
+  const canDelete = document.userId === currentUid || familyAdminId === currentUid;
+
   const [busy, setBusy] = useState<'renew' | 'discard' | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   // Default the picker to one year from today as a sensible starting point —
@@ -57,10 +63,11 @@ export function DocumentRenewalPrompt({ document, onResolved }: Props) {
     setShowPicker(true);
   }
 
-  function handlePickerChange(_event: DateTimePickerEvent, date?: Date) {
+  function handlePickerChange(event: DateTimePickerEvent, date?: Date) {
     if (Platform.OS === 'android') {
       setShowPicker(false);
-      if (date) {
+      // Cancelling the Android dialog also passes a date
+      if (event.type === 'set' && date) {
         void writeRenewal(date);
       }
     } else if (date) {
@@ -136,6 +143,7 @@ export function DocumentRenewalPrompt({ document, onResolved }: Props) {
               <Text style={styles.buttonPrimaryText}>{t('document.renewalPrompt.renew')}</Text>
             )}
           </TouchableOpacity>
+          {canDelete && (
           <TouchableOpacity
             style={[styles.button, styles.buttonSecondary, { borderColor: colors.urgencyAmber }]}
             onPress={handleDiscardPress}
@@ -150,6 +158,7 @@ export function DocumentRenewalPrompt({ document, onResolved }: Props) {
               </Text>
             )}
           </TouchableOpacity>
+          )}
         </View>
       </View>
 

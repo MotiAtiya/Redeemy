@@ -1,6 +1,6 @@
 import {
   collection,
-  addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   doc,
@@ -21,6 +21,7 @@ import { logEvent } from './eventLog';
 import { autoExpireOverdue } from './autoExpire';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
+import { useSyncStore } from '@/stores/syncStore';
 
 const WARRANTIES_COLLECTION = 'warranties';
 
@@ -53,14 +54,19 @@ function docToWarranty(d: DocumentSnapshot): Warranty {
  * Returns an unsubscribe function — call on screen unmount.
  */
 export function subscribeToWarranties(userId: string, familyId?: string | null): Unsubscribe {
+  useSyncStore.getState().setConfirmed('warranties', false);
   return onSnapshot(
     ownerQuery(WARRANTIES_COLLECTION, userId, familyId),
+    // Metadata changes are needed to learn when the server has confirmed a cached list.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const warranties: Warranty[] = snapshot.docs.map(docToWarranty);
       useWarrantiesStore.getState().setWarranties(warranties);
       useWarrantiesStore.getState().setLoading(false);
+      if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('warranties', true);
 
-      autoExpireOverdue({
+      // A cached date may be stale: another device could have extended it.
+      if (!snapshot.metadata.fromCache) autoExpireOverdue({
         items: warranties,
         activeStatus: WarrantyStatus.ACTIVE,
         expiredStatus: WarrantyStatus.EXPIRED,
@@ -91,8 +97,8 @@ export async function createWarranty(
   try {
     const colRef = collection(db, WARRANTIES_COLLECTION);
     const data = stripUndefined({ ...warrantyData, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    const docRef = await addDoc(colRef, data);
-    await updateDoc(docRef, { id: docRef.id });
+    const docRef = doc(colRef);
+    await setDoc(docRef, { ...data, id: docRef.id });
     void logEvent('item_created', { itemCategory: 'warranty', itemId: docRef.id });
     return docRef.id;
   } catch (err) {
@@ -124,10 +130,9 @@ export async function updateWarranty(
  * Permanently deletes a warranty document and its images.
  */
 export async function deleteWarranty(warrantyId: string): Promise<void> {
-  await Promise.all([
-    deleteDoc(doc(db, WARRANTIES_COLLECTION, warrantyId)),
-    deleteEntityImages('warranties', warrantyId),
-  ]);
+  // Images first: the storage rules look the item up to decide who may delete.
+  await deleteEntityImages('warranties', warrantyId);
+  await deleteDoc(doc(db, WARRANTIES_COLLECTION, warrantyId));
   void logEvent('item_deleted', { itemCategory: 'warranty', itemId: warrantyId });
 }
 
@@ -137,7 +142,12 @@ export async function deleteWarranty(warrantyId: string): Promise<void> {
 export async function deleteAllUserWarranties(userId: string): Promise<void> {
   const q = query(collection(db, WARRANTIES_COLLECTION), where('userId', '==', userId));
   const snapshot = await getDocs(q);
-  await Promise.all(snapshot.docs.map((d) => deleteDoc(d.ref)));
+  await Promise.all(
+    snapshot.docs.map(async (d) => {
+      await deleteEntityImages('warranties', d.id);
+      await deleteDoc(d.ref);
+    })
+  );
 }
 
 /**

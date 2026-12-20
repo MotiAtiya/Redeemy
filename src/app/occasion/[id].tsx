@@ -18,7 +18,7 @@ import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
 import { HeroCard } from '@/components/redeemy/HeroCard';
 import { HeroBadge } from '@/components/redeemy/HeroBadge';
 import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
-import { NotFoundScreen } from '@/components/redeemy/NotFoundScreen';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useFamilyStore } from '@/stores/familyStore';
@@ -26,7 +26,6 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { showToast } from '@/stores/toastStore';
 import { deleteOccasion } from '@/lib/firestoreOccasions';
-import { cancelOccasionNotifications } from '@/lib/occasionNotifications';
 import { daysUntilNextOccurrence, nextOccurrenceDate } from '@/lib/hebrewDate';
 import { formatDate } from '@/lib/formatDate';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -75,7 +74,7 @@ export default function OccasionDetailScreen() {
   const afterDismissRef = useRef<(() => void) | null>(null);
 
   if (!occasion) {
-    return <NotFoundScreen message={t('occasion.notFound')} />;
+    return <MissingItem feature="occasions" message={t('occasion.notFound')} />;
   }
 
   const eventDate = normalizeTimestampOrNow(occasion.eventDate);
@@ -132,7 +131,6 @@ export default function OccasionDetailScreen() {
             router.back();
             showToast(t('toasts.deleted.occasion'));
             try {
-              await cancelOccasionNotifications(occasion!.notificationIds);
               removeOccasion(occasion!.id);
               await deleteOccasion(occasion!.id);
             } catch {

@@ -26,10 +26,7 @@ import { CurrencyPicker } from '@/components/redeemy/CurrencyPicker';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { createSubscription, updateSubscription } from '@/lib/firestoreSubscriptions';
 import { computeCommitmentEndDate } from '@/lib/subscriptionUtils';
-import {
-  scheduleSubscriptionNotifications,
-  cancelSubscriptionNotifications,
-} from '@/lib/subscriptionNotifications';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { parseAmountToAgot } from '@/constants/currencies';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { useAuthStore } from '@/stores/authStore';
@@ -46,7 +43,7 @@ import {
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
 import { formatDate } from '@/lib/formatDate';
 import type { AppColors } from '@/constants/colors';
-import { normalizeTimestampOrNow } from "@/lib/dateUtils";
+import { normalizeTimestamp, normalizeTimestampOrNow } from "@/lib/dateUtils";
 
 // ---------------------------------------------------------------------------
 // Month wheel picker
@@ -520,6 +517,15 @@ function advanceToFuture(signupDate: Date): Date {
 // ---------------------------------------------------------------------------
 
 export default function AddSubscriptionScreen() {
+  const { t } = useTranslation();
+  const { subscriptionId } = useLocalSearchParams<{ subscriptionId?: string }>();
+  const ready = useSubscriptionsStore((s) => !subscriptionId || s.subscriptions.some((item) => item.id === subscriptionId));
+  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  if (!ready) return <MissingItem feature="subscriptions" message={t('subscription.notFound')} />;
+  return <AddSubscriptionForm />;
+}
+
+function AddSubscriptionForm() {
   const router = useRouter();
   const { subscriptionId } = useLocalSearchParams<{ subscriptionId?: string }>();
   const isEditing = !!subscriptionId;
@@ -633,6 +639,9 @@ export default function AddSubscriptionScreen() {
     !isEditing && !saving && (serviceName.trim().length > 0 || currentStepIndex > 0),
   );
 
+  /** The registration date as loaded, to tell whether the user changed it. */
+  const restoredRegistration = useRef<number | null>(null);
+
   // Pre-fill for edit mode
   useEffect(() => {
     if (!isEditing || !existingSubscription) return;
@@ -644,6 +653,26 @@ export default function AddSubscriptionScreen() {
     setReminderSpecialPeriod(s.reminderSpecialPeriodEnabled ?? true);
     if (s.notes) setNotes(s.notes);
 
+    // Restore registration date (free subscriptions use it for review reminders)
+    const restoreRegistration = (d: Date) => {
+      setRegistrationDate(d);
+      restoredRegistration.current = d.getTime();
+    };
+    if (s.registrationDate) {
+      restoreRegistration(normalizeTimestampOrNow(s.registrationDate));
+    } else if (s.billingCycle === SubscriptionBillingCycle.MONTHLY && s.billingDayOfMonth) {
+      // Fallback: reconstruct approximate date from billing day
+      const d = new Date();
+      d.setDate(Math.min(s.billingDayOfMonth, 28));
+      restoreRegistration(d);
+    } else if (s.billingCycle === SubscriptionBillingCycle.ANNUAL && s.nextBillingDate) {
+      // Fallback: go back one year from next billing date
+      const nb = normalizeTimestampOrNow(s.nextBillingDate);
+      const d = new Date(nb);
+      d.setFullYear(d.getFullYear() - 1);
+      restoreRegistration(d);
+    }
+
     // Access type
     if (s.isFree) {
       setAccessType('free'); setPendingAccessType('free');
@@ -652,8 +681,15 @@ export default function AddSubscriptionScreen() {
       setAccessType('paid'); setPendingAccessType('paid');
       setAmountInput((s.amountAgorot / 100).toFixed(2));
 
-      // Special period
-      if (s.specialPeriodType === 'discounted') {
+      // Special period — one that is already over is history, not a setting to re-apply
+      const specialEnd = normalizeTimestamp(s.trialEndsDate);
+      const specialOver = !!specialEnd && specialEnd <= new Date();
+      if (specialOver) {
+        setHasSpecialPeriod(false); setPendingHasSpecialPeriod(false);
+        if (s.isFreeTrial && s.priceAfterTrialAgorot) {
+          setAmountInput((s.priceAfterTrialAgorot / 100).toFixed(2));
+        }
+      } else if (s.specialPeriodType === 'discounted') {
         setHasSpecialPeriod(true); setPendingHasSpecialPeriod(true);
         setSpecialPeriodType('discounted');
         const unit = s.specialPeriodUnit ?? 'months';
@@ -684,22 +720,6 @@ export default function AddSubscriptionScreen() {
           setMonthlyStructure('fixed'); setPendingMonthlyStructure('fixed');
           if (s.commitmentMonths) setCommitmentMonths(s.commitmentMonths);
         }
-      }
-
-      // Restore registration date
-      if (s.registrationDate) {
-        setRegistrationDate(normalizeTimestampOrNow(s.registrationDate));
-      } else if (s.billingCycle === SubscriptionBillingCycle.MONTHLY && s.billingDayOfMonth) {
-        // Fallback: reconstruct approximate date from billing day
-        const d = new Date();
-        d.setDate(Math.min(s.billingDayOfMonth, 28));
-        setRegistrationDate(d);
-      } else if (s.billingCycle === SubscriptionBillingCycle.ANNUAL && s.nextBillingDate) {
-        // Fallback: go back one year from next billing date
-        const nb = normalizeTimestampOrNow(s.nextBillingDate);
-        const d = new Date(nb);
-        d.setFullYear(d.getFullYear() - 1);
-        setRegistrationDate(d);
       }
 
       // Renewal type
@@ -848,6 +868,15 @@ export default function AddSubscriptionScreen() {
       pendingAccessType, pendingHasSpecialPeriod, pendingBillingCycle, pendingMonthlyStructure, pendingRenewalType,
       specialPeriodType, specialAmountInput, amountInput]);
 
+  // A choice card that was tapped but not confirmed with "Continue" is not part of
+  // the form yet, so quick-save would silently drop it.
+  const hasUncommittedChoice =
+    (currentStepId === 'accessType' && pendingAccessType !== accessType) ||
+    (currentStepId === 'specialPeriodQuestion' && pendingHasSpecialPeriod !== hasSpecialPeriod) ||
+    (currentStepId === 'billingCycle' && pendingBillingCycle !== billingCycle) ||
+    (currentStepId === 'monthlyStructure' && pendingMonthlyStructure !== monthlyStructure) ||
+    (currentStepId === 'renewalType' && pendingRenewalType !== renewalType);
+
   // Whether the form is complete enough to allow quick-save in edit mode.
   // All required fields for the current configuration must be filled.
   const isFormComplete = useMemo(() => {
@@ -987,18 +1016,26 @@ export default function AddSubscriptionScreen() {
       : billingCycle ?? SubscriptionBillingCycle.MONTHLY;
 
     // For annual: advance registration date by full years until it's in the future
+    // When the term itself was not edited, keep its stored end: recomputing it from
+    // the registration date would undo a confirmed renewal, or silently confirm one.
+    const sameTerm =
+      !!existingSubscription &&
+      !existingSubscription.isFree &&
+      existingSubscription.billingCycle === resolvedBillingCycle &&
+      restoredRegistration.current === registrationDate.getTime();
     const realNextBillingDate = resolvedBillingCycle === SubscriptionBillingCycle.ANNUAL
-      ? advanceToFuture(registrationDate)
+      ? (sameTerm && existingSubscription.nextBillingDate) || advanceToFuture(registrationDate)
       : undefined;
 
     // Compute commitmentEndDate for monthly fixed (anchored to registrationDate)
     let commitmentEndDate: Date | undefined;
     if (resolvedBillingCycle === SubscriptionBillingCycle.MONTHLY && monthlyStructure === 'fixed') {
-      commitmentEndDate = computeCommitmentEndDate(registrationDate, commitmentMonths);
+      commitmentEndDate =
+        (sameTerm && existingSubscription.commitmentMonths === commitmentMonths && existingSubscription.commitmentEndDate) ||
+        computeCommitmentEndDate(registrationDate, commitmentMonths);
     }
 
-    const subscriptionData: Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'> = {
-      userId: currentUser.uid,
+    const details: Omit<Subscription, 'id' | 'userId' | 'createdAt' | 'updatedAt'> = {
       serviceName: serviceName.trim(),
       registrationDate,
       billingCycle: resolvedBillingCycle,
@@ -1035,33 +1072,19 @@ export default function AddSubscriptionScreen() {
           ? periodicReminderMonths
           : undefined,
       category,
-      status: SubscriptionStatus.ACTIVE,
+      status: existingSubscription?.status ?? SubscriptionStatus.ACTIVE,
       reminderDays: useSettingsStore.getState().subscriptionReminderDays,
       reminderSpecialPeriodEnabled: hasSpecialPeriod ? reminderSpecialPeriod : undefined,
-      notificationIds: [],
       notes: notes.trim() || undefined,
-      ...(familyId
-        ? { familyId, createdBy: currentUser.uid, createdByName: currentUser.displayName ?? '' }
-        : {}),
     };
 
     setSaving(true);
 
     if (isEditing && existingSubscription) {
       try {
-        subscriptionsStore.getState().updateSubscription(existingSubscription.id, subscriptionData);
-        await updateSubscription(existingSubscription.id, subscriptionData);
-        await cancelSubscriptionNotifications(existingSubscription);
-        const scheduled = await scheduleSubscriptionNotifications({
-          id: existingSubscription.id,
-          ...subscriptionData,
-        });
-        // Post-edit system fixup — already logged item_updated at line 1069.
-        await updateSubscription(existingSubscription.id, {
-          notificationIds: scheduled.notificationIds,
-          renewalNotificationId: scheduled.renewalNotificationId,
-          specialPeriodNotificationId: scheduled.specialPeriodNotificationId,
-        }, { silent: true });
+        // Ownership fields are never part of an edit: the item stays its creator's.
+        subscriptionsStore.getState().updateSubscription(existingSubscription.id, details);
+        await updateSubscription(existingSubscription.id, details);
         showToast(t('toasts.updated.subscription'));
         router.back();
       } catch (err) {
@@ -1073,6 +1096,14 @@ export default function AddSubscriptionScreen() {
       }
       return;
     }
+
+    const subscriptionData: Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'> = {
+      userId: currentUser.uid,
+      ...details,
+      ...(familyId
+        ? { familyId, createdBy: currentUser.uid, createdByName: currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member' }
+        : {}),
+    };
 
     // Create new — optimistic
     const tempId = `temp-${Date.now()}`;
@@ -1086,20 +1117,8 @@ export default function AddSubscriptionScreen() {
     subscriptionsStore.getState().addSubscription(optimistic);
 
     try {
-      const newId = await createSubscription(subscriptionData);
+      await createSubscription(subscriptionData);
       subscriptionsStore.getState().removeSubscription(tempId);
-      if (newId) {
-        const scheduled = await scheduleSubscriptionNotifications({
-          id: newId,
-          ...subscriptionData,
-        });
-        // Post-create system fixup — already logged item_created from createSubscription.
-        await updateSubscription(newId, {
-          notificationIds: scheduled.notificationIds,
-          renewalNotificationId: scheduled.renewalNotificationId,
-          specialPeriodNotificationId: scheduled.specialPeriodNotificationId,
-        }, { silent: true });
-      }
       showToast(t('toasts.created.subscription'));
       router.back();
     } catch (err) {
@@ -1738,7 +1757,7 @@ export default function AddSubscriptionScreen() {
       fadeAnim={fadeAnim}
       slideAnim={slideAnim}
       footerButton={renderFooterButton()}
-      onSave={isEditing && isFormComplete ? handleSave : undefined}
+      onSave={isEditing && isFormComplete && !hasUncommittedChoice ? handleSave : undefined}
       isSaving={saving}
     >
       {renderCurrentStep()}

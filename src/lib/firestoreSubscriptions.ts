@@ -1,6 +1,6 @@
 import {
   collection,
-  addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   doc,
@@ -19,6 +19,7 @@ import { normalizeTimestamp, stripUndefined, buildUpdatePayload, ownerQuery } fr
 import { logEvent } from './eventLog';
 import { type Subscription } from '@/types/subscriptionTypes';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
+import { useSyncStore } from '@/stores/syncStore';
 
 const SUBSCRIPTIONS_COLLECTION = 'subscriptions';
 
@@ -29,13 +30,14 @@ const SUBSCRIPTIONS_COLLECTION = 'subscriptions';
 function docToSubscription(d: DocumentSnapshot): Subscription {
   const data = d.data()!;
   return {
-    ...(data as Omit<Subscription, 'id' | 'registrationDate' | 'nextBillingDate' | 'trialEndsDate' | 'commitmentEndDate' | 'cancelledAt' | 'createdAt' | 'updatedAt'>),
+    ...(data as Omit<Subscription, 'id' | 'registrationDate' | 'nextBillingDate' | 'trialEndsDate' | 'commitmentEndDate' | 'cancelledAt' | 'expiredAt' | 'createdAt' | 'updatedAt'>),
     id: d.id,
     registrationDate:  normalizeTimestamp(data.registrationDate),
     nextBillingDate:   normalizeTimestamp(data.nextBillingDate),
     trialEndsDate:     normalizeTimestamp(data.trialEndsDate),
     commitmentEndDate: normalizeTimestamp(data.commitmentEndDate),
     cancelledAt:       normalizeTimestamp(data.cancelledAt),
+    expiredAt:         normalizeTimestamp(data.expiredAt),
     createdAt:         normalizeTimestamp(data.createdAt) ?? new Date(),
     updatedAt:         normalizeTimestamp(data.updatedAt) ?? new Date(),
   } as Subscription;
@@ -53,12 +55,16 @@ function docToSubscription(d: DocumentSnapshot): Subscription {
  * Returns an unsubscribe function — call on screen unmount.
  */
 export function subscribeToSubscriptions(userId: string, familyId?: string | null): Unsubscribe {
+  useSyncStore.getState().setConfirmed('subscriptions', false);
   return onSnapshot(
     ownerQuery(SUBSCRIPTIONS_COLLECTION, userId, familyId),
+    // Metadata changes are needed to learn when the server has confirmed a cached list.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const subscriptions: Subscription[] = snapshot.docs.map(docToSubscription);
       useSubscriptionsStore.getState().setSubscriptions(subscriptions);
       useSubscriptionsStore.getState().setLoading(false);
+      if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('subscriptions', true);
     },
     (_error) => {
       useSubscriptionsStore.getState().setError('Could not load subscriptions. Check your connection.');
@@ -81,8 +87,8 @@ export async function createSubscription(
   try {
     const colRef = collection(db, SUBSCRIPTIONS_COLLECTION);
     const data = stripUndefined({ ...subscriptionData, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    const docRef = await addDoc(colRef, data);
-    await updateDoc(docRef, { id: docRef.id });
+    const docRef = doc(colRef);
+    await setDoc(docRef, { ...data, id: docRef.id });
     void logEvent('item_created', { itemCategory: 'subscription', itemId: docRef.id });
     return docRef.id;
   } catch (err) {

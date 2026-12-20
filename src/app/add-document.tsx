@@ -20,7 +20,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { createDocument, updateDocument } from '@/lib/firestoreDocuments';
-import { uploadEntityImage, type DocumentImage } from '@/lib/imageUpload';
+import { deleteImages, removedImages, uploadFormPhotos } from '@/lib/imageUpload';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { usePhotoPicker } from '@/hooks/usePhotoPicker';
 import { PhotoPickerStep, type PhotoItem } from '@/components/redeemy/PhotoPickerStep';
 import { useAuthStore } from '@/stores/authStore';
@@ -231,6 +232,15 @@ function makeStyles(colors: AppColors, isRTL: boolean) {
 // ---------------------------------------------------------------------------
 
 export default function AddDocumentScreen() {
+  const { t } = useTranslation();
+  const { documentId } = useLocalSearchParams<{ documentId?: string }>();
+  const ready = useDocumentsStore((s) => !documentId || s.documents.some((item) => item.id === documentId));
+  // The form is pre-filled once, on mount, so an edit must wait for its item.
+  if (!ready) return <MissingItem feature="documents" message={t('document.notFound')} />;
+  return <AddDocumentForm />;
+}
+
+function AddDocumentForm() {
   const router = useRouter();
   const { documentId } = useLocalSearchParams<{ documentId?: string }>();
   const isEditing = !!documentId;
@@ -317,6 +327,8 @@ export default function AddDocumentScreen() {
   // Can continue
   // ---------------------------------------------------------------------------
 
+  const formComplete = ownerName.trim().length > 0 && (docType !== 'other' || customTypeName.trim().length > 0);
+
   const canContinue = useMemo(() => {
     switch (currentStepId) {
       case 'type': return true;
@@ -371,49 +383,54 @@ export default function AddDocumentScreen() {
       return;
     }
 
+    if (!formComplete) {
+      Alert.alert(t('common.error'), t('common.missingDetails'));
+      return;
+    }
+
     setSaving(true);
 
     const displayName = currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member';
-    const data = {
-      userId: currentUser.uid,
-      ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
+    // Cleared optional fields must be sent as undefined so an edit removes them.
+    const details = {
       type: docType,
-      ...(docType === 'other' && customTypeName.trim() ? { customTypeName: customTypeName.trim() } : {}),
-      ...(typeDetail.trim() ? { typeDetail: typeDetail.trim() } : {}),
+      customTypeName: docType === 'other' ? customTypeName.trim() || undefined : undefined,
+      typeDetail: typeDetail.trim() || undefined,
       ownerName: ownerName.trim(),
       expirationDate,
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
+      notes: notes.trim() || undefined,
     };
 
-    if (isEditing && documentId) {
+    if (isEditing && existingDocument) {
       try {
-        updateDocumentInStore(documentId, data);
-        await updateDocument(documentId, data);
-
-        const hasLocalPhotos = photoItems.some((item) => item.type === 'local');
-        const existingImgCount = existingDocument?.images?.length ?? (existingDocument?.imageUrl ? 1 : 0);
-        if (hasLocalPhotos || photoItems.length !== existingImgCount) {
-          const uploadedImages = await Promise.all(
-            photoItems.map((item, i) =>
-              item.type === 'existing'
-                ? Promise.resolve(item.image)
-                : uploadEntityImage(item.uri, 'documents', documentId, i)
-            )
-          );
-          updateDocumentInStore(documentId, { images: uploadedImages });
-          // Post-edit system fixup — already logged item_updated above.
-          await updateDocument(documentId, { images: uploadedImages }, { silent: true });
-        }
+        const before = existingDocument.images ?? [];
+        const removed = removedImages(before, photoItems);
+        const photosChanged = removed.length > 0 || photoItems.some((item) => item.type === 'local');
+        // Ownership fields are never part of an edit: the item stays its creator's.
+        const changes = {
+          ...details,
+          ...(photosChanged ? { images: await uploadFormPhotos(photoItems, 'documents', existingDocument.id) } : {}),
+        };
+        updateDocumentInStore(existingDocument.id, changes);
+        await updateDocument(existingDocument.id, changes);
+        void deleteImages(removed);
 
         showToast(t('toasts.updated.document'));
         router.back();
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
+        updateDocumentInStore(existingDocument.id, existingDocument);
         setSaving(false);
         Alert.alert(t('addDocument.error.save'), errMsg || t('addDocument.error.saveMessage'));
       }
       return;
     }
+
+    const data = {
+      userId: currentUser.uid,
+      ...(familyId ? { familyId, createdBy: currentUser.uid, createdByName: displayName } : {}),
+      ...details,
+    };
 
     // Create new — use a temp ID for optimistic update
     const tempId = `temp-${Date.now()}`;
@@ -428,15 +445,13 @@ export default function AddDocumentScreen() {
       const docId = await createDocument(data);
 
       if (photoItems.length > 0) {
-        const uploadedImages = await Promise.all(
-          photoItems.map((item, i) =>
-            item.type === 'existing'
-              ? Promise.resolve(item.image)
-              : uploadEntityImage(item.uri, 'documents', docId, i)
-          )
-        );
-        // Post-create system fixup — already logged item_created from createDocument.
-        await updateDocument(docId, { images: uploadedImages }, { silent: true });
+        // The document already exists, so a failed upload must not look like a failed save.
+        try {
+          const uploadedImages = await uploadFormPhotos(photoItems, 'documents', docId);
+          await updateDocument(docId, { images: uploadedImages }, { silent: true });
+        } catch {
+          Alert.alert(t('addDocument.error.photo'));
+        }
       }
 
       removeDocumentFromStore(tempId);
@@ -665,7 +680,7 @@ export default function AddDocumentScreen() {
       fadeAnim={fadeAnim}
       slideAnim={slideAnim}
       footerButton={footerButton}
-      onSave={isEditing ? handleSave : undefined}
+      onSave={isEditing && formComplete ? handleSave : undefined}
       isSaving={saving}
       extras={cropOverlay ?? undefined}
     >

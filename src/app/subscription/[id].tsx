@@ -15,7 +15,6 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { updateSubscription, deleteSubscription } from '@/lib/firestoreSubscriptions';
-import { cancelSubscriptionNotifications } from '@/lib/subscriptionNotifications';
 import { logEvent } from '@/lib/eventLog';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
@@ -31,7 +30,7 @@ import { DetailAddedFooter } from '@/components/redeemy/DetailAddedFooter';
 import { HeroCard } from '@/components/redeemy/HeroCard';
 import { HeroBadge } from '@/components/redeemy/HeroBadge';
 import { DetailScreenHeader } from '@/components/redeemy/DetailScreenHeader';
-import { NotFoundScreen } from '@/components/redeemy/NotFoundScreen';
+import { MissingItem } from '@/components/redeemy/MissingItem';
 import { SubscriptionRenewalPrompt } from '@/components/redeemy/SubscriptionRenewalPrompt';
 import { SubscriptionBillingCycle, SubscriptionStatus } from '@/types/subscriptionTypes';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
@@ -141,7 +140,7 @@ export default function SubscriptionDetailScreen() {
 
   // Not-found guard
   if (!sub) {
-    return <NotFoundScreen message={t('subscription.notFound')} />;
+    return <MissingItem feature="subscriptions" message={t('subscription.notFound')} />;
   }
 
   // -------------------------------------------------------------------------
@@ -170,14 +169,13 @@ export default function SubscriptionDetailScreen() {
         onPress: async () => {
           setLoading(true);
           try {
-            await cancelSubscriptionNotifications(s);
             updateSubInStore(s.id, { status: SubscriptionStatus.CANCELLED, cancelledAt: new Date() });
             await updateSubscription(s.id, { status: SubscriptionStatus.CANCELLED, cancelledAt: new Date() }, { silent: true });
             void logEvent('subscription_cancelled', { itemCategory: 'subscription', itemId: s.id });
             showToast(t('toasts.subscriptionCancelled'));
             router.back();
           } catch {
-            updateSubInStore(s.id, { status: SubscriptionStatus.ACTIVE, cancelledAt: undefined });
+            updateSubInStore(s.id, { status: s.status, cancelledAt: s.cancelledAt });
             Alert.alert(t('common.error'), t('subscription.cancel.error'));
           } finally {
             setLoading(false);
@@ -209,7 +207,6 @@ export default function SubscriptionDetailScreen() {
             router.back();
             showToast(t('toasts.deleted.subscription'));
             try {
-              await cancelSubscriptionNotifications(s);
               removeSubFromStore(s.id);
               await deleteSubscription(s.id);
             } catch {

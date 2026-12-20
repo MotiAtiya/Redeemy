@@ -1,0 +1,119 @@
+import { computeReminders, type ReminderItems, type ReminderSettings } from '@/lib/reminders/computeReminders';
+import { SubscriptionBillingCycle, SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
+import { CreditStatus, type Credit } from '@/types/creditTypes';
+import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
+import type { Document } from '@/types/documentTypes';
+import type { Occasion } from '@/types/occasionTypes';
+import en from '@/locales/en.json';
+import he from '@/locales/he.json';
+
+const NOW = new Date(2026, 5, 15, 10, 0);
+const SETTINGS: ReminderSettings = {
+  notificationsEnabled: true, notificationHour: 9, notificationMinute: 30,
+  creditReminderDays: 7, creditLastDayAlert: true,
+  warrantyReminderDays: 7, warrantyLastDayAlert: true,
+  subscriptionReminderDays: 3, subscriptionLastDayAlert: true,
+  occasionEarlyReminderDays: 0, occasionOnDayAlert: true,
+  documentReminderDays: 30, documentExpiryAlert: true,
+};
+
+const run = (items: Partial<ReminderItems>, settings: Partial<ReminderSettings> = {}, now = NOW) =>
+  computeReminders(
+    { credits: [], warranties: [], subscriptions: [], occasions: [], documents: [], ...items },
+    { ...SETTINGS, ...settings },
+    { userId: 'me', now, language: 'he', t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), formatAmount: (a, c) => `${c ?? 'ILS'}${a / 100}` },
+  );
+const summary = (r: ReturnType<typeof run>) =>
+  r.map((x) => [x.key, `${x.date.getFullYear()}-${x.date.getMonth() + 1}-${x.date.getDate()} ${x.date.getHours()}:${x.date.getMinutes()}`]);
+
+const credit = (o: Partial<Credit> = {}) =>
+  ({ id: 'c', userId: 'me', storeName: 'Zara', amount: 2000, currency: 'USD', status: CreditStatus.ACTIVE, expirationDate: new Date(2026, 6, 20, 18), ...o }) as Credit;
+const sub = (o: Partial<Subscription> = {}) =>
+  ({ id: 's', userId: 'me', serviceName: 'Netflix', status: SubscriptionStatus.ACTIVE, isFree: false, isFreeTrial: false, billingCycle: SubscriptionBillingCycle.MONTHLY, billingDayOfMonth: 20, hasFixedPeriod: false, registrationDate: new Date(2026, 4, 20), ...o }) as Subscription;
+
+beforeAll(() => jest.useFakeTimers().setSystemTime(NOW));
+afterAll(() => jest.useRealTimers());
+
+describe('credits, warranties and documents', () => {
+  it('reminds before expiry and on the last day, at the chosen time', () => {
+    expect(summary(run({ credits: [credit()] }))).toEqual([['credit:c:soon', '2026-7-13 9:30'], ['credit:c:last', '2026-7-20 9:30']]);
+  });
+  it('uses the currency of the credit itself', () => {
+    expect(run({ credits: [credit()] })[0].body).toContain('USD20');
+  });
+  it('has nothing for redeemed, undated, unsaved or other people\'s credits', () => {
+    expect(run({ credits: [credit({ status: CreditStatus.REDEEMED }), credit({ expirationDate: undefined }), credit({ id: 'temp-1' }), credit({ userId: 'relative' })] })).toEqual([]);
+  });
+  it('opens the warranty, with warranty texts', () => {
+    const w = { id: 'w', userId: 'me', storeName: 'KSP', productName: 'TV', status: WarrantyStatus.ACTIVE, noExpiry: false, expirationDate: new Date(2026, 6, 20) } as Warranty;
+    const [first] = run({ warranties: [w] });
+    expect(first.url).toBe('/warranty/w');
+    expect(first.title).toBe('reminders.warranty.title');
+    expect(run({ warranties: [{ ...w, noExpiry: true }] })).toEqual([]);
+  });
+  it('reminds about documents', () => {
+    const d = { id: 'd', userId: 'me', type: 'passport', ownerName: 'Dana', expirationDate: new Date(2026, 8, 1) } as Document;
+    expect(summary(run({ documents: [d] }))).toEqual([['document:d:soon', '2026-8-2 9:30'], ['document:d:last', '2026-9-1 9:30']]);
+  });
+  it('is empty when notifications are off', () => {
+    expect(run({ credits: [credit()] }, { notificationsEnabled: false })).toEqual([]);
+  });
+});
+
+describe('subscriptions', () => {
+  it('reminds before a trial ends even when the subscription is open-ended', () => {
+    const keys = run({ subscriptions: [sub({ isFreeTrial: true, specialPeriodType: 'trial', specialPeriodUnit: 'months', specialPeriodMonths: 1, trialEndsDate: new Date(2026, 6, 1), reminderSpecialPeriodEnabled: true })] });
+    expect(summary(keys)[0]).toEqual(['subscription:s:special', '2026-6-24 9:30']);
+    expect(keys.map((k) => k.key)).toContain('subscription:s:review');
+  });
+  it('states the real number of days for a short trial', () => {
+    const [r] = run({ subscriptions: [sub({ specialPeriodType: 'trial', specialPeriodUnit: 'days', specialPeriodDays: 6, trialEndsDate: new Date(2026, 5, 20), reminderSpecialPeriodEnabled: true })] });
+    expect(r.date.getDate()).toBe(17);
+    expect(r.body).toContain('"count":3');
+  });
+  it('never reminds before an intermediate billing day of a commitment', () => {
+    const r = run({ subscriptions: [sub({ hasFixedPeriod: true, commitmentMonths: 12, commitmentEndDate: new Date(2027, 4, 20), renewalType: 'manual' })] });
+    expect(summary(r)).toEqual([['subscription:s:soon', '2027-5-17 9:30'], ['subscription:s:last', '2027-5-19 9:30']]);
+    expect(r[0].title).toBe('reminders.subscription.endsTitle');
+  });
+  it('treats an old monthly record without term data as open-ended, not by billing day', () => {
+    expect(run({ subscriptions: [sub({ hasFixedPeriod: undefined })] }).map((r) => r.key)).toEqual(['subscription:s:review']);
+  });
+  it('uses the annual term end', () => {
+    const annual = sub({ billingCycle: SubscriptionBillingCycle.ANNUAL, hasFixedPeriod: undefined, nextBillingDate: new Date(2026, 7, 10), renewalType: 'auto' });
+    expect(summary(run({ subscriptions: [annual] }))).toEqual([['subscription:s:soon', '2026-8-7 9:30'], ['subscription:s:last', '2026-8-9 9:30']]);
+    expect(run({ subscriptions: [annual] }, { subscriptionReminderDays: 1 })).toHaveLength(1);
+  });
+  it('keeps the review on its own day until the reminder time has passed', () => {
+    const s = sub({ isFree: true, freeReviewReminderMonths: 1, registrationDate: new Date(2026, 4, 15) });
+    expect(summary(run({ subscriptions: [s] }, {}, new Date(2026, 5, 15, 8)))).toEqual([['subscription:s:review', '2026-6-15 9:30']]);
+    expect(summary(run({ subscriptions: [s] }, {}, new Date(2026, 5, 15, 10)))).toEqual([['subscription:s:review', '2026-7-15 9:30']]);
+  });
+  it('clamps month ends instead of overflowing', () => {
+    const s = sub({ isFree: true, freeReviewReminderMonths: 1, registrationDate: new Date(2026, 4, 31) });
+    expect(summary(run({ subscriptions: [s] }))).toEqual([['subscription:s:review', '2026-6-30 9:30']]);
+  });
+});
+
+describe('occasions', () => {
+  it('distinguishes early and on-day reminders and names the person clearly', () => {
+    const o = { id: 'o', userId: 'me', type: 'birthday', name: 'Dana', nameNote: 'work', eventDate: new Date(1990, 7, 1), useHebrewDate: false, afterSunset: false } as Occasion;
+    const r = run({ occasions: [o] }, { occasionEarlyReminderDays: 7 });
+    expect(summary(r).slice(0, 2)).toEqual([['occasion:o:soon:2026', '2026-7-25 9:30'], ['occasion:o:today:2026', '2026-8-1 9:30']]);
+    expect(r[0].body).not.toBe(r[1].body);
+    expect(r[0].title).toContain('Dana (work)');
+  });
+});
+
+it('has every plural form each language needs', () => {
+  const missing: string[] = [];
+  const walk = (node: Record<string, unknown>, path: string, forms: string[]) => {
+    for (const [k, v] of Object.entries(node)) {
+      if (typeof v === 'object') walk(v as Record<string, unknown>, `${path}.${k}`, forms);
+      else if (k.endsWith('_other')) for (const f of forms) if (!(k.replace('_other', f) in node)) missing.push(`${path}.${k.replace('_other', f)}`);
+    }
+  };
+  walk(he.reminders, 'he', ['_one', '_two']);
+  walk(en.reminders, 'en', ['_one']);
+  expect(missing).toEqual([]);
+});

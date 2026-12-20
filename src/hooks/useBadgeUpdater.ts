@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { useCreditsStore } from '@/stores/creditsStore';
-import { updateBadgeCount } from '@/lib/notifications';
+import { clearBadge, updateBadgeCount } from '@/lib/notifications';
 import type { Credit } from '@/types/creditTypes';
 
 /**
@@ -17,13 +16,13 @@ export function useBadgeUpdater() {
   creditsRef.current = credits;
 
   useEffect(() => {
-    Notifications.setBadgeCountAsync(0);
+    void clearBadge();
 
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        Notifications.setBadgeCountAsync(0);
+        void clearBadge();
       } else if (nextState === 'background') {
-        updateBadgeCount(creditsRef.current);
+        void updateBadgeCount(creditsRef.current);
       }
     });
 

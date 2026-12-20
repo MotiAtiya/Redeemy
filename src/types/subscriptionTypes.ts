@@ -54,7 +54,8 @@ export interface Subscription {
   // Reminders
   reminderDays: number;
   reminderSpecialPeriodEnabled?: boolean;  // schedule reminder 7 days before special period ends
-  notificationIds: string[];       // advance reminders (before billing)
+  /** @deprecated Reminder ids are per device; see lib/reminders. Kept for old records. */
+  notificationIds?: string[];
   renewalNotificationId?: string;  // on-day notification for auto-renewal
   specialPeriodNotificationId?: string; // reminder 7 days before special period ends
   // Optional

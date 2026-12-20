@@ -15,10 +15,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { cancelAllNotifications, rescheduleAllNotifications } from '@/lib/notifications';
+import { requestNotificationPermission } from '@/lib/notifications';
 import { ReminderSection } from '@/components/redeemy/ReminderSection';
 import { type DaysOption } from '@/components/redeemy/DaysPickerSheet';
-import { useCreditsStore } from '@/stores/creditsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { REMINDER_PRESETS } from '@/constants/reminders';
 import { SUBSCRIPTION_REMINDER_PRESETS } from '@/constants/subscriptionReminders';
@@ -103,7 +102,6 @@ export default function NotificationSettingsScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
-  const credits = useCreditsStore((s) => s.credits);
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
   const notificationHour = useSettingsStore((s) => s.notificationHour);
@@ -202,21 +200,17 @@ export default function NotificationSettingsScreen() {
     label: documentReminderLabel(days),
   }));
 
-  async function handleMasterToggle(enabled: boolean) {
+  // Changing a setting is enough: useReminderSync updates this device's reminders.
+  function handleMasterToggle(enabled: boolean) {
     setNotificationsEnabled(enabled);
-    if (!enabled) {
-      await cancelAllNotifications();
-    } else {
-      const activeCredits = credits.filter((c) => c.status === 'active');
-      await rescheduleAllNotifications(activeCredits);
-    }
+    if (enabled) void requestNotificationPermission();
   }
 
-  async function handleNotifTimeChange(_: DateTimePickerEvent, date?: Date) {
-    if (!date) return;
+  function handleNotifTimeChange(event: DateTimePickerEvent, date?: Date) {
+    // Android shows its own dialog: close first, or re-rendering opens it again
+    if (Platform.OS === 'android') setShowNotifTimeSheet(false);
+    if (event.type === 'dismissed' || !date) return;
     setNotificationTime(date.getHours(), date.getMinutes());
-    const activeCredits = credits.filter((c) => c.status === 'active');
-    await rescheduleAllNotifications(activeCredits);
   }
 
   return (
@@ -380,7 +374,10 @@ export default function NotificationSettingsScreen() {
 
       {/* Notification Time bottom sheet — keeps its own inline impl since it's
           a time picker (DateTimePicker), not a list of preset days. */}
-      <Modal visible={showNotifTimeSheet} transparent animationType="slide" onRequestClose={() => setShowNotifTimeSheet(false)}>
+      {Platform.OS === 'android' && showNotifTimeSheet && (
+        <DateTimePicker value={notifTimeDate} mode="time" display="default" onChange={handleNotifTimeChange} />
+      )}
+      <Modal visible={showNotifTimeSheet && Platform.OS !== 'android'} transparent animationType="slide" onRequestClose={() => setShowNotifTimeSheet(false)}>
         <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowNotifTimeSheet(false)} />
         <View style={styles.sheet}>
           <View style={styles.sheetHandle} />
@@ -388,7 +385,7 @@ export default function NotificationSettingsScreen() {
           <DateTimePicker
             value={notifTimeDate}
             mode="time"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+            display="spinner"
             onChange={handleNotifTimeChange}
             style={{ width: '100%' }}
             textColor={colors.textPrimary}

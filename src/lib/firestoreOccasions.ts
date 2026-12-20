@@ -18,6 +18,7 @@ import { normalizeTimestamp, stripUndefined, buildUpdatePayload, ownerQuery } fr
 import { logEvent } from './eventLog';
 import { type Occasion } from '@/types/occasionTypes';
 import { useOccasionsStore } from '@/stores/occasionsStore';
+import { useSyncStore } from '@/stores/syncStore';
 
 const OCCASIONS_COLLECTION = 'occasions';
 
@@ -26,8 +27,11 @@ const OCCASIONS_COLLECTION = 'occasions';
 // ---------------------------------------------------------------------------
 
 export function subscribeToOccasions(userId: string, familyId?: string | null): Unsubscribe {
+  useSyncStore.getState().setConfirmed('occasions', false);
   return onSnapshot(
     ownerQuery(OCCASIONS_COLLECTION, userId, familyId),
+    // Metadata changes are needed to learn when the server has confirmed a cached list.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const occasions: Occasion[] = snapshot.docs.map((d) => {
         const data = d.data();
@@ -41,6 +45,7 @@ export function subscribeToOccasions(userId: string, familyId?: string | null): 
       });
       useOccasionsStore.getState().setOccasions(occasions);
       useOccasionsStore.getState().setLoading(false);
+      if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('occasions', true);
     },
     (error) => {
       console.error('Occasions snapshot error:', error);
