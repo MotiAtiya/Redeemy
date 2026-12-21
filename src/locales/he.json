@@ -170,7 +170,8 @@
     "dataSection": "הנתונים שלכם",
     "privacyRow": "איך הנתונים שלכם מוגנים",
     "exportRow": "הורדת כל הנתונים",
-    "exportRowSubtitle": "קובץ אחד שנפתח באקסל"
+    "exportRowSubtitle": "קובץ אחד שנפתח באקסל",
+    "exportRowSubtitleZip": "תמונות, קבצים וטבלה, בקובץ אחד"
   },
   "account": {
     "title": "חשבון",
@@ -1579,7 +1580,19 @@
       "monthly": "חודשי",
       "annual": "שנתי",
       "free": "חינמי"
-    }
+    },
+    "hintZip": "קובץ ZIP אחד: כל התמונות וקובצי ה-PDF מסודרים בתיקיות, וטבלה של כל הפריטים שנפתחת באקסל ובגוגל שיטס.",
+    "progress": "מורידים קבצים: {{done}} מתוך {{total}}",
+    "photo": "תמונה {{number}}",
+    "folder": {
+      "credit": "זיכויים",
+      "warranty": "אחריויות",
+      "document": "מסמכים"
+    },
+    "missing_one": "קובץ אחד לא ירד. בטבלה יש אליו קישור.",
+    "missing_two": "שני קבצים לא ירדו. בטבלה יש אליהם קישורים.",
+    "missing_many": "{{count}} קבצים לא ירדו. בטבלה יש אליהם קישורים.",
+    "missing_other": "{{count}} קבצים לא ירדו. בטבלה יש אליהם קישורים."
   },
   "warrantyClaim": {
     "button": "משהו התקלקל?",
@@ -1627,6 +1640,26 @@
     "failed_one": "פריט אחד לא נשמר. נסו שוב.",
     "failed_two": "שני פריטים לא נשמרו. נסו שוב.",
     "failed_many": "{{count}} פריטים לא נשמרו. נסו שוב.",
-    "failed_other": "{{count}} פריטים לא נשמרו. נסו שוב."
+    "failed_other": "{{count}} פריטים לא נשמרו. נסו שוב.",
+    "provider": "אצל מי?",
+    "providerOf": "אצל מי {{name}}?",
+    "groups": {
+      "cell": {
+        "label": "סלולר",
+        "name": "{{provider}}"
+      },
+      "internet": {
+        "label": "אינטרנט",
+        "name": "{{provider}} אינטרנט"
+      },
+      "tv": {
+        "label": "טלוויזיה",
+        "name": "{{provider}}"
+      },
+      "health": {
+        "label": "ביטוח משלים בקופת חולים",
+        "name": "ביטוח משלים {{provider}}"
+      }
+    }
   }
 }

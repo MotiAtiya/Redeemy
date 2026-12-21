@@ -17,6 +17,79 @@ export const QUICK_SERVICES = [
   'Netflix', 'Spotify', 'YouTube Premium', 'Disney+', 'ChatGPT Plus', 'Apple iCloud+', 'Amazon Prime',
 ] as const;
 
+/** A provider's name in each language the app speaks. */
+export interface QuickProvider {
+  he: string;
+  en: string;
+}
+
+/**
+ * Household bills almost everyone in Israel pays: one row each, where the
+ * provider is picked from a few. The saved name is the provider's, through the
+ * group's `quickStart.groups.{id}.name` (e.g. "HOT Internet").
+ */
+export interface QuickGroup {
+  id: 'cell' | 'internet' | 'tv' | 'health';
+  icon: 'phone-portrait-outline' | 'wifi-outline' | 'tv-outline' | 'medkit-outline';
+  category: string;
+  providers: QuickProvider[];
+}
+
+export const QUICK_GROUPS: QuickGroup[] = [
+  {
+    id: 'cell',
+    icon: 'phone-portrait-outline',
+    category: 'communication',
+    providers: [
+      { he: 'פרטנר', en: 'Partner' },
+      { he: 'סלקום', en: 'Cellcom' },
+      { he: 'פלאפון', en: 'Pelephone' },
+      { he: 'הוט מובייל', en: 'HOT Mobile' },
+      { he: 'גולן טלקום', en: 'Golan Telecom' },
+      { he: '012 מובייל', en: '012 Mobile' },
+      { he: 'רמי לוי', en: 'Rami Levi' },
+    ],
+  },
+  {
+    id: 'internet',
+    icon: 'wifi-outline',
+    category: 'communication',
+    providers: [
+      { he: 'בזק', en: 'Bezeq' },
+      { he: 'הוט', en: 'HOT' },
+      { he: 'פרטנר', en: 'Partner' },
+      { he: 'סלקום', en: 'Cellcom' },
+    ],
+  },
+  {
+    id: 'tv',
+    icon: 'tv-outline',
+    category: 'entertainment',
+    providers: [
+      { he: 'yes', en: 'yes' },
+      { he: 'HOT', en: 'HOT' },
+      { he: 'פרטנר TV', en: 'Partner TV' },
+      { he: 'סלקום TV', en: 'Cellcom TV' },
+    ],
+  },
+  {
+    id: 'health',
+    icon: 'medkit-outline',
+    category: 'health',
+    providers: [
+      { he: 'כללית', en: 'Clalit' },
+      { he: 'מכבי', en: 'Maccabi' },
+      { he: 'מאוחדת', en: 'Meuhedet' },
+      { he: 'לאומית', en: 'Leumit' },
+    ],
+  },
+];
+
+/** The provider's name as shown, in the app's language. */
+export function providerLabel(provider: QuickProvider, language: string): string {
+  return language === 'he' ? provider.he : provider.en;
+}
+
 export function quickDocumentDetails(type: DocumentType, expires: Date, ownerName: string): ItemDetails<Document> {
   return { type, ownerName, expirationDate: atNoon(expires) };
 }
@@ -28,12 +101,13 @@ export function quickSubscriptionDetails(
   currency: CurrencyCode,
   reminderDays: number,
   today: Date = new Date(),
+  category?: string,
 ): SubscriptionDetails {
   const day = startOfDay(today);
   return subscriptionDetails(
     {
       serviceName,
-      category: getCategoryForService(serviceName) ?? 'other',
+      category: category ?? getCategoryForService(serviceName) ?? 'other',
       currency,
       notes: '',
       billing: 'monthly',

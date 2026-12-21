@@ -7,7 +7,15 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { createDocument, updateDocument } from '@/lib/firestoreDocuments';
 import { createSubscription, updateSubscription } from '@/lib/firestoreSubscriptions';
 import { parseAmountToAgot } from '@/lib/formatCurrency';
-import { QUICK_DOCUMENTS, QUICK_SERVICES, quickDocumentDetails, quickSubscriptionDetails } from '@/lib/quickStart';
+import {
+  QUICK_DOCUMENTS,
+  QUICK_GROUPS,
+  QUICK_SERVICES,
+  providerLabel,
+  quickDocumentDetails,
+  quickSubscriptionDetails,
+  type QuickGroup,
+} from '@/lib/quickStart';
 import { saveItem } from '@/lib/saveItem';
 import { textStart } from '@/lib/textStart';
 import { useAuthStore } from '@/stores/authStore';
@@ -18,6 +26,7 @@ import { showToast } from '@/stores/toastStore';
 import { useUIStore } from '@/stores/uiStore';
 import type { Document, DocumentType } from '@/types/documentTypes';
 import type { Subscription } from '@/types/subscriptionTypes';
+import { ChoiceChips } from '../ChoiceChips';
 import { PrimaryButton } from '../PrimaryButton';
 import { StepDatePicker } from '../StepDatePicker';
 
@@ -31,18 +40,43 @@ interface Props {
 /** "What do you already have?": the first items in a few taps, each with only what its reminder needs. */
 export function QuickStart({ onDone, onFamilyCode }: Props) {
   const colors = useAppTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currency = useSettingsStore((s) => s.currency);
   const symbol = CURRENCY_SYMBOLS[currency];
 
   // A picked document waits for its date; a picked service for its price
   const [documents, setDocuments] = useState<Partial<Record<DocumentType, Date | null>>>({});
   const [services, setServices] = useState<Record<string, string>>({});
+  // A picked household bill waits for its provider (an index into the group's list) and its price
+  const [groups, setGroups] = useState<Partial<Record<QuickGroup['id'], { provider: number | null; price: string }>>>({});
   const [saving, setSaving] = useState(false);
 
   const readyDocuments = QUICK_DOCUMENTS.filter((type) => documents[type]);
   const readyServices = QUICK_SERVICES.filter((name) => parseAmountToAgot(services[name] ?? '') > 0);
-  const count = readyDocuments.length + readyServices.length;
+  const readyGroups = QUICK_GROUPS.filter((g) => {
+    const picked = groups[g.id];
+    return picked != null && picked.provider != null && parseAmountToAgot(picked.price) > 0;
+  });
+  const count = readyDocuments.length + readyGroups.length + readyServices.length;
+
+  /** The saved name, e.g. "HOT Internet": the group's wording around the provider's name. */
+  function groupServiceName(group: QuickGroup): string {
+    const provider = group.providers[groups[group.id]!.provider!];
+    return t(`quickStart.groups.${group.id}.name`, { provider: providerLabel(provider, i18n.language) });
+  }
+
+  function toggleGroup(id: QuickGroup['id']) {
+    setGroups((g) => {
+      const next = { ...g };
+      if (id in next) delete next[id];
+      else next[id] = { provider: null, price: '' };
+      return next;
+    });
+  }
+
+  function updateGroup(id: QuickGroup['id'], change: Partial<{ provider: number; price: string }>) {
+    setGroups((g) => ({ ...g, [id]: { ...g[id]!, ...change } }));
+  }
 
   function toggleDocument(type: DocumentType) {
     setDocuments((d) => {
@@ -83,6 +117,22 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
           update: updateDocument,
         }),
       ),
+      ...readyGroups.map((group) =>
+        saveItem<Subscription>({
+          existing: undefined,
+          details: quickSubscriptionDetails(
+            groupServiceName(group),
+            parseAmountToAgot(groups[group.id]!.price),
+            currency,
+            subscriptionReminderDays,
+            new Date(),
+            group.category,
+          ),
+          store: { add: subs.addSubscription, update: subs.updateSubscription, remove: subs.removeSubscription },
+          create: createSubscription,
+          update: updateSubscription,
+        }),
+      ),
       ...readyServices.map((name) =>
         saveItem<Subscription>({
           existing: undefined,
@@ -105,10 +155,39 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
     onDone();
   }
 
-  function check(on: boolean) {
+  /** Filled once the item has what its reminder needs; outlined in green while it is still waiting. */
+  function check(on: boolean, picked = on) {
     return (
-      <View style={[styles.check, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : { borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.check,
+          on ? { backgroundColor: colors.primary, borderColor: colors.primary } : { borderColor: picked ? colors.primary : colors.border },
+        ]}
+      >
         {on && <Ionicons name="checkmark" size={16} color={colors.onPrimary} />}
+      </View>
+    );
+  }
+
+  function priceField(name: string, value: string, onChange: (text: string) => void, autoFocus = false) {
+    return (
+      <View style={styles.priceRow}>
+        <View style={styles.fill}>
+          <Text style={[styles.extraLabel, { color: colors.textSecondary }]}>{t('quickStart.perMonth')}</Text>
+        </View>
+        <View style={[styles.price, { borderColor: colors.border, backgroundColor: colors.background }]}>
+          <Text style={[styles.symbol, { color: colors.textSecondary }]}>{symbol}</Text>
+          <TextInput
+            style={[styles.priceInput, { color: colors.textPrimary }]}
+            value={value}
+            onChangeText={onChange}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={colors.textTertiary}
+            accessibilityLabel={t('quickStart.priceOf', { name })}
+            autoFocus={autoFocus}
+          />
+        </View>
       </View>
     );
   }
@@ -137,7 +216,7 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
                   <View style={styles.fill}>
                     <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
                   </View>
-                  {check(!!documents[type])}
+                  {check(!!documents[type], picked)}
                 </TouchableOpacity>
                 {picked && (
                   <View style={styles.extra}>
@@ -156,10 +235,48 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
 
         <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">{t('quickStart.subscriptions')}</Text>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.separator }]}>
-          {QUICK_SERVICES.map((name, index) => {
+          {QUICK_GROUPS.map((group, index) => {
+            const picked = groups[group.id];
+            const label = t(`quickStart.groups.${group.id}.label`);
+            const provider = picked?.provider != null ? providerLabel(group.providers[picked.provider], i18n.language) : null;
+            return (
+              <View key={group.id} style={index > 0 && { borderTopWidth: 1, borderTopColor: colors.separator }}>
+                <TouchableOpacity
+                  style={styles.row}
+                  onPress={() => toggleGroup(group.id)}
+                  accessibilityRole="checkbox"
+                  aria-checked={!!picked}
+                  accessibilityLabel={provider ? `${label}, ${provider}` : label}
+                >
+                  <Ionicons name={group.icon} size={20} color={colors.primary} />
+                  <View style={[styles.fill, styles.labelRow]}>
+                    <Text style={[styles.rowLabel, styles.centered, { color: colors.textPrimary }]}>{label}</Text>
+                    {provider && <Text style={[styles.rowDetail, { color: colors.textSecondary }]}>· {provider}</Text>}
+                  </View>
+                  {check(readyGroups.includes(group), !!picked)}
+                </TouchableOpacity>
+                {picked && (
+                  <View style={[styles.extra, styles.groupExtra]}>
+                    <View style={styles.providers}>
+                      <Text style={[styles.extraLabel, { color: colors.textSecondary }]}>{t('quickStart.provider')}</Text>
+                      <ChoiceChips
+                        label={t('quickStart.providerOf', { name: label })}
+                        options={group.providers.map((p, i) => ({ value: i, label: providerLabel(p, i18n.language) }))}
+                        selected={picked.provider}
+                        onSelect={(value) => updateGroup(group.id, { provider: value })}
+                        wrap
+                      />
+                    </View>
+                    {priceField(label, picked.price, (text) => updateGroup(group.id, { price: text }))}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+          {QUICK_SERVICES.map((name) => {
             const picked = name in services;
             return (
-              <View key={name} style={index > 0 && { borderTopWidth: 1, borderTopColor: colors.separator }}>
+              <View key={name} style={{ borderTopWidth: 1, borderTopColor: colors.separator }}>
                 <TouchableOpacity
                   style={styles.row}
                   onPress={() => toggleService(name)}
@@ -171,28 +288,9 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
                   <View style={styles.fill}>
                     <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{name}</Text>
                   </View>
-                  {check(readyServices.includes(name))}
+                  {check(readyServices.includes(name), picked)}
                 </TouchableOpacity>
-                {picked && (
-                  <View style={[styles.extra, styles.priceRow]}>
-                    <View style={styles.fill}>
-                      <Text style={[styles.extraLabel, { color: colors.textSecondary }]}>{t('quickStart.perMonth')}</Text>
-                    </View>
-                    <View style={[styles.price, { borderColor: colors.border, backgroundColor: colors.background }]}>
-                      <Text style={[styles.symbol, { color: colors.textSecondary }]}>{symbol}</Text>
-                      <TextInput
-                        style={[styles.priceInput, { color: colors.textPrimary }]}
-                        value={services[name]}
-                        onChangeText={(text) => setServices((s) => ({ ...s, [name]: text }))}
-                        keyboardType="decimal-pad"
-                        placeholder="0"
-                        placeholderTextColor={colors.textTertiary}
-                        accessibilityLabel={t('quickStart.priceOf', { name })}
-                        autoFocus
-                      />
-                    </View>
-                  </View>
-                )}
+                {picked && <View style={styles.extra}>{priceField(name, services[name], (text) => setServices((s) => ({ ...s, [name]: text })), true)}</View>}
               </View>
             );
           })}
@@ -226,6 +324,11 @@ const styles = StyleSheet.create({
   card: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 52 },
   rowLabel: { fontSize: 16, alignSelf: 'flex-start' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  centered: { alignSelf: 'center' },
+  rowDetail: { fontSize: 14 },
+  groupExtra: { gap: 12 },
+  providers: { gap: 6 },
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   extra: { paddingHorizontal: 14, paddingBottom: 12, gap: 6 },
   extraLabel: { fontSize: 13, alignSelf: 'flex-start' },

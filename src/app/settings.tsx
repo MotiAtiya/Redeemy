@@ -108,7 +108,7 @@ export default function SettingsScreen() {
   const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
-  const { busy: exporting, exportAll } = useExportData();
+  const { busy: exporting, progress: exportProgress, exportAll, isArchive } = useExportData();
 
   const THEME_OPTIONS: { value: ThemeMode; label: string; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
     { value: 'light',  label: t('more.theme.light'),  icon: 'sunny-outline' },
@@ -316,7 +316,11 @@ export default function SettingsScreen() {
           <SettingsRow
             icon="download-outline"
             label={t('more.exportRow')}
-            subtitle={t('more.exportRowSubtitle')}
+            subtitle={
+              exportProgress
+                ? t('export.progress', exportProgress)
+                : t(isArchive ? 'more.exportRowSubtitleZip' : 'more.exportRowSubtitle')
+            }
             onPress={exportAll}
             disabled={exporting}
           />

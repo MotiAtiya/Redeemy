@@ -23,7 +23,7 @@ const POINTS: { key: string; icon: ComponentProps<typeof Ionicons>['name'] }[] =
 export default function PrivacyScreen() {
   const colors = useAppTheme();
   const { t } = useTranslation();
-  const { busy, exportAll } = useExportData();
+  const { busy, progress, exportAll, isArchive } = useExportData();
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
@@ -43,7 +43,9 @@ export default function PrivacyScreen() {
           </View>
         ))}
         <PrimaryButton label={t('export.button')} icon="download-outline" onPress={exportAll} loading={busy} style={styles.button} />
-        <Text style={[styles.hint, { color: colors.textTertiary }]}>{t('export.hint')}</Text>
+        <Text style={[styles.hint, { color: colors.textTertiary }]} aria-live="polite">
+          {progress ? t('export.progress', progress) : t(isArchive ? 'export.hintZip' : 'export.hint')}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );

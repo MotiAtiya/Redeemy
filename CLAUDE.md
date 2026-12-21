@@ -12,7 +12,7 @@ Redeemy is a Hebrew-first (RTL) iOS/Android app for managing personal financial 
 | Occasions (birthdays, anniversaries, yahrzeit) | אירועים | `(tabs)/occasions.tsx` | `add-occasion.tsx` | `occasion/[id].tsx` |
 | Documents (identity, car, home, money, insurance, health, work — see below) | מסמכים | `(tabs)/vault.tsx` (`vault/DocumentsList`) | `add-document.tsx` | `document/[id].tsx` |
 
-Tabs: Home · Credits · Subscriptions · Occasions · Vault. Additional screens: `history.tsx` (redeemed/expired credits), `settings.tsx` (the gear on the home screen: settings, family, account, vault lock, data), `privacy.tsx` (how the data is protected, export), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx` (3 slides, then `QuickStart`), `family/create|join|[id].tsx`, `account.tsx`.
+Tabs: Home · Credits · Subscriptions · Occasions · Vault. Additional screens: `history.tsx` (redeemed/expired credits), `settings.tsx` (the gear on the home screen: settings, family, account, vault lock, data), `privacy.tsx` (how the data is protected, export: in the browser a ZIP of every photo and PDF plus the table, `planExportArchive` + `exportArchive.web.ts`; phones save the table only), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx` (3 slides, then `QuickStart`: common documents, Israeli household bills with a provider choice (`QUICK_GROUPS`), popular services), `family/create|join|[id].tsx`, `account.tsx`.
 
 ### Home screen
 

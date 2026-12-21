@@ -168,7 +168,8 @@
     "dataSection": "Your data",
     "privacyRow": "How your data is protected",
     "exportRow": "Download all your data",
-    "exportRowSubtitle": "One file that opens in Excel"
+    "exportRowSubtitle": "One file that opens in Excel",
+    "exportRowSubtitleZip": "Photos, files and a table, in one file"
   },
   "account": {
     "title": "Account",
@@ -1527,7 +1528,17 @@
       "monthly": "Monthly",
       "annual": "Annual",
       "free": "Free"
-    }
+    },
+    "hintZip": "One ZIP file: every photo and PDF in folders, and a table of all your items that opens in Excel and Google Sheets.",
+    "progress": "Downloading files: {{done}} of {{total}}",
+    "photo": "Photo {{number}}",
+    "folder": {
+      "credit": "Credits",
+      "warranty": "Warranties",
+      "document": "Documents"
+    },
+    "missing_one": "One file could not be downloaded. The table links to it.",
+    "missing_other": "{{count}} files could not be downloaded. The table links to them."
   },
   "warrantyClaim": {
     "button": "Something broke?",
@@ -1569,6 +1580,26 @@
     "saved_one": "One item added",
     "saved_other": "{{count}} items added",
     "failed_one": "One item wasn't saved. Try again.",
-    "failed_other": "{{count}} items weren't saved. Try again."
+    "failed_other": "{{count}} items weren't saved. Try again.",
+    "provider": "Which provider?",
+    "providerOf": "Which provider for {{name}}?",
+    "groups": {
+      "cell": {
+        "label": "Mobile",
+        "name": "{{provider}}"
+      },
+      "internet": {
+        "label": "Internet",
+        "name": "{{provider}} Internet"
+      },
+      "tv": {
+        "label": "TV",
+        "name": "{{provider}}"
+      },
+      "health": {
+        "label": "Health fund supplementary insurance",
+        "name": "{{provider}} supplementary insurance"
+      }
+    }
   }
 }
