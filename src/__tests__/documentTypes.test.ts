@@ -72,6 +72,15 @@ describe('document labels', () => {
 });
 
 describe('PDF helpers', () => {
+  it('serves the qpdf WebAssembly of the installed version', () => {
+    // An upgrade of @neslinesli93/qpdf-wasm needs a new copy in public/vendor (see pdfUnlock.web.ts)
+    const { readFileSync } = jest.requireActual<typeof import('fs')>('fs');
+    const { version } = jest.requireActual<{ version: string }>('@neslinesli93/qpdf-wasm/package.json');
+    const served = readFileSync(`${__dirname}/../../public/vendor/qpdf-${version}.wasm`);
+    const installed = readFileSync(require.resolve('@neslinesli93/qpdf-wasm/dist/qpdf.wasm'));
+    expect(served.equals(installed)).toBe(true);
+  });
+
   it('finds the PDFs a form took off', () => {
     const a = { url: 'a', name: 'a.pdf', size: 1 };
     const b = { url: 'b', name: 'b.pdf', size: 1 };

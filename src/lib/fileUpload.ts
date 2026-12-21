@@ -22,6 +22,8 @@ export type FormFile =
       /** The first page as a JPEG, when it could be drawn. */
       thumbnailUri?: string;
       encrypted: boolean;
+      /** Its password was taken off in the form. */
+      unlocked?: boolean;
     };
 
 /** Keeps the picked name when the file is downloaded, Hebrew included. */

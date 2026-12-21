@@ -114,6 +114,8 @@ A document vault, not only things that expire. `src/constants/documentTypes.ts` 
 
 **PDFs (documents only):** `files: DocumentFile[]` (url, name, size, pages, thumbnailUrl, encrypted), up to 3, 10 MB each, at `documents/{id}/{uuid}.pdf` with `{uuid}_pdfthumb.jpg`. Picked in the browser only for now (`pickPdf.web.ts`); `pdfPreview.web.ts` loads pdf.js on first use to count pages and draw page 1, and recognises password-locked files. Phones show and open PDFs (`openFile.ts`, in-app browser) but can't pick one yet: that needs `expo-document-picker`, so a new store build. Saved through `saveItem`'s `files` option; deleting the item deletes the whole folder.
 
+**Unlocking a PDF:** for a locked file the form offers a password field (`UnlockPdfField`). `pdfUnlock.web.ts` first checks the password with pdf.js (`opensWithPassword`), then runs qpdf compiled to WebAssembly (`@neslinesli93/qpdf-wasm`, `--decrypt`) on the device and saves the result as an open file. The password is never stored or sent. Without a password the file is saved locked. The WASM file is served from `public/vendor/qpdf-{version}.wasm`: after upgrading the package, copy `node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm` there under the new version (a test checks the copy matches).
+
 ## Browser Version and Push
 
 - `npm run build:web` (`scripts/build-vercel.mjs`) builds the site and the daily job into `.vercel/output`.

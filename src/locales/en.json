@@ -1322,6 +1322,15 @@
     "cannotAdd": "Some files were not attached",
     "tooLarge": "A file is larger than 10MB. Try compressing it, or attach only the pages you need.",
     "notPdf": "Only PDF files can be attached. Add a picture with the photo button.",
-    "uploadFailed": "The document was saved, but the PDF upload failed. You can add it by editing."
+    "uploadFailed": "The document was saved, but the PDF upload failed. You can add it by editing.",
+    "unlock": {
+      "hint": "Enter the password to store the file open, so it won't ask for it every time. For payslips it is usually the ID number. The password is not kept, and the lock is removed on this device. Without it the file is stored locked.",
+      "label": "Password of {{name}}",
+      "placeholder": "File's password",
+      "button": "Remove the lock",
+      "wrongPassword": "Wrong password. Try again.",
+      "failed": "Couldn't remove the lock. The file will be stored locked.",
+      "done": "Lock removed"
+    }
   }
 }

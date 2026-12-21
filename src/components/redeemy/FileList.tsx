@@ -6,6 +6,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { formatFileSize, type FormFile } from '@/lib/fileUpload';
 import { textStart } from '@/lib/textStart';
 import { IconButton } from './IconButton';
+import { UnlockPdfField } from './UnlockPdfField';
 
 interface Props {
   files: FormFile[];
@@ -13,10 +14,12 @@ interface Props {
   onOpen?: (index: number) => void;
   /** Form: takes the PDF off. */
   onRemove?: (index: number) => void;
+  /** Form: takes the password off a picked, locked PDF. */
+  onUnlock?: (index: number, password: string) => Promise<'ok' | 'wrongPassword' | 'failed'>;
 }
 
 /** PDFs as rows: first page, name, pages and size. */
-export function FileList({ files, onOpen, onRemove }: Props) {
+export function FileList({ files, onOpen, onRemove, onUnlock }: Props) {
   const colors = useAppTheme();
   const { t, i18n } = useTranslation();
   if (files.length === 0) return null;
@@ -49,6 +52,12 @@ export function FileList({ files, onOpen, onRemove }: Props) {
                   <Text key={fact} style={[styles.facts, { color: colors.textSecondary }]}>{fact}</Text>,
                 ])}
               </View>
+              {item.type === 'local' && item.unlocked && (
+                <View style={styles.locked}>
+                  <Ionicons name="lock-open-outline" size={13} color={colors.primary} />
+                  <Text style={[styles.facts, { color: colors.primary }]}>{t('files.unlock.done')}</Text>
+                </View>
+              )}
               {file.encrypted && (
                 <View style={styles.locked}>
                   <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
@@ -76,12 +85,16 @@ export function FileList({ files, onOpen, onRemove }: Props) {
             </TouchableOpacity>
           );
         }
+        const canUnlock = !!onUnlock && item.type === 'local' && item.encrypted;
         return (
-          <View key={key} style={rowStyle}>
-            {content}
-            {onRemove && (
-              <IconButton icon="close-circle-outline" label={t('files.remove', { name: file.name })} onPress={() => onRemove(index)} color={colors.textSecondary} />
-            )}
+          <View key={key} style={[rowStyle, styles.formCard]}>
+            <View style={styles.formRow}>
+              {content}
+              {onRemove && (
+                <IconButton icon="close-circle-outline" label={t('files.remove', { name: file.name })} onPress={() => onRemove(index)} color={colors.textSecondary} />
+              )}
+            </View>
+            {canUnlock && <UnlockPdfField fileName={file.name} onUnlock={(password) => onUnlock(index, password)} />}
           </View>
         );
       })}
@@ -92,6 +105,9 @@ export function FileList({ files, onOpen, onRemove }: Props) {
 const styles = StyleSheet.create({
   list: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1 },
+  // In a form the row can grow a password field under it
+  formCard: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
+  formRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   // A page is taller than wide
   thumb: { width: 44, height: 58, borderRadius: 6, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   texts: { flex: 1, gap: 3 },

@@ -52,3 +52,17 @@ export async function previewPdf(file: Blob): Promise<PdfPreview> {
     return { encrypted: (error as { name?: string })?.name === 'PasswordException' };
   }
 }
+
+/** Whether the password opens this locked PDF. */
+export async function opensWithPassword(file: Blob, password: string): Promise<boolean> {
+  const { getDocument } = await loadPdfJs();
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()), password });
+  try {
+    await task.promise;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    void task.destroy();
+  }
+}
