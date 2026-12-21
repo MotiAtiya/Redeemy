@@ -34,6 +34,7 @@ export function useSubscriptionsListener(
   familyId: string | null | undefined
 ): void {
   const setLoading = useSubscriptionsStore((s) => s.setLoading);
+  const attempt = useSyncStore((s) => s.attempt);
 
   useEffect(() => {
     if (!userId) return;
@@ -55,5 +56,5 @@ export function useSubscriptionsListener(
       storeUnsub();
       syncUnsub();
     };
-  }, [userId, familyId, setLoading]);
+  }, [userId, familyId, setLoading, attempt]);
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useSyncStore } from '@/stores/syncStore';
 import { subscribeToWarranties } from '@/lib/firestoreWarranties';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 
@@ -11,11 +12,12 @@ export function useWarrantiesListener(
   familyId: string | null | undefined
 ): void {
   const setLoading = useWarrantiesStore((s) => s.setLoading);
+  const attempt = useSyncStore((s) => s.attempt);
 
   useEffect(() => {
     if (!userId) return;
     setLoading(true);
     const unsubscribe = subscribeToWarranties(userId, familyId);
     return unsubscribe;
-  }, [userId, familyId, setLoading]);
+  }, [userId, familyId, setLoading, attempt]);
 }

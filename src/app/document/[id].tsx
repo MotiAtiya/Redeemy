@@ -1,3 +1,4 @@
+import { VaultGate } from '@/components/redeemy/vault/VaultGate';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
@@ -18,7 +19,15 @@ import { openFile } from '@/lib/openFile';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
-export default function DocumentDetailScreen() {
+export default function GatedDocumentDetailScreen() {
+  return (
+    <VaultGate>
+      <DocumentDetailScreen />
+    </VaultGate>
+  );
+}
+
+function DocumentDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
@@ -52,7 +61,7 @@ export default function DocumentDetailScreen() {
     >
       <HeroCard main={typeLabel} detail={document.ownerName} badge={expiryBadge(expirationDate, t)} />
       {documentNeedsRenewal(document) && (
-        <DocumentRenewalPrompt document={document} onResolved={() => exitScreen('/(tabs)/documents')} />
+        <DocumentRenewalPrompt document={document} onResolved={() => exitScreen('/(tabs)/vault?show=documents')} />
       )}
       <FileList files={files.map((file) => ({ type: 'existing', file }))} onOpen={(index) => void openFile(files[index].url)} />
       <DetailCard>

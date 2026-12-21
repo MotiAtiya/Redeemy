@@ -6,13 +6,25 @@ Redeemy is a Hebrew-first (RTL) iOS/Android app for managing personal financial 
 
 | Feature | Hebrew | Tab | Add Screen | Detail Screen |
 |---------|--------|-----|-----------|---------------|
-| Credits (store vouchers / gift cards) | זיכויים | `(tabs)/index.tsx` | `add-credit.tsx` | `credit/[id].tsx` |
-| Warranties | אחריויות | `(tabs)/warranties.tsx` | `add-warranty.tsx` | `warranty/[id].tsx` |
+| Credits (store vouchers / gift cards) | זיכויים | `(tabs)/credits.tsx` | `add-credit.tsx` | `credit/[id].tsx` |
+| Warranties | אחריויות | `(tabs)/vault.tsx` (`vault/WarrantiesList`) | `add-warranty.tsx` | `warranty/[id].tsx` |
 | Subscriptions | מנויים | `(tabs)/subscriptions.tsx` | `add-subscription.tsx` | `subscription/[id].tsx` |
 | Occasions (birthdays, anniversaries, yahrzeit) | אירועים | `(tabs)/occasions.tsx` | `add-occasion.tsx` | `occasion/[id].tsx` |
-| Documents (identity, car, home, money, insurance, health, work — see below) | מסמכים | `(tabs)/documents.tsx` | `add-document.tsx` | `document/[id].tsx` |
+| Documents (identity, car, home, money, insurance, health, work — see below) | מסמכים | `(tabs)/vault.tsx` (`vault/DocumentsList`) | `add-document.tsx` | `document/[id].tsx` |
 
-Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settings, family, account), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx`, `family/create|join|[id].tsx`, `account.tsx`.
+Tabs: Home · Credits · Subscriptions · Occasions · Vault. Additional screens: `history.tsx` (redeemed/expired credits), `settings.tsx` (the gear on the home screen: settings, family, account, vault lock, data), `privacy.tsx` (how the data is protected, export), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx` (3 slides, then `QuickStart`), `family/create|join|[id].tsx`, `account.tsx`.
+
+### Home screen
+
+`(tabs)/index.tsx` shows what is coming up from all five lists. `lib/homeTimeline.ts` (pure, tested) collects the dates: credit/warranty/document expiry (an expired document stays 30 days), occasions, and for subscriptions only what `getNextReminderInfo` returns (trial or discount end, annual renewal, commitment end) — never a monthly billing day. Sections: this week, up to 31 days, a few up to 120 days. A 7-day strip on top; a row with more than "open" (a link, renewal on gov.il, "something broke") expands to show its actions. `lib/savings.ts`: credits redeemed this year + charges skipped this year after a subscription was cancelled or not renewed, per currency. The + opens `AddSheet` (the five forms).
+
+### Vault
+
+Warranties and documents share the Vault tab, with a two-way switch (`?show=documents|warranties`). The optional lock (`settingsStore.vaultLock`, `vaultLock.web.ts`) is a WebAuthn platform passkey — browser only for now; phones say unsupported until `expo-local-authentication` is in a store build. `VaultGate` wraps the tab and both detail screens; the vault locks when the app goes to the background or another tab opens. It is a screen lock, not encryption. Signing out clears it.
+
+### Day-only dates
+
+Stored at 12:00 local (`atNoon`, applied by `stripUndefined`/`buildUpdatePayload` to `DAY_FIELDS` in `firestoreUtils.ts`), so a time-zone shift never moves the day. Moments (`redeemedAt`, `cancelledAt`…) are stored as they are.
 
 ---
 
@@ -38,6 +50,7 @@ Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settin
 - **Optimistic UI**: Zustand store updated immediately, Firestore write in background.
 - **Multi-step forms**: `useStepForm` (steps, back/next, exit warning when something changed) + `StepFormScreen`. The last step is always a `SummaryStep` whose rows open their step and come back. Adding walks the steps; editing opens on the summary. Save through `useItemSave` → `saveItem` (store first, server after, rolled back on failure; cleared optional fields are `undefined`). Shared steps: `FormStep`, `FormField`, `AmountInput`, `ExpiryField` (with `expiryAnswer`: no date is pre-filled), `PhotoPickerStep` (photos are optional), `CategoryRow`, `NotesField`.
 - **Detail screens**: `DetailScreen` frame (header, `HeroCard`, `DetailCard`/`DetailRow`, `DetailFooter`), actions through `useItemAction` and `confirmDelete` (`lib/itemDialogs.ts`). Lists: `ListScreen` with `SortMenu` and `FilterChips`; cards on `ItemCard`/`StatusBadge` with tones from `lib/urgency.ts`.
+- **Load errors**: a listener that fails sets `syncStore.failed`; `ListScreen` (and home) show `LoadError` with a retry (`syncStore.retry` re-subscribes).
 - **Shared UI**: `PrimaryButton`, `IconButton` (always a label), `ScreenHeader`, `BottomSheet`/`ChoiceSheet`, `SettingsList`, `EmptyState`. On the web `hitSlop` does nothing, so touch targets are real 44px.
 - **Reminders**: screens never schedule or cancel anything. `useReminderSync()` (root) recomputes all reminders whenever items or settings change and reconciles the device's schedule with them. Everyone in the family gets reminders for all the family's items, each by their own settings. No notification ids are stored on items (old `notificationIds` fields are ignored).
 - **Photo viewing**: detail screens show photos through `ItemPhotos` → `ImageCarousel` (big photo + thumbnails) → `PhotoViewer` (full screen in the app's own header and colours, with a caption card whose code has a copy button; pass `photoCaption` to `DetailScreen`). Gestures live in `PhotoStage` (`.web.tsx` uses pointer events and CSS transforms; native uses gesture-handler); the geometry (fit, pinch around a point, swipe target, RTL order) is pure code in `lib/zoom.ts` with tests.
@@ -128,6 +141,7 @@ A document vault, not only things that expire. `src/constants/documentTypes.ts` 
 ## Checks
 
 - `npm run typecheck`, `npm run test:ci`
+- Trying the app without touching real data: `firebase emulators:start --only auth,firestore,storage --project redeemy-39e9b`, then `FIREBASE_EMULATOR_HOST=localhost npx expo start --web`, then `node scripts/seed-emulator.mjs [--items]` (test account and sample items; the sign-in is in the script).
 - `npm run test:rules` — security rules on the local emulator. Run it after every change in `firebase/*.rules`, and deploy rules before the app that needs them.
 
 ---

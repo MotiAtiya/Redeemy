@@ -26,6 +26,18 @@ export function normalizeTimestampOrNow(value: unknown): Date {
 
 const MS_PER_DAY = 86_400_000;
 
+/**
+ * The stored form of a value that is only a day (expiry, birthday, renewal): noon of
+ * that local day. A timestamp at midnight shows as the day before anywhere west of
+ * where it was saved; noon stays on the same day within ±11 hours, also on the
+ * reminders server, which runs in UTC.
+ */
+export function atNoon(date: Date): Date {
+  const result = new Date(date);
+  result.setHours(12, 0, 0, 0);
+  return result;
+}
+
 export function startOfDay(date: Date): Date {
   const result = new Date(date);
   result.setHours(0, 0, 0, 0);

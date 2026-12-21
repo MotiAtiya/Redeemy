@@ -175,7 +175,7 @@ export default function NotificationSettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title={t('notificationSettings.title')} onBack={() => exitScreen('/(tabs)/more')} />
+      <ScreenHeader title={t('notificationSettings.title')} onBack={() => exitScreen('/settings')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <SettingsCard>
           <SwitchRow

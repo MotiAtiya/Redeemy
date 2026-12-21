@@ -5,6 +5,7 @@ import type { DocumentImage } from './imageUpload';
 // Re-exported for backward compat — the implementation lives in dateUtils so
 // jest tests can import them without dragging in the firebase ESM bundle.
 export { normalizeTimestamp, normalizeTimestampOrNow } from './dateUtils';
+import { atNoon } from './dateUtils';
 
 // ---------------------------------------------------------------------------
 // Image normalization
@@ -26,10 +27,23 @@ export function normalizeImages(
 // Payload helpers
 // ---------------------------------------------------------------------------
 
+/** Fields of the five features that hold a day, not a moment. */
+const DAY_FIELDS = new Set([
+  'expirationDate', 'documentDate', 'eventDate',
+  'nextBillingDate', 'commitmentEndDate', 'trialEndsDate', 'registrationDate',
+]);
+
+/** A day field is written at noon (see atNoon); every other value as it is. */
+function forStorage(key: string, value: unknown): unknown {
+  return DAY_FIELDS.has(key) && value instanceof Date ? atNoon(value) : value;
+}
+
 /** Strips undefined values from a plain object (Firestore rejects undefined fields). */
 export function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return Object.fromEntries(
-    Object.entries(obj).filter(([, v]) => v !== undefined)
+    Object.entries(obj)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, forStorage(k, v)])
   ) as Partial<T>;
 }
 
@@ -40,7 +54,7 @@ export function buildUpdatePayload(
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
   for (const [k, v] of Object.entries(changes)) {
-    payload[k] = v === undefined ? deleteField() : v;
+    payload[k] = v === undefined ? deleteField() : forStorage(k, v);
   }
   return payload;
 }

@@ -49,6 +49,9 @@ interface SettingsStore {
   setFamilyId: (id: string | null) => void;
   hasOnboarded: boolean;
   setHasOnboarded: (done: boolean) => void;
+  /** Opening the vault on this device asks for Face ID / a fingerprint. Per device: the key lives here. */
+  vaultLock: boolean;
+  setVaultLock: (on: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -93,6 +96,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setFamilyId: (familyId) => set({ familyId }),
       hasOnboarded: false,
       setHasOnboarded: (hasOnboarded) => set({ hasOnboarded }),
+      vaultLock: false,
+      setVaultLock: (vaultLock) => set({ vaultLock }),
     }),
     {
       name: 'redeemy-settings',

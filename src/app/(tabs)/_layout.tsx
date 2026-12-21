@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { lockVault } from '@/stores/vaultStore';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -18,6 +19,12 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      // The vault locks again as soon as another tab is chosen
+      screenListeners={({ route }) => ({
+        focus: () => {
+          if (route.name !== 'vault') lockVault();
+        },
+      })}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -34,48 +41,11 @@ export default function TabLayout() {
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('tabs.credits'),
-          tabBarIcon: tabIcon('wallet-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="subscriptions"
-        options={{
-          title: t('tabs.subscriptions'),
-          tabBarIcon: tabIcon('repeat-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="warranties"
-        options={{
-          title: t('tabs.warranties'),
-          tabBarIcon: tabIcon('shield-checkmark-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="occasions"
-        options={{
-          title: t('tabs.occasions'),
-          tabBarIcon: tabIcon('heart-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="documents"
-        options={{
-          title: t('tabs.documents'),
-          tabBarIcon: tabIcon('documents-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="more"
-        options={{
-          title: t('tabs.more'),
-          tabBarIcon: tabIcon('ellipsis-horizontal-outline'),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: tabIcon('home-outline') }} />
+      <Tabs.Screen name="credits" options={{ title: t('tabs.credits'), tabBarIcon: tabIcon('wallet-outline') }} />
+      <Tabs.Screen name="subscriptions" options={{ title: t('tabs.subscriptions'), tabBarIcon: tabIcon('repeat-outline') }} />
+      <Tabs.Screen name="occasions" options={{ title: t('tabs.occasions'), tabBarIcon: tabIcon('heart-outline') }} />
+      <Tabs.Screen name="vault" options={{ title: t('tabs.vault'), tabBarIcon: tabIcon('file-tray-full-outline') }} />
     </Tabs>
   );
 }

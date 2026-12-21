@@ -175,6 +175,8 @@ export default function RootLayout() {
         <Stack.Screen name="stores" options={{ headerShown: false }} />
         <Stack.Screen name="account" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
+        <Stack.Screen name="settings" options={{ headerShown: false }} />
+        <Stack.Screen name="privacy" options={{ headerShown: false }} />
         <Stack.Screen name="notification-settings" options={{ headerShown: false }} />
         <Stack.Screen name="family/create" options={{ headerShown: false }} />
         <Stack.Screen name="family/[id]" options={{ headerShown: false }} />

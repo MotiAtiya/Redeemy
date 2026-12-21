@@ -7,15 +7,21 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { EmptyState } from './EmptyState';
 import { FilterChips } from './FilterChips';
 import { IconButton } from './IconButton';
+import { LoadError, useLoadFailed } from './LoadError';
 import { ReminderBanner } from './ReminderBanner';
 import { SearchBar } from './SearchBar';
 import { SortMenu, type SortOption } from './SortMenu';
+import type { Feature } from '@/stores/syncStore';
 
 interface Props<T extends { id: string }, K extends string, F extends string> {
   title: string;
+  /** The lists shown here, to say when one could not be loaded. */
+  features: readonly Feature[];
   subtitle?: string;
   /** Extra icon button beside the sort icon. */
   headerAction?: ReactNode;
+  /** Shown under the title, also while the list is empty (the vault's switch). */
+  top?: ReactNode;
   sort: { options: SortOption<K>[]; selected: K; onSelect: (key: K) => void };
   search: { value: string; onChange: (text: string) => void; placeholder: string };
   /** From useListFilter. Shown only when there is something to choose between. */
@@ -30,16 +36,19 @@ interface Props<T extends { id: string }, K extends string, F extends string> {
   onAdd: () => void;
 }
 
-/** The list screen behind all five feature tabs. */
+/** The list screen behind the feature tabs (and both halves of the vault). */
 export function ListScreen<T extends { id: string }, K extends string, F extends string>({
-  title, subtitle, headerAction, sort, search, filter, items, renderItem, isLoading, hasItems, noResults, empty, onAdd,
+  title, features, subtitle, headerAction, top, sort, search, filter, items, renderItem, isLoading, hasItems, noResults, empty, onAdd,
 }: Props<T, K, F>) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const [sortOpen, setSortOpen] = useState(false);
+  const loadFailed = useLoadFailed(features);
 
   function renderEmpty() {
     if (hasItems) return <EmptyState icon="search-outline" title={noResults} />;
+    // Not "nothing here yet": the list may have items that did not arrive
+    if (loadFailed) return <LoadError full />;
     if (isLoading) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
     return (
       <EmptyState icon={empty.icon} title={empty.title} subtitle={empty.subtitle} actionLabel={empty.action} onAction={onAdd} />
@@ -66,9 +75,10 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
         </View>
       </View>
       {!!subtitle && <Text style={[styles.subtitle, { color: colors.primary }]}>{subtitle}</Text>}
+      {top}
       {hasItems && (
         <>
-          <ReminderBanner />
+          {loadFailed ? <LoadError /> : <ReminderBanner />}
           <SearchBar value={search.value} onChangeText={search.onChange} placeholder={search.placeholder} />
           {filter.values.length > 1 && (
             <FilterChips

@@ -283,7 +283,7 @@ export default function AccountScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title={t('account.title')} onBack={() => exitScreen('/(tabs)/more')} />
+      <ScreenHeader title={t('account.title')} onBack={() => exitScreen('/settings')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Avatar card */}
         <View style={styles.avatarCard}>

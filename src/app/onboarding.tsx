@@ -18,11 +18,13 @@ import { registerNotificationCategories } from '@/lib/notifications';
 import { pushNoteKey, usePushToggle } from '@/hooks/usePush';
 import { markUserOnboarded } from '@/lib/auth';
 import { exitScreen } from '@/lib/exitScreen';
+import { textStart } from '@/lib/textStart';
 import { useTranslation } from 'react-i18next';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { IconButton } from '@/components/redeemy/IconButton';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
+import { QuickStart } from '@/components/redeemy/onboarding/QuickStart';
 
 const logoLight = require('../../assets/images/logo-light.png');
 const logoDark = require('../../assets/images/logo-dark.png');
@@ -34,62 +36,23 @@ interface Slide {
   /** The welcome page shows the logo instead. */
   icon?: IconName;
   titleKey: string;
-  subtitleKey: string;
-  hintKey?: string;
+  subtitleKey?: string;
+  /** The page that shows everything the app keeps, one line each. */
+  isOverview?: boolean;
   isNotification?: boolean;
 }
 
-const FEATURE_CHIPS: { icon: IconName; labelKey: string; href: Href }[] = [
-  { icon: 'wallet-outline', labelKey: 'onboarding.complete.addCredit', href: '/add-credit' },
-  { icon: 'repeat-outline', labelKey: 'onboarding.complete.addSubscription', href: '/add-subscription' },
-  { icon: 'shield-checkmark-outline', labelKey: 'onboarding.complete.addWarranty', href: '/add-warranty' },
-  { icon: 'heart-outline', labelKey: 'onboarding.complete.addOccasion', href: '/add-occasion' },
-  { icon: 'documents-outline', labelKey: 'onboarding.complete.addDocument', href: '/add-document' },
+const OVERVIEW: { icon: IconName; key: string }[] = [
+  { icon: 'pricetag-outline', key: 'credits' },
+  { icon: 'repeat-outline', key: 'subscriptions' },
+  { icon: 'file-tray-full-outline', key: 'vault' },
+  { icon: 'gift-outline', key: 'occasions' },
+  { icon: 'people-outline', key: 'family' },
 ];
 
 const SLIDES: Slide[] = [
-  {
-    id: 'welcome',
-    titleKey: 'onboarding.welcome.title',
-    subtitleKey: 'onboarding.welcome.subtitle',
-  },
-  {
-    id: 'credits',
-    icon: 'wallet-outline',
-    titleKey: 'onboarding.credits.title',
-    subtitleKey: 'onboarding.credits.subtitle',
-    hintKey: 'onboarding.credits.hint',
-  },
-  {
-    id: 'subscriptions',
-    icon: 'repeat-outline',
-    titleKey: 'onboarding.subscriptions.title',
-    subtitleKey: 'onboarding.subscriptions.subtitle',
-  },
-  {
-    id: 'warranties',
-    icon: 'shield-checkmark-outline',
-    titleKey: 'onboarding.warranties.title',
-    subtitleKey: 'onboarding.warranties.subtitle',
-  },
-  {
-    id: 'occasions',
-    icon: 'heart-outline',
-    titleKey: 'onboarding.occasions.title',
-    subtitleKey: 'onboarding.occasions.subtitle',
-  },
-  {
-    id: 'documents',
-    icon: 'documents-outline',
-    titleKey: 'onboarding.documents.title',
-    subtitleKey: 'onboarding.documents.subtitle',
-  },
-  {
-    id: 'family',
-    icon: 'people-outline',
-    titleKey: 'onboarding.family.title',
-    subtitleKey: 'onboarding.family.subtitle',
-  },
+  { id: 'welcome', titleKey: 'onboarding.welcome.title', subtitleKey: 'onboarding.welcome.subtitle' },
+  { id: 'overview', titleKey: 'onboarding.overview.title', isOverview: true },
   {
     id: 'notifications',
     icon: 'notifications-outline',
@@ -136,9 +99,15 @@ export default function OnboardingScreen() {
     animateTransition(() => setCurrentIndex((prev) => Math.max(0, prev - 1)));
   }
 
+  /** After the last slide: the quick start, or back to settings for someone who has seen it all. */
+  function complete() {
+    if (isViewingAgain) exitScreen('/settings');
+    else animateTransition(() => setIsComplete(true));
+  }
+
   function goToNext() {
     if (currentIndex >= SLIDES.length - 1) {
-      animateTransition(() => setIsComplete(true));
+      complete();
       return;
     }
     // Limited because a fast double tap runs this twice during the fade.
@@ -149,7 +118,7 @@ export default function OnboardingScreen() {
     if (Platform.OS === 'web') {
       // When it cannot work, the page stays and explains why (see pushBlocked)
       const result = await push.toggle(true);
-      if (result === 'on' || result === 'off') animateTransition(() => setIsComplete(true));
+      if (result === 'on' || result === 'off') complete();
       return;
     }
     const { status, canAskAgain } = await Notifications.getPermissionsAsync();
@@ -163,11 +132,11 @@ export default function OnboardingScreen() {
       Linking.openSettings();
       return;
     }
-    animateTransition(() => setIsComplete(true));
+    complete();
   }
 
   function handleSkipNotifications() {
-    animateTransition(() => setIsComplete(true));
+    complete();
   }
 
   function finish(next?: Href) {
@@ -194,47 +163,12 @@ export default function OnboardingScreen() {
     );
   }
 
-  // ─── Completion screen ───────────────────────────────────────────────────
+  // ─── Quick start ─────────────────────────────────────────────────────────
   if (isComplete) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-        {/* Same key as on the slides: if this view were replaced, the fade-in that
-            is already running would stop and leave the screen blank. */}
-        <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
-          <View style={styles.slideContent}>
-            {renderPicture('checkmark-outline')}
-            <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
-              {t('onboarding.complete.title')}
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {t('onboarding.complete.subtitle')}
-            </Text>
-          </View>
-
-          <View style={styles.actions}>
-            <PrimaryButton label={t('onboarding.complete.goToApp')} onPress={() => finish()} />
-            <Text style={[styles.orText, { color: colors.textTertiary }]}>
-              {t('onboarding.complete.orStartWith')}
-            </Text>
-            <View style={styles.chipsRow}>
-              {FEATURE_CHIPS.map((chip) => (
-                <TouchableOpacity
-                  key={chip.labelKey}
-                  style={[styles.chip, { backgroundColor: colors.primarySurface }]}
-                  onPress={() => finish(chip.href)}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name={chip.icon} size={18} color={colors.primary} />
-                  <Text style={[styles.chipText, { color: colors.primary }]}>{t(chip.labelKey)}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            {!familyId && (
-              <TouchableOpacity style={styles.textLink} onPress={() => finish('/family/join')} accessibilityRole="button">
-                <Text style={[styles.textLinkLabel, { color: colors.textSecondary }]}>{t('onboarding.haveFamilyCode')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+        <Animated.View key="content" style={[styles.fill, { opacity: fadeAnim }]}>
+          <QuickStart onDone={() => finish()} onFamilyCode={familyId ? undefined : () => finish('/family/join')} />
         </Animated.View>
       </SafeAreaView>
     );
@@ -260,7 +194,7 @@ export default function OnboardingScreen() {
           icon="close"
           label={t('common.close')}
           color={colors.textSecondary}
-          onPress={() => exitScreen('/(tabs)/more')}
+          onPress={() => exitScreen('/settings')}
           style={[styles.topAction, { end: 8 }]}
         />
       ) : (
@@ -272,16 +206,25 @@ export default function OnboardingScreen() {
       <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
         {/* Illustration */}
         <View style={styles.slideContent}>
-          {renderPicture(slide.icon)}
+          {!slide.isOverview && renderPicture(slide.icon)}
           <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t(slide.titleKey)}</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {t(slide.subtitleKey)}
-          </Text>
-          {/* Browsers show no number on an app icon */}
-          {slide.hintKey && Platform.OS !== 'web' && (
-            <Text style={[styles.hint, styles.slideHint, { color: colors.textTertiary }]}>
-              {t(slide.hintKey)}
-            </Text>
+          {!!slide.subtitleKey && (
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t(slide.subtitleKey)}</Text>
+          )}
+          {slide.isOverview && (
+            <View style={styles.overview}>
+              {OVERVIEW.map(({ icon, key }) => (
+                <View key={key} style={styles.overviewRow}>
+                  <View style={[styles.overviewIcon, { backgroundColor: colors.primarySurface }]}>
+                    <Ionicons name={icon} size={22} color={colors.primary} />
+                  </View>
+                  <View style={styles.fill}>
+                    <Text style={[styles.overviewTitle, { color: colors.textPrimary }]}>{t(`onboarding.overview.${key}.title`)}</Text>
+                    <Text style={[styles.overviewBody, { color: colors.textSecondary }]}>{t(`onboarding.overview.${key}.body`)}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
           )}
         </View>
 
@@ -340,6 +283,12 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  fill: { flex: 1 },
+  overview: { alignSelf: 'stretch', gap: 16, marginTop: 12 },
+  overviewRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  overviewIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  overviewTitle: { fontSize: 16, fontWeight: '700', alignSelf: 'flex-start' },
+  overviewBody: { fontSize: 14, marginTop: 1, ...textStart },
   topAction: {
     position: 'absolute',
     top: 56,
@@ -386,7 +335,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 19,
   },
-  slideHint: { marginTop: 16 },
   dots: {
     flexDirection: 'row',
     gap: 8,
@@ -399,29 +347,6 @@ const styles = StyleSheet.create({
   actions: {
     width: '100%',
     gap: 12,
-  },
-  orText: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    minHeight: 44,
-    borderRadius: 22,
-    gap: 6,
-  },
-  chipText: {
-    fontSize: 14,
-    fontWeight: '500',
   },
   textLink: {
     alignItems: 'center',

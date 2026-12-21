@@ -66,9 +66,12 @@ export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         actions={[
-          ended
-            ? { icon: 'refresh-outline', label: restoreLabel, color: colors.textPrimary, onPress: ended.onRestore }
-            : { icon: 'create-outline', label: t(`${kind}.action.edit`), color: colors.textPrimary, onPress: onEdit },
+          // An item in the history can still be corrected. Where restoring is the form itself
+          // (a new date is needed), one entry is enough.
+          !ended || ended.onRestore !== onEdit
+            ? { icon: 'create-outline', label: t(`${kind}.action.edit`), color: colors.textPrimary, onPress: onEdit }
+            : null,
+          ended ? { icon: 'refresh-outline', label: restoreLabel, color: colors.textPrimary, onPress: ended.onRestore } : null,
           canDelete
             ? {
                 icon: 'trash-outline',

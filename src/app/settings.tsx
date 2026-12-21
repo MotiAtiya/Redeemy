@@ -1,4 +1,4 @@
-import { useState, useMemo, type ComponentProps } from 'react';
+import { useEffect, useState, useMemo, type ComponentProps } from 'react';
 import {
   View,
   Platform,
@@ -24,13 +24,19 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { openStoreReview } from '@/lib/storeReview';
 import { useRemindersOn } from '@/hooks/usePush';
+import { useExportData } from '@/hooks/useExportData';
 
-const logoLight = require('../../../assets/images/logo-light.png');
-const logoDark = require('../../../assets/images/logo-dark.png');
+const logoLight = require('../../assets/images/logo-light.png');
+const logoDark = require('../../assets/images/logo-dark.png');
 import { saveLanguage, resolveLanguage, applyRTL, restartApp, type AppLanguage } from '@/lib/i18n';
 import i18n from '@/lib/i18n';
 import { ChoiceSheet } from '@/components/redeemy/ChoiceSheet';
-import { RowSeparator, SectionTitle, SettingsCard, SettingsRow } from '@/components/redeemy/SettingsList';
+import { RowSeparator, SectionTitle, SettingsCard, SettingsRow, SwitchRow } from '@/components/redeemy/SettingsList';
+import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
+import { exitScreen } from '@/lib/exitScreen';
+import { enableVaultLock, forgetVaultLock, unlockVault, vaultLockSupported } from '@/lib/vaultLock';
+import { showToast } from '@/stores/toastStore';
+import { useVaultOpen } from '@/stores/vaultStore';
 import type { AppColors } from '@/constants/colors';
 
 type ThemeMode = 'light' | 'dark' | 'system';
@@ -47,14 +53,6 @@ function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     container: { paddingHorizontal: 16, paddingBottom: 32 },
-    screenTitle: {
-      fontSize: 28,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      marginTop: 16,
-      marginBottom: 24,
-      alignSelf: 'flex-start',
-    },
     accountRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -103,13 +101,14 @@ function openSupportMail() {
   else void Linking.openURL(url);
 }
 
-export default function MoreScreen() {
+export default function SettingsScreen() {
   const router = useRouter();
   const colors = useAppTheme();
   const isDark = useIsDark();
   const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
+  const { busy: exporting, exportAll } = useExportData();
 
   const THEME_OPTIONS: { value: ThemeMode; label: string; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
     { value: 'light',  label: t('more.theme.light'),  icon: 'sunny-outline' },
@@ -141,6 +140,45 @@ export default function MoreScreen() {
   const setDateFormat = useSettingsStore((s) => s.setDateFormat);
   const currency = useSettingsStore((s) => s.currency);
   const setCurrency = useSettingsStore((s) => s.setCurrency);
+  const vaultLock = useSettingsStore((s) => s.vaultLock);
+  const setVaultLock = useSettingsStore((s) => s.setVaultLock);
+  // null while the device is being asked whether it can confirm who is holding it
+  const [lockSupported, setLockSupported] = useState<boolean | null>(null);
+  const [lockBusy, setLockBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    vaultLockSupported().then((supported) => { if (active) setLockSupported(supported); });
+    return () => { active = false; };
+  }, []);
+
+  async function handleVaultLock(on: boolean) {
+    setLockBusy(true);
+    try {
+      if (on) {
+        const result = await enableVaultLock(currentUser?.email ?? currentUser?.displayName ?? 'Redeemy');
+        if (result === 'on') {
+          setVaultLock(true);
+          useVaultOpen.getState().setOpen(false);
+          showToast(t('vaultLock.turnedOn'));
+        } else {
+          // Cancelled, timed out, or the window was not in front: say so rather than nothing
+          showToast(t(result === 'unsupported' ? 'vaultLock.unsupported' : 'vaultLock.failed'), 'info');
+        }
+        return;
+      }
+      // Turning it off takes the same proof as opening, or anyone holding the phone could
+      if (!(await unlockVault())) {
+        showToast(t('vaultLock.failed'), 'info');
+        return;
+      }
+      forgetVaultLock();
+      setVaultLock(false);
+      showToast(t('vaultLock.turnedOff'));
+    } finally {
+      setLockBusy(false);
+    }
+  }
 
   async function handleShareApp() {
     try {
@@ -189,8 +227,8 @@ export default function MoreScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScreenHeader title={t('more.title')} onBack={() => exitScreen('/(tabs)')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <Text style={styles.screenTitle} accessibilityRole="header">{t('more.title')}</Text>
 
         <SectionTitle>{t('more.sections.account')}</SectionTitle>
         <SettingsCard>
@@ -256,6 +294,31 @@ export default function MoreScreen() {
             label={t('more.currency.label')}
             value={`${CURRENCY_SYMBOLS[currency]} ${currency}`}
             onPress={() => setOpenSheet('currency')}
+          />
+        </SettingsCard>
+
+        <SectionTitle>{t('vault.title')}</SectionTitle>
+        <SettingsCard>
+          <SwitchRow
+            icon="lock-closed-outline"
+            label={t('vaultLock.label')}
+            subtitle={lockSupported === false ? t('vaultLock.unsupported') : t('vaultLock.subtitle')}
+            value={vaultLock}
+            onValueChange={handleVaultLock}
+            disabled={lockSupported !== true || lockBusy}
+          />
+        </SettingsCard>
+
+        <SectionTitle>{t('more.dataSection')}</SectionTitle>
+        <SettingsCard>
+          <SettingsRow icon="shield-checkmark-outline" label={t('more.privacyRow')} onPress={() => router.push('/privacy')} />
+          <RowSeparator />
+          <SettingsRow
+            icon="download-outline"
+            label={t('more.exportRow')}
+            subtitle={t('more.exportRowSubtitle')}
+            onPress={exportAll}
+            disabled={exporting}
           />
         </SettingsCard>
 

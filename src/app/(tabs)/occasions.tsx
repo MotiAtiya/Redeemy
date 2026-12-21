@@ -36,6 +36,7 @@ export default function OccasionsScreen() {
 
   return (
     <ListScreen
+      features={['occasions']}
       title={t('occasions.title')}
       sort={{
         options: [

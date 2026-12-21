@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useSyncStore } from '@/stores/syncStore';
 import { subscribeToDocuments } from '@/lib/firestoreDocuments';
 import { useDocumentsStore } from '@/stores/documentsStore';
 
@@ -11,11 +12,12 @@ export function useDocumentsListener(
   familyId: string | null | undefined
 ): void {
   const setLoading = useDocumentsStore((s) => s.setLoading);
+  const attempt = useSyncStore((s) => s.attempt);
 
   useEffect(() => {
     if (!userId) return;
     setLoading(true);
     const unsubscribe = subscribeToDocuments(userId, familyId);
     return unsubscribe;
-  }, [userId, familyId, setLoading]);
+  }, [userId, familyId, setLoading, attempt]);
 }

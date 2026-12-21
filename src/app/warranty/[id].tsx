@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Alert } from 'react-native';
+import { VaultGate } from '@/components/redeemy/vault/VaultGate';
+import { WarrantyClaimSheet } from '@/components/redeemy/WarrantyClaimSheet';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
@@ -20,9 +23,19 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { WarrantyStatus } from '@/types/warrantyTypes';
 
-export default function WarrantyDetailScreen() {
+export default function GatedWarrantyDetailScreen() {
+  return (
+    <VaultGate>
+      <WarrantyDetailScreen />
+    </VaultGate>
+  );
+}
+
+function WarrantyDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `claim` opens "something broke" right away (from the home screen)
+  const { id, claim } = useLocalSearchParams<{ id: string; claim?: string }>();
+  const [claimOpen, setClaimOpen] = useState(claim === '1');
   const { t, i18n } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
   const warranty = useWarrantiesStore((s) => s.warranties.find((w) => w.id === id));
@@ -54,7 +67,7 @@ export default function WarrantyDetailScreen() {
       undo: () => updateInStore(w.id, { status: w.status, closedAt: w.closedAt }),
       toast: t(closed ? 'toasts.warrantyClosed' : 'toasts.warrantyRestored'),
       error: t(closed ? 'warranty.markClosed.error' : 'warranty.restore.error'),
-      onDone: () => exitScreen('/(tabs)/warranties'),
+      onDone: () => exitScreen('/(tabs)/vault?show=warranties'),
     });
   }
 
@@ -96,7 +109,16 @@ export default function WarrantyDetailScreen() {
         deleteFromServer: () => deleteWarranty(w.id),
       }}
       footer={
-        <PrimaryButton label={t('warranties.markClosed')} icon="checkmark-circle-outline" onPress={confirmClose} loading={busy} />
+        <>
+          <PrimaryButton label={t('warrantyClaim.button')} icon="construct-outline" onPress={() => setClaimOpen(true)} />
+          <PrimaryButton
+            label={t('warranties.markClosed')}
+            icon="checkmark-circle-outline"
+            variant="outline"
+            onPress={confirmClose}
+            loading={busy}
+          />
+        </>
       }
     >
       <HeroCard
@@ -114,6 +136,7 @@ export default function WarrantyDetailScreen() {
         {!!w.notes && <NotesRow label={t('warranty.detail.notes')} notes={w.notes} />}
         {!!w.link && <LinkRow label={t('warranty.detail.link')} url={w.link} />}
       </DetailCard>
+      <WarrantyClaimSheet warranty={w} visible={claimOpen} onClose={() => setClaimOpen(false)} />
     </DetailScreen>
   );
 }

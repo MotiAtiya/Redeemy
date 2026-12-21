@@ -7,7 +7,7 @@ import { knownSubscriptionCategory } from '@/constants/subscriptionCategories';
 import { useListFilter } from '@/hooks/useListFilter';
 import { compareAmounts, formatMultiCurrencyTotal } from '@/lib/formatCurrency';
 import { matchesSearch } from '@/lib/search';
-import { computeMonthlyTotalByCurrency, daysUntilBilling, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
+import { computeMonthlyTotalByCurrency, computeYearlyTotalByCurrency, daysUntilBilling, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
 import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
@@ -49,13 +49,15 @@ export default function SubscriptionsScreen() {
     [active, searchQuery, category, sortKey],
   );
   const total = useMemo(() => formatMultiCurrencyTotal(computeMonthlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
+  const yearly = useMemo(() => formatMultiCurrencyTotal(computeYearlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
 
   return (
     <ListScreen
+      features={['subscriptions']}
       title={t('subscriptions.title')}
       subtitle={active.length === 0
         ? undefined
-        : total ? t('subscriptions.monthlyTotal', { amount: total }) : t('subscriptions.allFree')}
+        : total ? t('subscriptions.totals', { monthly: total, yearly }) : t('subscriptions.allFree')}
       sort={{
         options: [
           { key: 'billingDate', label: t('subscriptions.sort.billingDate') },

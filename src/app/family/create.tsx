@@ -101,7 +101,7 @@ export default function CreateFamilyScreen() {
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScreenHeader title={t('family.createScreen.title')} onBack={() => exitScreen('/(tabs)/more')} />
+        <ScreenHeader title={t('family.createScreen.title')} onBack={() => exitScreen('/settings')} />
 
         <View style={styles.content}>
           <Text style={styles.description}>{t('family.createScreen.description')}</Text>

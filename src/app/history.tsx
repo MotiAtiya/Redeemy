@@ -224,7 +224,7 @@ export default function HistoryScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader
         title={t('history.title')}
-        onBack={() => exitScreen('/(tabs)/more')}
+        onBack={() => exitScreen('/settings')}
         actions={
           <>
             <IconButton

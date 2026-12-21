@@ -3,11 +3,11 @@ import type { Feature } from '@/stores/syncStore';
 
 /** The tab each feature lives in. */
 export const featureRoute: Record<Feature, Href> = {
-  credits: '/(tabs)',
+  credits: '/(tabs)/credits',
   subscriptions: '/(tabs)/subscriptions',
-  warranties: '/(tabs)/warranties',
+  warranties: '/(tabs)/vault?show=warranties',
   occasions: '/(tabs)/occasions',
-  documents: '/(tabs)/documents',
+  documents: '/(tabs)/vault?show=documents',
 };
 
 /**

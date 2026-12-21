@@ -64,10 +64,11 @@ export function subscribeToSubscriptions(userId: string, familyId?: string | nul
       const subscriptions: Subscription[] = snapshot.docs.map(docToSubscription);
       useSubscriptionsStore.getState().setSubscriptions(subscriptions);
       useSubscriptionsStore.getState().setLoading(false);
+      useSyncStore.getState().setFailed('subscriptions', false);
       if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('subscriptions', true);
     },
-    (_error) => {
-      useSubscriptionsStore.getState().setError('Could not load subscriptions. Check your connection.');
+    () => {
+      useSyncStore.getState().setFailed('subscriptions', true);
       useSubscriptionsStore.getState().setLoading(false);
     }
   );

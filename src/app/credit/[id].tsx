@@ -56,7 +56,7 @@ export default function CreditDetailScreen() {
       undo: () => updateInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt }),
       toast: t(redeemed ? 'toasts.creditRedeemed' : 'toasts.creditRestored'),
       error: t(redeemed ? 'credit.markRedeemed.error' : 'credit.restore.error'),
-      onDone: () => exitScreen('/(tabs)'),
+      onDone: () => exitScreen('/(tabs)/credits'),
     });
   }
 

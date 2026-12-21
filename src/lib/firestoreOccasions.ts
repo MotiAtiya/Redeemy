@@ -45,10 +45,11 @@ export function subscribeToOccasions(userId: string, familyId?: string | null): 
       });
       useOccasionsStore.getState().setOccasions(occasions);
       useOccasionsStore.getState().setLoading(false);
+      useSyncStore.getState().setFailed('occasions', false);
       if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('occasions', true);
     },
-    (error) => {
-      console.error('Occasions snapshot error:', error);
+    () => {
+      useSyncStore.getState().setFailed('occasions', true);
       useOccasionsStore.getState().setLoading(false);
     }
   );

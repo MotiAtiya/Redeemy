@@ -38,7 +38,7 @@ import type { Document, DocumentType } from '@/types/documentTypes';
 
 type StepId = 'category' | 'type' | 'customType' | 'owner' | 'date' | 'expiration' | 'photo' | 'summary';
 
-const FALLBACK = '/(tabs)/documents';
+const FALLBACK = '/(tabs)/vault?show=documents';
 
 export default function AddDocumentScreen() {
   const { t } = useTranslation();

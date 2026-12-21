@@ -63,6 +63,12 @@ export function formatHebrewDate(hdate: HDate): string {
   return `${gematriya(day)} ב${monthName} ${gematriya(year)}`;
 }
 
+/** Day and month only, e.g. "כ״א בכסלו" (the home screen's date line). */
+export function formatHebrewDayMonth(hdate: HDate): string {
+  const monthName = hebrewMonthName(hdate.getMonth(), HDate.isLeapYear(hdate.getFullYear()));
+  return `${gematriya(hdate.getDate())} ב${monthName}`;
+}
+
 // ---------------------------------------------------------------------------
 // Occasions
 // ---------------------------------------------------------------------------

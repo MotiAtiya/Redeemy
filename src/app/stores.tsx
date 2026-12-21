@@ -90,7 +90,7 @@ export default function StoresScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title={t('stores.title')} onBack={() => exitScreen('/(tabs)')} />
+      <ScreenHeader title={t('stores.title')} onBack={() => exitScreen('/(tabs)/credits')} />
       {stores.length > 0 && <SearchBar value={search} onChangeText={setSearch} placeholder={t('stores.search')} />}
       <FlatList
         data={shown}

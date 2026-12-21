@@ -1,3 +1,5 @@
+import { forgetVaultLock } from './vaultLock';
+import { lockVault } from '@/stores/vaultStore';
 import { deleteAllUserCredits } from './firestoreCredits';
 import { deleteAllUserWarranties } from './firestoreWarranties';
 import { deleteAllUserSubscriptions } from './firestoreSubscriptions';
@@ -68,4 +70,9 @@ export function clearAllLocalStores(): void {
 
   useFamilyStore.getState().setFamily(null);
   useSettingsStore.getState().setFamilyId(null);
+
+  // The lock belonged to the person who left; it also lets anyone locked out start over
+  useSettingsStore.getState().setVaultLock(false);
+  forgetVaultLock();
+  lockVault();
 }

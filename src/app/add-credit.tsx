@@ -33,7 +33,7 @@ type StepId = 'storeName' | 'category' | 'amount' | 'expiryDate' | 'photo' | 'su
 
 // The category is guessed from the store, so it is opened from the store step and not asked
 const STEPS: StepId[] = ['storeName', 'amount', 'expiryDate', 'photo', 'summary'];
-const FALLBACK = '/(tabs)';
+const FALLBACK = '/(tabs)/credits';
 
 export default function AddCreditScreen() {
   const { t } = useTranslation();
@@ -101,9 +101,11 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
           reminderDays: useSettingsStore.getState().creditReminderDays,
           notes: notes.trim(),
           link: normalizeLink(link) ?? undefined,
-          // Saving a redeemed or expired credit brings it back
-          status: CreditStatus.ACTIVE,
-          redeemedAt: undefined,
+          // A redeemed credit stays in the history (restoring is its own action);
+          // saving an expired one brings it back, with the new date
+          ...(existing?.status === CreditStatus.REDEEMED
+            ? { status: CreditStatus.REDEEMED, redeemedAt: existing.redeemedAt }
+            : { status: CreditStatus.ACTIVE, redeemedAt: undefined }),
           expiredAt: undefined,
         },
         photos: { folder: 'credits', before: photos.before, items: photos.items },

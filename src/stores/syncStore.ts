@@ -18,10 +18,21 @@ interface SyncStore {
    */
   confirmed: Record<Feature, boolean>;
   setConfirmed: (feature: Feature, value: boolean) => void;
+  /** The listener reported an error and has stopped: the list may be empty or out of date. */
+  failed: Record<Feature, boolean>;
+  setFailed: (feature: Feature, value: boolean) => void;
+  /** Raised by retry(); the listeners re-subscribe when it changes. */
+  attempt: number;
+  retry: () => void;
 }
 
 export const useSyncStore = create<SyncStore>()((set) => ({
   confirmed: NONE,
   setConfirmed: (feature, value) =>
     set((s) => (s.confirmed[feature] === value ? s : { confirmed: { ...s.confirmed, [feature]: value } })),
+  failed: NONE,
+  setFailed: (feature, value) =>
+    set((s) => (s.failed[feature] === value ? s : { failed: { ...s.failed, [feature]: value } })),
+  attempt: 0,
+  retry: () => set((s) => ({ attempt: s.attempt + 1, failed: NONE })),
 }));

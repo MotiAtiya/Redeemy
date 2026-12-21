@@ -329,7 +329,7 @@ export default function FamilyManageScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title={family?.name ?? t('family.sectionLabel')} onBack={() => exitScreen('/(tabs)/more')} />
+      <ScreenHeader title={family?.name ?? t('family.sectionLabel')} onBack={() => exitScreen('/settings')} />
 
       {!family ? (
         <View style={styles.centered}>

@@ -29,7 +29,7 @@ import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
 type StepId = 'storeName' | 'productType' | 'productDetails' | 'expiryDate' | 'photo' | 'summary';
 
 const STEPS: StepId[] = ['storeName', 'productType', 'productDetails', 'expiryDate', 'photo', 'summary'];
-const FALLBACK = '/(tabs)/warranties';
+const FALLBACK = '/(tabs)/vault?show=warranties';
 const MAX_SUGGESTIONS = 30;
 
 export default function AddWarrantyScreen() {
@@ -95,9 +95,11 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
           reminderDays: useSettingsStore.getState().warrantyReminderDays,
           notes: notes.trim(),
           link: normalizeLink(link) ?? undefined,
-          // Saving a used or expired warranty brings it back
-          status: WarrantyStatus.ACTIVE,
-          closedAt: undefined,
+          // A used warranty stays in the history (restoring is its own action);
+          // saving an expired one brings it back, with the new date
+          ...(existing?.status === WarrantyStatus.CLOSED
+            ? { status: WarrantyStatus.CLOSED, closedAt: existing.closedAt }
+            : { status: WarrantyStatus.ACTIVE, closedAt: undefined }),
         },
         photos: { folder: 'warranties', before: photos.before, items: photos.items },
         store: { add: store.addWarranty, update: store.updateWarranty, remove: store.removeWarranty },

@@ -63,6 +63,7 @@ export function subscribeToWarranties(userId: string, familyId?: string | null):
       const warranties: Warranty[] = snapshot.docs.map(docToWarranty);
       useWarrantiesStore.getState().setWarranties(warranties);
       useWarrantiesStore.getState().setLoading(false);
+      useSyncStore.getState().setFailed('warranties', false);
       if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('warranties', true);
 
       // A cached date may be stale: another device could have extended it.
@@ -76,8 +77,8 @@ export function subscribeToWarranties(userId: string, familyId?: string | null):
           updateWarranty(id, patch as Partial<Warranty>, { silent: true }),
       });
     },
-    (_error) => {
-      useWarrantiesStore.getState().setError('Could not load warranties. Check your connection.');
+    () => {
+      useSyncStore.getState().setFailed('warranties', true);
       useWarrantiesStore.getState().setLoading(false);
     }
   );

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useSyncStore } from '@/stores/syncStore';
 import { subscribeToCredits } from '@/lib/firestoreCredits';
 import { useCreditsStore } from '@/stores/creditsStore';
 
@@ -11,11 +12,12 @@ export function useCreditsListener(
   familyId: string | null | undefined
 ): void {
   const setLoading = useCreditsStore((s) => s.setLoading);
+  const attempt = useSyncStore((s) => s.attempt);
 
   useEffect(() => {
     if (!userId) return;
     setLoading(true);
     const unsubscribe = subscribeToCredits(userId, familyId);
     return unsubscribe;
-  }, [userId, familyId, setLoading]);
+  }, [userId, familyId, setLoading, attempt]);
 }

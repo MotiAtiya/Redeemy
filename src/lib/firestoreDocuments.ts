@@ -49,10 +49,11 @@ export function subscribeToDocuments(userId: string, familyId?: string | null): 
       });
       useDocumentsStore.getState().setDocuments(documents);
       useDocumentsStore.getState().setLoading(false);
+      useSyncStore.getState().setFailed('documents', false);
       if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('documents', true);
     },
-    (error) => {
-      console.error('Documents snapshot error:', error);
+    () => {
+      useSyncStore.getState().setFailed('documents', true);
       useDocumentsStore.getState().setLoading(false);
     }
   );

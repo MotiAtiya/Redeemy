@@ -109,7 +109,7 @@ export default function JoinFamilyScreen() {
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScreenHeader title={t('family.join.title')} onBack={() => exitScreen('/(tabs)/more')} />
+        <ScreenHeader title={t('family.join.title')} onBack={() => exitScreen('/settings')} />
 
         <View style={styles.content}>
           <Text style={styles.subtitle}>{t('family.join.subtitle')}</Text>

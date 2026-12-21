@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ListScreen } from '@/components/redeemy/ListScreen';
@@ -27,7 +27,8 @@ function compare(a: Warranty, b: Warranty, sortKey: SortKey, language: string | 
   }
 }
 
-export default function WarrantiesScreen() {
+/** Warranties in the vault. `top` sits under the title (the vault's switch). */
+export function WarrantiesList({ title, top }: { title?: string; top?: ReactNode }) {
   const router = useRouter();
   const { t, i18n: { language } } = useTranslation();
   const warranties = useWarrantiesStore((s) => s.warranties);
@@ -53,7 +54,9 @@ export default function WarrantiesScreen() {
 
   return (
     <ListScreen
-      title={t('warranties.title')}
+      features={['warranties']}
+      title={title ?? t('warranties.title')}
+      top={top}
       sort={{
         options: [
           { key: 'expiry', label: t('warranties.sort.expiry') },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { DocumentCard } from '@/components/redeemy/DocumentCard';
@@ -20,7 +20,8 @@ const COMPARE: Record<SortKey, (a: Document, b: Document) => number> = {
   type: (a, b) => documentTypeOrder(a.type) - documentTypeOrder(b.type),
 };
 
-export default function DocumentsScreen() {
+/** Documents in the vault. `top` sits under the title (the vault's switch). */
+export function DocumentsList({ title, top }: { title?: string; top?: ReactNode }) {
   const router = useRouter();
   const { t } = useTranslation();
   const documents = useDocumentsStore((s) => s.documents);
@@ -46,7 +47,9 @@ export default function DocumentsScreen() {
 
   return (
     <ListScreen
-      title={t('documents.title')}
+      features={['documents']}
+      title={title ?? t('documents.title')}
+      top={top}
       sort={{
         options: [
           { key: 'expiration', label: t('documents.sort.expiration') },

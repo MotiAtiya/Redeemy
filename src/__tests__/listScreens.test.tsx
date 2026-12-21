@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
-import CreditsTab from '@/app/(tabs)/index';
-import WarrantiesTab from '@/app/(tabs)/warranties';
+import CreditsTab from '@/app/(tabs)/credits';
+import { WarrantiesList as WarrantiesTab } from '@/components/redeemy/vault/WarrantiesList';
 import SubscriptionsTab from '@/app/(tabs)/subscriptions';
 import OccasionsTab from '@/app/(tabs)/occasions';
-import DocumentsTab from '@/app/(tabs)/documents';
+import { DocumentsList as DocumentsTab } from '@/components/redeemy/vault/DocumentsList';
 import History from '@/app/history';
 import Stores from '@/app/stores';
 import { expiryBadge } from '@/lib/expiryBadge';
@@ -258,7 +258,7 @@ describe('cards', () => {
       subscriptions: [subscription('TV', { specialPeriodType: 'discounted', specialPeriodPriceAgorot: 1000, trialEndsDate: day(2026, 9, 1) })],
     });
     render(<SubscriptionsTab />);
-    expect(screen.getByText(t('subscriptions.monthlyTotal', { amount: '₪10.00' }))).toBeTruthy();
+    expect(screen.getByText(t('subscriptions.totals', { monthly: '₪10.00', yearly: '₪120.00' }))).toBeTruthy();
   });
 
   it.each([

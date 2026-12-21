@@ -175,6 +175,24 @@ export function computeMonthlyTotalByCurrency(
 }
 
 /**
+ * What the active subscriptions cost in a year at today's prices, per currency:
+ * twelve monthly charges, or one annual charge. Same prices as the monthly total
+ * beside it (a discount at its price, a trial at nothing), so the two agree.
+ */
+export function computeYearlyTotalByCurrency(
+  subscriptions: Subscription[]
+): Partial<Record<string, number>> {
+  return sumByCurrency(
+    subscriptions
+      .filter((s) => s.status === SubscriptionStatus.ACTIVE && !s.isFree)
+      .map((s) => ({
+        currency: s.currency,
+        amount: getCurrentAmountAgorot(s) * (s.billingCycle === SubscriptionBillingCycle.ANNUAL ? 1 : 12),
+      })),
+  );
+}
+
+/**
  * Moves the end of a term forward. An end date that was shortened to fit a short
  * month (31 Aug + 6 months → 28 Feb) goes back to the registration day.
  */

@@ -1,0 +1,147 @@
+import type { ComponentProps } from 'react';
+import { useRouter, type Href } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
+import { documentTypeInfo } from '@/constants/documentTypes';
+import { OCCASION_TYPE_ICONS } from '@/constants/occasionTypeIcons';
+import { splitDaysLeft } from '@/lib/dateUtils';
+import { getDocumentTypeLabel } from '@/lib/documentUtils';
+import { formatCurrencyCompact } from '@/lib/formatCurrency';
+import { getOccasionYears } from '@/lib/hebrewDate';
+import type { HomeEntry } from '@/lib/homeTimeline';
+import { getOccasionTitle } from '@/lib/occasionTitle';
+import { openLink } from '@/lib/openLink';
+import { getRegularAmountAgorot, type ReminderType } from '@/lib/subscriptionUtils';
+import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
+import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+export interface HomeAction {
+  key: string;
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+}
+
+export interface HomeEntryView {
+  title: string;
+  detail: string;
+  icon: IconName;
+  amount?: string;
+  /** The first one opens the item. A row with more than one action opens to show them. */
+  actions: HomeAction[];
+}
+
+const SUBSCRIPTION_KEYS: Record<ReminderType, string> = {
+  trial: 'badgeTrialEnds',
+  discounted: 'badgeDiscountEnds',
+  review: 'badgeReview',
+  commitment: 'badgeCommitmentEnds',
+  renews: 'badgeRenews',
+  expires: 'badgeExpires',
+};
+
+const KIND_ICONS: Record<'credit' | 'subscription' | 'warranty', IconName> = {
+  credit: 'pricetag-outline',
+  subscription: 'repeat-outline',
+  warranty: 'shield-checkmark-outline',
+};
+
+/** How a home entry reads, and what can be done from it. */
+export function useHomeEntry() {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+
+  /** "היום", "מחר", "בעוד 5 ימים", "בעוד שבועיים". */
+  function when(days: number): string {
+    if (days <= 0) return t('subscriptionCard.badgeTimeToday');
+    if (days < 7) return t('subscriptionCard.badgeTimeDays', { count: days });
+    const { weeks, months } = splitDaysLeft(days);
+    return months === 0
+      ? t('subscriptionCard.badgeTimeWeeks', { count: weeks })
+      : t('subscriptionCard.badgeTimeMonths', { count: months });
+  }
+
+  function money(agorot: number, currency: string | undefined): string | undefined {
+    if (agorot <= 0) return undefined;
+    const code = currency ?? 'ILS';
+    return formatCurrencyCompact(agorot, CURRENCY_SYMBOLS[code as keyof typeof CURRENCY_SYMBOLS] ?? code);
+  }
+
+  function open(href: Href): HomeAction {
+    return { key: 'open', label: t('home.action.open'), icon: 'document-text-outline', onPress: () => router.push(href) };
+  }
+
+  function link(key: string, label: string, url: string | undefined, icon: IconName): HomeAction[] {
+    return url ? [{ key, label, icon, onPress: () => void openLink(url) }] : [];
+  }
+
+  return (entry: HomeEntry): HomeEntryView => {
+    switch (entry.kind) {
+      case 'credit': {
+        const c = entry.item;
+        return {
+          title: c.storeName,
+          detail: t('home.detail.credit', { when: when(entry.days) }),
+          icon: KIND_ICONS.credit,
+          amount: money(c.amount, c.currency),
+          actions: [
+            open(`/credit/${c.id}`),
+            ...link('link', t('home.action.voucher'), c.link, 'open-outline'),
+          ],
+        };
+      }
+      case 'subscription': {
+        const s = entry.item;
+        return {
+          title: s.serviceName,
+          detail: t(`subscriptionCard.${SUBSCRIPTION_KEYS[entry.reason]}`, { time: when(entry.days) }),
+          icon: KIND_ICONS.subscription,
+          amount: money(getRegularAmountAgorot(s), s.currency),
+          actions: [
+            open(`/subscription/${s.id}`),
+            ...link('manage', t('home.action.manage'), s.link, 'open-outline'),
+          ],
+        };
+      }
+      case 'warranty': {
+        const w = entry.item;
+        const product = getWarrantyDisplayName(w, i18n.language);
+        return {
+          title: product || w.storeName,
+          detail: t('home.detail.warranty', { when: when(entry.days) }),
+          icon: KIND_ICONS.warranty,
+          actions: [
+            open(`/warranty/${w.id}`),
+            { key: 'broke', label: t('warrantyClaim.button'), icon: 'construct-outline', onPress: () => router.push(`/warranty/${w.id}?claim=1`) },
+            ...link('receipt', t('home.action.receipt'), w.link, 'receipt-outline'),
+          ],
+        };
+      }
+      case 'document': {
+        const d = entry.item;
+        const type = getDocumentTypeLabel(d, t);
+        return {
+          title: d.ownerName ? `${type} · ${d.ownerName}` : type,
+          detail: entry.days < 0 ? t('home.detail.documentExpired') : t('home.detail.document', { when: when(entry.days) }),
+          icon: documentTypeInfo(d.type).icon,
+          actions: [
+            open(`/document/${d.id}`),
+            ...link('renew', t('home.action.renew'), documentTypeInfo(d.type).renewalUrl, 'open-outline'),
+          ],
+        };
+      }
+      case 'occasion': {
+        const o = entry.item;
+        const years = getOccasionYears(o);
+        return {
+          title: getOccasionTitle(o, t),
+          detail: years > 0 ? `${when(entry.days)} · ${t('occasions.yearsCount', { count: years })}` : when(entry.days),
+          icon: OCCASION_TYPE_ICONS[o.type],
+          actions: [open(`/occasion/${o.id}`)],
+        };
+      }
+    }
+  };
+}

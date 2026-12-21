@@ -5,7 +5,9 @@
     "subscriptions": "Subs",
     "occasions": "Events",
     "documents": "Docs",
-    "more": "More"
+    "more": "More",
+    "home": "Home",
+    "vault": "Vault"
   },
   "credits": {
     "title": "Credits",
@@ -76,7 +78,7 @@
     }
   },
   "more": {
-    "title": "More",
+    "title": "Settings",
     "historyRow": "History",
     "sections": {
       "account": "Account",
@@ -162,7 +164,11 @@
       "successTitle": "Done",
       "successMessage": "All data has been deleted successfully.",
       "error": "Could not delete data. Try again."
-    }
+    },
+    "dataSection": "Your data",
+    "privacyRow": "How your data is protected",
+    "exportRow": "Download all your data",
+    "exportRowSubtitle": "One file that opens in Excel"
   },
   "account": {
     "title": "Account",
@@ -431,10 +437,10 @@
     },
     "warranty": {
       "title": "Warranty ending soon",
-      "body_one": "The warranty on {{name}} ends tomorrow",
-      "body_other": "The warranty on {{name}} ends in {{count}} days",
+      "body_one": "The warranty on {{name}} ends tomorrow. A good time to check everything works.",
+      "body_other": "The warranty on {{name}} ends in {{count}} days. A good time to check everything works.",
       "lastDayTitle": "Last day of the warranty",
-      "lastDayBody": "The warranty on {{name}} ends today"
+      "lastDayBody": "The warranty on {{name}} ends today. Something not working? Today you can still claim."
     },
     "document": {
       "title": "Document expiring soon",
@@ -682,7 +688,6 @@
   },
   "subscriptions": {
     "title": "Subscriptions",
-    "monthlyTotal": "{{amount}}/month",
     "allFree": "All subscriptions are free",
     "search": "Search by service or notes…",
     "filter": {
@@ -716,7 +721,8 @@
       "news": "News & Media",
       "loyalty": "Loyalty Club",
       "other": "Other"
-    }
+    },
+    "totals": "{{monthly}}/month · {{yearly}} a year"
   },
   "category": {
     "food": "Supermarket",
@@ -830,49 +836,36 @@
       "title": "Welcome to Redeemy",
       "subtitle": "Credits, subscriptions, warranties, events and documents. Everything you need to remember, in one place"
     },
-    "credits": {
-      "title": "Credits you won't forget",
-      "subtitle": "Photograph a store credit and enter the amount and date. We'll remind you before it expires",
-      "hint": "A number on the app icon means a credit is about to expire. It clears the moment you open the app"
-    },
-    "warranties": {
-      "title": "Warranties in one place",
-      "subtitle": "Keep the receipt and warranty date of every product, with no searching for papers when something breaks"
-    },
-    "subscriptions": {
-      "title": "Subscriptions under control",
-      "subtitle": "Track all your subscriptions and get reminded before a yearly renewal or the end of a commitment"
-    },
-    "occasions": {
-      "title": "Events you won't forget",
-      "subtitle": "Add birthdays, yahrzeits and special occasions — get a reminder every year, by Gregorian or Hebrew calendar"
-    },
-    "family": {
-      "title": "Share with family",
-      "subtitle": "Create a family and everyone sees the same credits, subscriptions, warranties, events and documents"
-    },
     "notifications": {
       "title": "Reminders that arrive on time",
       "subtitle": "We'll remind you before a credit expires, before a subscription renews, and more",
       "allow": "Allow Notifications",
       "later": "Later"
     },
-    "complete": {
-      "title": "All set!",
-      "subtitle": "Where would you like to start?",
-      "addCredit": "Add first credit",
-      "addWarranty": "Add warranty",
-      "addSubscription": "Add subscription",
-      "addOccasion": "Add event",
-      "goToApp": "Go to app",
-      "addDocument": "Add document",
-      "orStartWith": "or start with:"
-    },
-    "documents": {
-      "title": "Documents always at hand",
-      "subtitle": "Store your ID, driver's license, passport and insurance, with reminders before they expire"
-    },
-    "haveFamilyCode": "I have a family code"
+    "haveFamilyCode": "I have a family code",
+    "overview": {
+      "title": "What you keep here",
+      "credits": {
+        "title": "Credits",
+        "body": "Vouchers and gift cards — a reminder before they expire."
+      },
+      "subscriptions": {
+        "title": "Subscriptions",
+        "body": "What you pay each month, and a reminder before a renewal or a deal ends."
+      },
+      "vault": {
+        "title": "Vault",
+        "body": "Documents and warranties, with the receipts — and a reminder to renew."
+      },
+      "occasions": {
+        "title": "Occasions",
+        "body": "Birthdays and anniversaries, on the Hebrew date too."
+      },
+      "family": {
+        "title": "Family",
+        "body": "Everyone sees the same items, and everyone gets reminders."
+      }
+    }
   },
   "addSubscription": {
     "title": "Add Subscription",
@@ -1346,5 +1339,236 @@
       "failed": "Couldn't remove the lock. The file will be stored locked.",
       "done": "Lock removed"
     }
+  },
+  "loadError": {
+    "title": "We couldn't load the list",
+    "subtitle": "Check your internet connection and try again.",
+    "banner": "Part of the list didn't load. Some items may be missing.",
+    "retry": "Try again"
+  },
+  "vault": {
+    "title": "Vault",
+    "documents": "Documents · {{count}}",
+    "warranties": "Warranties · {{count}}"
+  },
+  "vaultLock": {
+    "label": "Lock the vault",
+    "subtitle": "Face ID or fingerprint each time you open documents and warranties",
+    "unsupported": "For now only in the browser version, on a device with Face ID or a fingerprint reader",
+    "turnedOn": "The vault will lock from now on",
+    "turnedOff": "Vault lock turned off",
+    "failed": "Couldn't verify. Try again.",
+    "lockedTitle": "The vault is locked",
+    "lockedBody": "Documents and warranties open with Face ID or your fingerprint.",
+    "unlock": "Unlock"
+  },
+  "home": {
+    "title": "Coming up",
+    "dateLine": "{{weekday}}, {{month}} {{day}}",
+    "today": "Today",
+    "week": "This week",
+    "dayCount_zero": "nothing",
+    "dayCount_one": "one thing",
+    "dayCount_other": "{{count}} things",
+    "weekday": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "weekdayShort": {
+      "0": "S",
+      "1": "M",
+      "2": "T",
+      "3": "W",
+      "4": "T",
+      "5": "F",
+      "6": "S"
+    },
+    "month": {
+      "0": "January",
+      "1": "February",
+      "2": "March",
+      "3": "April",
+      "4": "May",
+      "5": "June",
+      "6": "July",
+      "7": "August",
+      "8": "September",
+      "9": "October",
+      "10": "November",
+      "11": "December"
+    },
+    "monthShort": {
+      "0": "Jan",
+      "1": "Feb",
+      "2": "Mar",
+      "3": "Apr",
+      "4": "May",
+      "5": "Jun",
+      "6": "Jul",
+      "7": "Aug",
+      "8": "Sep",
+      "9": "Oct",
+      "10": "Nov",
+      "11": "Dec"
+    },
+    "section": {
+      "week": "This week",
+      "month": "This month",
+      "later": "Later"
+    },
+    "detail": {
+      "credit": "Expires {{when}}",
+      "warranty": "Warranty ends {{when}}",
+      "document": "Expires {{when}}",
+      "documentExpired": "Expired — time to renew"
+    },
+    "action": {
+      "open": "Open",
+      "voucher": "Voucher",
+      "manage": "Where to cancel",
+      "receipt": "Receipt",
+      "renew": "Renew on gov.il"
+    },
+    "savings": {
+      "chip": "{{amount}} saved this year",
+      "credits": "Credits used",
+      "subscriptions": "Charges saved by cancelling",
+      "note": "Since the start of the year: credits you marked as used, and charges that did not happen after you cancelled."
+    },
+    "add": {
+      "title": "What are you adding?",
+      "credit": "Credit",
+      "creditHint": "Voucher, gift card, store credit",
+      "subscription": "Subscription",
+      "subscriptionHint": "Streaming, gym, phone plan",
+      "document": "Document",
+      "documentHint": "ID card, passport, licence, insurance",
+      "warranty": "Warranty",
+      "warrantyHint": "Something you bought, with the receipt",
+      "occasion": "Occasion",
+      "occasionHint": "Birthday, anniversary, yahrzeit"
+    },
+    "quiet": {
+      "title": "A quiet week",
+      "body": "Nothing needs your attention in the next seven days."
+    },
+    "suggest": {
+      "kicker": "Worth adding",
+      "documents": "Your ID, passport or driving licence — we'll remind you before it expires.",
+      "subscriptions": "The subscriptions you pay for — we'll remind you before a renewal or a deal ends.",
+      "occasions": "Birthdays and anniversaries — on the Hebrew date too.",
+      "credits": "Credits and vouchers you have — before they expire.",
+      "warranties": "Warranties on things you bought — with the receipt, in case something breaks."
+    },
+    "footer": "That's everything for the coming months. We'll remind you in time.",
+    "nothingSoon": "No dates in the coming months. We'll remind you when something comes up.",
+    "empty": {
+      "title": "Everything coming up shows here",
+      "subtitle": "Credits about to expire, subscriptions renewing, documents to renew and birthdays — all in one place.",
+      "action": "Add the first one"
+    }
+  },
+  "privacy": {
+    "title": "How your data is protected",
+    "where": {
+      "title": "Where it is kept",
+      "body": "Your items, photos and files are kept on Google's servers (Firebase). They travel over an encrypted connection and are stored encrypted."
+    },
+    "who": {
+      "title": "Who can see it",
+      "body": "Only you, and your family if you joined a family in the app. The server's own security rules check this on every read and write — not just the app."
+    },
+    "operator": {
+      "title": "Who runs the app",
+      "body": "As with any cloud service, whoever runs the app has technical access to the database, for operating it and for support."
+    },
+    "pdf": {
+      "title": "PDF passwords",
+      "body": "When you remove a password from a file, it happens on your device. The password is never stored or sent anywhere."
+    },
+    "lock": {
+      "title": "The vault lock",
+      "body": "A screen lock on this device, with Face ID or your fingerprint. It doesn't encrypt your data: it keeps it from whoever holds your unlocked device."
+    },
+    "yours": {
+      "title": "Your data is yours",
+      "body": "You can download all your items to a file at any time. On the account screen you can delete your account and everything you added, for good."
+    }
+  },
+  "export": {
+    "button": "Download all your data",
+    "hint": "One CSV file that opens in Excel and Google Sheets: every item, with links to its photos and files.",
+    "failed": "Couldn't prepare the file. Try again.",
+    "column": {
+      "kind": "Kind",
+      "name": "Name",
+      "details": "Details",
+      "date": "Date",
+      "amount": "Amount",
+      "currency": "Currency",
+      "status": "Status",
+      "notes": "Notes",
+      "link": "Link",
+      "files": "Photos and files"
+    },
+    "status": {
+      "active": "Active",
+      "redeemed": "Used",
+      "expired": "Ended",
+      "cancelled": "Cancelled",
+      "closed": "Closed"
+    },
+    "cycle": {
+      "monthly": "Monthly",
+      "annual": "Annual",
+      "free": "Free"
+    }
+  },
+  "warrantyClaim": {
+    "button": "Something broke?",
+    "title": "Something broke",
+    "valid": "The warranty is valid until {{date}}",
+    "noEnd": "The warranty has no end date",
+    "expired": "The warranty ended on {{date}}",
+    "expiredHint": "It's still worth asking: a manufacturer's warranty may be longer, and known faults are often fixed anyway.",
+    "theStore": "the store",
+    "step": {
+      "contact": "Contact {{store}} or the manufacturer's service lab.",
+      "receiptSaved": "The receipt and warranty card are saved here — show the screen or share the photo.",
+      "receiptMissing": "There's no photo of the receipt here: look for it in your email, or ask the store for a copy.",
+      "describe": "Describe what happened and when it started. A photo or video of the fault helps."
+    },
+    "summaryLabel": "The details, ready to paste",
+    "summary": {
+      "product": "Product: {{value}}",
+      "store": "Bought at: {{value}}",
+      "until": "Warranty until: {{value}}"
+    },
+    "copy": "Copy",
+    "share": "Share",
+    "openReceipt": "Digital receipt"
+  },
+  "quickStart": {
+    "title": "What do you already have?",
+    "subtitle": "Tick them and we'll add them for you. The rest can be filled in later on each item.",
+    "documents": "Documents that expire",
+    "subscriptions": "Subscriptions",
+    "expires": "Valid until",
+    "expiresOf": "{{name}} expiry",
+    "perMonth": "How much a month?",
+    "priceOf": "{{name}} price per month",
+    "later": "The billing day, photos and other details can be added later.",
+    "add_one": "Add one item",
+    "add_other": "Add {{count}} items",
+    "nothing": "I don't have any yet — open the app",
+    "saved_one": "One item added",
+    "saved_other": "{{count}} items added",
+    "failed_one": "One item wasn't saved. Try again.",
+    "failed_other": "{{count}} items weren't saved. Try again."
   }
 }

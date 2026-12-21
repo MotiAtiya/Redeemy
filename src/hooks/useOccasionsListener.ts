@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useSyncStore } from '@/stores/syncStore';
 import { subscribeToOccasions } from '@/lib/firestoreOccasions';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 
@@ -11,11 +12,12 @@ export function useOccasionsListener(
   familyId: string | null | undefined
 ): void {
   const setLoading = useOccasionsStore((s) => s.setLoading);
+  const attempt = useSyncStore((s) => s.attempt);
 
   useEffect(() => {
     if (!userId) return;
     setLoading(true);
     const unsubscribe = subscribeToOccasions(userId, familyId);
     return unsubscribe;
-  }, [userId, familyId, setLoading]);
+  }, [userId, familyId, setLoading, attempt]);
 }

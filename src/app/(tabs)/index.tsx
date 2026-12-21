@@ -1,77 +1,231 @@
-import { useMemo, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useCallback, useMemo, useState, type ComponentProps } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { HDate } from '@hebcal/core';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { CreditCard } from '@/components/redeemy/CreditCard';
+import { EmptyState } from '@/components/redeemy/EmptyState';
 import { IconButton } from '@/components/redeemy/IconButton';
-import { ListScreen } from '@/components/redeemy/ListScreen';
+import { LoadError, useLoadFailed } from '@/components/redeemy/LoadError';
+import { ReminderBanner } from '@/components/redeemy/ReminderBanner';
+import { AddSheet } from '@/components/redeemy/home/AddSheet';
+import { HomeRow } from '@/components/redeemy/home/HomeRow';
+import { SavingsChip } from '@/components/redeemy/home/SavingsChip';
+import { WeekStrip } from '@/components/redeemy/home/WeekStrip';
+import { useHomeEntry } from '@/components/redeemy/home/useHomeEntry';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { useListFilter } from '@/hooks/useListFilter';
-import { filterActiveCredits, sortCreditsHome, type HomeSortKey } from '@/lib/creditUtils';
+import { formatHebrewDayMonth } from '@/lib/hebrewDate';
+import { buildHomeEntries, buildWeekStrip, groupHomeEntries } from '@/lib/homeTimeline';
+import { computeSavings } from '@/lib/savings';
+import { textStart } from '@/lib/textStart';
 import { useCreditsStore } from '@/stores/creditsStore';
-import { CreditStatus } from '@/types/creditTypes';
+import { useDocumentsStore } from '@/stores/documentsStore';
+import { useOccasionsStore } from '@/stores/occasionsStore';
+import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
+import type { Feature } from '@/stores/syncStore';
+import { useWarrantiesStore } from '@/stores/warrantiesStore';
 
-export default function CreditsScreen() {
-  const router = useRouter();
+const FEATURES: Feature[] = ['credits', 'subscriptions', 'documents', 'warranties', 'occasions'];
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/** Offered when a quiet week leaves room, for the first kind the user has none of. */
+const SUGGESTIONS: { feature: Feature; icon: IconName; href: Href }[] = [
+  { feature: 'documents', icon: 'document-text-outline', href: '/add-document' },
+  { feature: 'subscriptions', icon: 'repeat-outline', href: '/add-subscription' },
+  { feature: 'occasions', icon: 'gift-outline', href: '/add-occasion' },
+  { feature: 'credits', icon: 'pricetag-outline', href: '/add-credit' },
+  { feature: 'warranties', icon: 'shield-checkmark-outline', href: '/add-warranty' },
+];
+
+/** The home screen: what is coming up across all five lists, nearest first. */
+export default function HomeScreen() {
   const colors = useAppTheme();
-  const { t } = useTranslation();
-  const credits = useCreditsStore((s) => s.credits);
-  const isLoading = useCreditsStore((s) => s.isLoading);
-  const searchQuery = useCreditsStore((s) => s.searchQuery);
-  const setSearchQuery = useCreditsStore((s) => s.setSearchQuery);
-  const [sortKey, setSortKey] = useState<HomeSortKey>('expiration');
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const viewOf = useHomeEntry();
 
-  const categories = useMemo(
-    () => [...new Set(credits.filter((c) => c.status === CreditStatus.ACTIVE).map((c) => c.category))],
-    [credits],
+  const credits = useCreditsStore((s) => s.credits);
+  const subscriptions = useSubscriptionsStore((s) => s.subscriptions);
+  const warranties = useWarrantiesStore((s) => s.warranties);
+  const documents = useDocumentsStore((s) => s.documents);
+  const occasions = useOccasionsStore((s) => s.occasions);
+  const isLoading = [
+    useCreditsStore((s) => s.isLoading),
+    useSubscriptionsStore((s) => s.isLoading),
+    useWarrantiesStore((s) => s.isLoading),
+    useDocumentsStore((s) => s.isLoading),
+    useOccasionsStore((s) => s.isLoading),
+  ].some(Boolean);
+  const loadFailed = useLoadFailed(FEATURES);
+
+  // "Today" moves on while the app stays open
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => setNow(new Date()), []));
+
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const entries = useMemo(
+    () => buildHomeEntries({ credits, subscriptions, warranties, documents, occasions }, now),
+    [credits, subscriptions, warranties, documents, occasions, now],
   );
-  const [category, toggleCategory] = useListFilter(categories);
-  const items = useMemo(
-    () => sortCreditsHome(filterActiveCredits(credits, searchQuery, category), sortKey),
-    [credits, searchQuery, category, sortKey],
-  );
+  const sections = useMemo(() => groupHomeEntries(entries), [entries]);
+  const strip = useMemo(() => buildWeekStrip(entries, now), [entries, now]);
+  const savings = useMemo(() => computeSavings(credits, subscriptions, now), [credits, subscriptions, now]);
+
+  const counts: Record<Feature, number> = {
+    credits: credits.length,
+    subscriptions: subscriptions.length,
+    warranties: warranties.length,
+    documents: documents.length,
+    occasions: occasions.length,
+  };
+  const hasAnything = FEATURES.some((f) => counts[f] > 0);
+  const quietWeek = !sections.some((s) => s.key === 'week');
+  const suggestion = SUGGESTIONS.find((s) => counts[s.feature] === 0);
+
+  const hebrew = i18n.language === 'he';
+  const dateLine = [
+    t('home.dateLine', {
+      weekday: t(`home.weekday.${now.getDay()}`),
+      day: now.getDate(),
+      month: t(`home.month.${now.getMonth()}`),
+    }),
+    hebrew ? formatHebrewDayMonth(new HDate(now)) : null,
+  ].filter(Boolean).join(' · ');
+
+  function renderBody() {
+    if (!hasAnything) {
+      if (loadFailed) return <LoadError full />;
+      if (isLoading) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+      return (
+        <EmptyState
+          icon="calendar-outline"
+          title={t('home.empty.title')}
+          subtitle={t('home.empty.subtitle')}
+          actionLabel={t('home.empty.action')}
+          onAction={() => setAdding(true)}
+        />
+      );
+    }
+
+    return (
+      <>
+        {loadFailed ? <LoadError /> : <ReminderBanner />}
+        {entries.length > 0 && <WeekStrip days={strip} selected={selectedDay} onSelect={setSelectedDay} />}
+
+        {quietWeek && (
+          <View style={[styles.quiet, { backgroundColor: colors.primarySurface }]}>
+            <Ionicons name="leaf-outline" size={22} color={colors.primary} />
+            <View style={styles.fill}>
+              <Text style={[styles.quietTitle, { color: colors.textPrimary }]}>{t('home.quiet.title')}</Text>
+              <Text style={[styles.quietBody, { color: colors.textSecondary }]}>{t('home.quiet.body')}</Text>
+            </View>
+          </View>
+        )}
+
+        {sections.map((section) => (
+          <View key={section.key}>
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
+              {t(`home.section.${section.key}`)}
+            </Text>
+            {section.entries.map((entry) => (
+              <HomeRow
+                key={entry.key}
+                entry={entry}
+                view={viewOf(entry)}
+                expanded={expanded === entry.key}
+                dimmed={selectedDay !== null && Math.max(entry.days, 0) !== selectedDay}
+                onToggle={() => setExpanded((key) => (key === entry.key ? null : entry.key))}
+              />
+            ))}
+          </View>
+        ))}
+
+        {quietWeek && suggestion && (
+          <TouchableOpacity
+            style={[styles.suggestion, { borderColor: colors.border }]}
+            onPress={() => router.push(suggestion.href)}
+            accessibilityRole="button"
+          >
+            <View style={[styles.suggestionIcon, { backgroundColor: colors.primarySurface }]}>
+              <Ionicons name={suggestion.icon} size={20} color={colors.primary} />
+            </View>
+            <View style={styles.fill}>
+              <Text style={[styles.suggestionKicker, { color: colors.primary }]}>{t('home.suggest.kicker')}</Text>
+              <Text style={[styles.suggestionText, { color: colors.textPrimary }]}>{t(`home.suggest.${suggestion.feature}`)}</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+
+        <Text style={[styles.footer, { color: colors.textTertiary }]}>
+          {entries.length > 0 ? t('home.footer') : t('home.nothingSoon')}
+        </Text>
+      </>
+    );
+  }
 
   return (
-    <ListScreen
-      title={t('credits.title')}
-      headerAction={
-        <IconButton
-          icon="storefront-outline"
-          label={t('stores.title')}
-          size={22}
-          color={colors.textSecondary}
-          onPress={() => router.push('/stores')}
-        />
-      }
-      sort={{
-        options: [
-          { key: 'expiration', label: t('credits.sort.expiration') },
-          { key: 'amount', label: t('credits.sort.amount') },
-          { key: 'storeName', label: t('credits.sort.storeAZ') },
-          { key: 'createdAt', label: t('credits.sort.recent') },
-        ],
-        selected: sortKey,
-        onSelect: setSortKey,
-      }}
-      search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t('credits.search') }}
-      filter={{
-        values: categories,
-        selected: category,
-        toggle: toggleCategory,
-        labelFor: (id) => t('category.' + id),
-        allLabel: t('credits.filter.all'),
-      }}
-      items={items}
-      renderItem={(credit) => <CreditCard credit={credit} onPress={() => router.push(`/credit/${credit.id}`)} />}
-      isLoading={isLoading}
-      hasItems={categories.length > 0}
-      noResults={t('credits.noResults')}
-      empty={{
-        icon: 'wallet-outline',
-        title: t('credits.empty.title'),
-        subtitle: t('credits.empty.subtitle'),
-        action: t('credits.empty.action'),
-      }}
-      onAdd={() => router.push('/add-credit')}
-    />
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <View style={styles.fill}>
+            <Text style={[styles.dateLine, { color: colors.textSecondary }]}>{dateLine}</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t('home.title')}</Text>
+          </View>
+          <IconButton
+            icon="settings-outline"
+            label={t('more.title')}
+            size={24}
+            color={colors.textSecondary}
+            onPress={() => router.push('/settings')}
+          />
+        </View>
+        <SavingsChip savings={savings} />
+        {renderBody()}
+      </ScrollView>
+
+      {hasAnything && (
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: colors.primary }]}
+          onPress={() => setAdding(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.add.title')}
+        >
+          <Ionicons name="add" size={28} color={colors.onPrimary} />
+        </TouchableOpacity>
+      )}
+      <AddSheet visible={adding} onClose={() => setAdding(false)} />
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { flexGrow: 1, paddingBottom: 110 },
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
+  dateLine: { fontSize: 13, fontWeight: '500', alignSelf: 'flex-start' },
+  title: { fontSize: 30, fontWeight: '800', alignSelf: 'flex-start', marginTop: 2 },
+  loading: { flex: 1, marginTop: 80 },
+  sectionTitle: { fontSize: 13, fontWeight: '700', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8, alignSelf: 'flex-start' },
+  quiet: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 4, padding: 14, borderRadius: 16 },
+  quietTitle: { fontSize: 16, fontWeight: '700', alignSelf: 'flex-start' },
+  quietBody: { fontSize: 13, marginTop: 2, ...textStart },
+  suggestion: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 16, padding: 14,
+    borderRadius: 16, borderWidth: 1, borderStyle: 'dashed',
+  },
+  suggestionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  suggestionKicker: { fontSize: 12, fontWeight: '700', alignSelf: 'flex-start' },
+  suggestionText: { fontSize: 14, marginTop: 2, ...textStart },
+  footer: { fontSize: 13, textAlign: 'center', paddingHorizontal: 32, paddingTop: 20 },
+  fab: {
+    position: 'absolute', bottom: 28, end: 20, width: 56, height: 56, borderRadius: 28,
+    justifyContent: 'center', alignItems: 'center',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 6,
+  },
+});

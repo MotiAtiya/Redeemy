@@ -58,6 +58,7 @@ export function subscribeToCredits(userId: string, familyId?: string | null): Un
 
       useCreditsStore.getState().setCredits(credits);
       useCreditsStore.getState().setLoading(false);
+      useSyncStore.getState().setFailed('credits', false);
       if (!snapshot.metadata.fromCache) useSyncStore.getState().setConfirmed('credits', true);
 
       // A cached date may be stale: another device could have extended it.
@@ -71,8 +72,8 @@ export function subscribeToCredits(userId: string, familyId?: string | null): Un
           updateCredit(id, patch as Partial<Credit>, { silent: true }),
       });
     },
-    (_error) => {
-      useCreditsStore.getState().setError('Could not load credits. Check your connection.');
+    () => {
+      useSyncStore.getState().setFailed('credits', true);
       useCreditsStore.getState().setLoading(false);
     }
   );
