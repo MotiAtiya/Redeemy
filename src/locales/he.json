@@ -291,7 +291,8 @@
       "product": "מוצר",
       "expiry": "תפוגה"
     },
-    "storePlaceholder": "לדוגמה: KSP, מחסני חשמל"
+    "storePlaceholder": "לדוגמה: KSP, מחסני חשמל",
+    "link": "קיבלתם חשבונית דיגיטלית? הדביקו כאן את הקישור"
   },
   "warranties": {
     "title": "אחריויות",
@@ -339,7 +340,8 @@
     "detail": {
       "expires": "תפוגה",
       "noExpiry": "ללא תפוגה",
-      "notes": "הערות"
+      "notes": "הערות",
+      "link": "חשבונית / אחריות"
     },
     "closedOn": "מומשה ב-{{date}}",
     "restore": {

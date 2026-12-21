@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
+import { LinkRow } from '@/components/redeemy/LinkRow';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
@@ -111,6 +112,7 @@ export default function WarrantyDetailScreen() {
           value={expirationDate ? formatDate(expirationDate, dateFormat) : t('warranty.detail.noExpiry')}
         />
         {!!w.notes && <NotesRow label={t('warranty.detail.notes')} notes={w.notes} />}
+        {!!w.link && <LinkRow label={t('warranty.detail.link')} url={w.link} />}
       </DetailCard>
     </DetailScreen>
   );

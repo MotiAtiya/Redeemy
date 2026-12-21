@@ -69,3 +69,10 @@ export function linkHost(url: string): string {
 export function isLinkValid(input: string): boolean {
   return !input.trim() || normalizeLink(input) !== null;
 }
+
+/** A link in a form's summary: the site's name, `none` when empty, '' (shown as missing) when it isn't an address. */
+export function linkSummary(input: string, none: string): string {
+  if (!input.trim()) return none;
+  const url = normalizeLink(input);
+  return url ? linkHost(url) : '';
+}

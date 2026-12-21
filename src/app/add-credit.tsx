@@ -23,7 +23,7 @@ import { useStepForm } from '@/hooks/useStepForm';
 import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
 import { createCredit, updateCredit } from '@/lib/firestoreCredits';
 import { agotToInput, formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
-import { isLinkValid, linkHost, normalizeLink } from '@/lib/links';
+import { isLinkValid, linkSummary, normalizeLink } from '@/lib/links';
 import { saveItem } from '@/lib/saveItem';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
@@ -199,11 +199,4 @@ function guessCategory(storeName: string): string {
     .credits.filter((c) => c.storeName.trim().toLowerCase() === name)
     .sort((a, b) => new Date(b.createdAt as Date).getTime() - new Date(a.createdAt as Date).getTime());
   return latest?.category ?? getCategoryForStore(name) ?? DEFAULT_CATEGORY_ID;
-}
-
-/** A link in the summary: the site's name, or what the user typed when it isn't an address (shown in red). */
-function linkSummary(link: string, none: string): string {
-  if (!link.trim()) return none;
-  const url = normalizeLink(link);
-  return url ? linkHost(url) : '';
 }

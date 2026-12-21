@@ -289,7 +289,8 @@
       "product": "Product",
       "expiry": "Expiry"
     },
-    "storePlaceholder": "e.g. Best Buy, IKEA"
+    "storePlaceholder": "e.g. Best Buy, IKEA",
+    "link": "Got a digital receipt? Paste its link here"
   },
   "warranties": {
     "title": "Warranties",
@@ -337,7 +338,8 @@
     "detail": {
       "expires": "Expires",
       "noExpiry": "No expiration",
-      "notes": "Notes"
+      "notes": "Notes",
+      "link": "Receipt / warranty"
     },
     "closedOn": "Redeemed on {{date}}",
     "restore": {

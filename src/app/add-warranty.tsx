@@ -5,6 +5,7 @@ import { AutocompleteInput, type AutocompleteItem } from '@/components/redeemy/A
 import { ExpiryField } from '@/components/redeemy/ExpiryField';
 import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
 import { FormField } from '@/components/redeemy/FormField';
+import { LinkField } from '@/components/redeemy/LinkField';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
@@ -19,6 +20,7 @@ import { useItemSave } from '@/hooks/useItemSave';
 import { useStepForm } from '@/hooks/useStepForm';
 import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
 import { createWarranty, updateWarranty } from '@/lib/firestoreWarranties';
+import { isLinkValid, linkSummary, normalizeLink } from '@/lib/links';
 import { saveItem } from '@/lib/saveItem';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
@@ -53,6 +55,7 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
     initialExpiry(existing && { date: existing.expirationDate, noExpiry: existing.noExpiry || !existing.expirationDate }),
   );
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [link, setLink] = useState(existing?.link ?? '');
   const photos = useFormPhotos(itemImages(existing));
 
   const productName = getWarrantyProductLabel(productType, i18n.language) || productType;
@@ -61,7 +64,7 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
   const form = useStepForm<StepId>({
     steps: STEPS,
     isEditing: !!existing,
-    values: [storeName, productType, brand, model, expiry, notes, photos.items],
+    values: [storeName, productType, brand, model, expiry, notes, link, photos.items],
     saving,
     fallback: FALLBACK,
   });
@@ -73,8 +76,8 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
     productType: hasProduct,
     productDetails: true,
     expiryDate: isExpiryAnswered(expiry),
-    photo: true,
-    summary: hasStore && hasProduct && isExpiryAnswered(expiry),
+    photo: isLinkValid(link),
+    summary: hasStore && hasProduct && isExpiryAnswered(expiry) && isLinkValid(link),
   };
 
   function handleSave() {
@@ -91,6 +94,7 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
           noExpiry: expiry.noExpiry,
           reminderDays: useSettingsStore.getState().warrantyReminderDays,
           notes: notes.trim(),
+          link: normalizeLink(link) ?? undefined,
           // Saving a used or expired warranty brings it back
           status: WarrantyStatus.ACTIVE,
           closedAt: undefined,
@@ -159,7 +163,11 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
           </FormStep>
         );
       case 'photo':
-        return <PhotoPickerStep title={t('addWarranty.step.photo')} photos={photos} />;
+        return (
+          <PhotoPickerStep title={t('addWarranty.step.photo')} photos={photos}>
+            <LinkField label={t('addWarranty.link')} value={link} onChange={setLink} />
+          </PhotoPickerStep>
+        );
       case 'summary':
         return (
           <SummaryStep
@@ -175,6 +183,7 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
               },
               { label: t('addWarranty.summary.expiry'), value: expiryText(expiry), onEdit: () => form.openStep('expiryDate') },
               { label: t('common.photos'), value: String(photos.items.length || t('common.none')), onEdit: () => form.openStep('photo') },
+              { label: t('common.link'), value: linkSummary(link, t('common.none')), onEdit: () => form.openStep('photo') },
             ]}
             notes={{ placeholder: t('addWarranty.notesPlaceholder'), value: notes, onChange: setNotes }}
           />
@@ -187,7 +196,7 @@ function AddWarrantyForm({ warrantyId }: { warrantyId?: string }) {
       title={t(existing ? 'addWarranty.titleEdit' : 'addWarranty.title')}
       form={form}
       canContinue={answered[form.step]}
-      continueLabel={form.step === 'photo' && photos.items.length === 0 ? t('common.continueWithoutPhoto') : undefined}
+      continueLabel={form.step === 'photo' && photos.items.length === 0 && !link.trim() ? t('common.continueWithoutPhoto') : undefined}
       saveLabel={t('common.save')}
       onSave={handleSave}
       saving={saving}

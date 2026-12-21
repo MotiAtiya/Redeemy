@@ -1,4 +1,4 @@
-import { linkHost, normalizeLink, splitLinks } from '@/lib/links';
+import { linkHost, linkSummary, normalizeLink, splitLinks } from '@/lib/links';
 
 describe('normalizeLink', () => {
   it('keeps http and https addresses', () => {
@@ -55,5 +55,13 @@ describe('splitLinks', () => {
       'https://x.com',
       'https://www.y.org',
     ]);
+  });
+});
+
+describe('linkSummary', () => {
+  it('shows the site, "none" when empty, and nothing (missing) for a wrong address', () => {
+    expect(linkSummary('www.ksp.co.il/receipt/7', 'ללא')).toBe('ksp.co.il');
+    expect(linkSummary('  ', 'ללא')).toBe('ללא');
+    expect(linkSummary('ksp', 'ללא')).toBe('');
   });
 });

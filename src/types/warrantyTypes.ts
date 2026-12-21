@@ -24,6 +24,8 @@ export interface Warranty {
   noExpiry: boolean;
   reminderDays: number;
   notes: string;
+  /** A web link: the digital receipt the store sent, or the maker's warranty page. Always http(s). */
+  link?: string;
   imageUri?: string;
   /** @deprecated Use images instead */
   imageUrl?: string;
