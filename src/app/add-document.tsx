@@ -7,6 +7,7 @@ import { ExpiryField } from '@/components/redeemy/ExpiryField';
 import { FilePickerSection } from '@/components/redeemy/FilePickerSection';
 import { FormField } from '@/components/redeemy/FormField';
 import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
+import { LinkField } from '@/components/redeemy/LinkField';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
 import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
@@ -28,6 +29,7 @@ import { NO_EXPIRY_DATE, getDocumentDate, getDocumentExpirationDate } from '@/li
 import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
 import { createDocument, updateDocument } from '@/lib/firestoreDocuments';
 import { formatDate } from '@/lib/formatDate';
+import { isLinkValid, linkSummary, normalizeLink } from '@/lib/links';
 import { canPickPdf } from '@/lib/pickPdf';
 import { saveItem } from '@/lib/saveItem';
 import { useDocumentsStore } from '@/stores/documentsStore';
@@ -66,6 +68,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
     initialExpiry(existing && { date: storedDate, noExpiry: !!existing.noExpiry }, { keepPast: true }),
   );
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [link, setLink] = useState(existing?.link ?? '');
   const photos = useFormPhotos(itemImages(existing));
   const files = useFormFiles(existing?.files ?? []);
 
@@ -96,7 +99,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
       'summary',
     ],
     isEditing: !!existing,
-    values: [type, customTypeName, ownerName, typeDetail, documentDate, expiry, notes, photos.items, files.items],
+    values: [type, customTypeName, ownerName, typeDetail, documentDate, expiry, notes, link, photos.items, files.items],
     saving,
     fallback: FALLBACK,
   });
@@ -121,8 +124,8 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
     owner: hasOwner,
     date: true,
     expiration: hasExpiry,
-    photo: true,
-    summary: hasTypeName && hasOwner && hasExpiry,
+    photo: isLinkValid(link),
+    summary: hasTypeName && hasOwner && hasExpiry && isLinkValid(link),
   };
 
   function handleSave() {
@@ -140,6 +143,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
           expirationDate: noExpiry ? NO_EXPIRY_DATE : expiry.date!,
           noExpiry: noExpiry || undefined,
           notes: notes.trim() || undefined,
+          link: normalizeLink(link) ?? undefined,
         },
         photos: { folder: 'documents', before: photos.before, items: photos.items },
         files: { before: files.before, items: files.items },
@@ -257,6 +261,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
         return (
           <PhotoPickerStep title={t(canPickPdf || files.items.length > 0 ? 'addDocument.step.files' : 'addDocument.step.photo')} photos={photos}>
             <FilePickerSection files={files} />
+            <LinkField label={t('addDocument.link')} value={link} onChange={setLink} />
           </PhotoPickerStep>
         );
       case 'summary':
@@ -295,6 +300,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
                 value: String(attachmentCount || t('common.none')),
                 onEdit: () => form.openStep('photo'),
               },
+              { label: t('common.link'), value: linkSummary(link, t('common.none')), onEdit: () => form.openStep('photo') },
             ]}
             notes={{ placeholder: t('addDocument.notesPlaceholder'), value: notes, onChange: setNotes }}
           />
@@ -308,7 +314,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
       form={flow}
       canContinue={answered[form.step]}
       continueLabel={
-        form.step === 'photo' && attachmentCount === 0
+        form.step === 'photo' && attachmentCount === 0 && !link.trim()
           ? t(canPickPdf ? 'addDocument.continueWithoutFile' : 'common.continueWithoutPhoto')
           : form.step === 'date' && !documentDate
             ? t('addDocument.date.skip')

@@ -1251,7 +1251,8 @@
       "document": "When does it expire?",
       "contract": "When does it end?"
     },
-    "continueWithoutFile": "Continue without a file"
+    "continueWithoutFile": "Continue without a file",
+    "link": "Is the document online too? Paste its link here"
   },
   "document": {
     "notFound": "Document not found",
@@ -1259,7 +1260,8 @@
       "expiration": "Expires",
       "notes": "Notes",
       "noExpiry": "No expiry",
-      "renewal": "Renew on gov.il"
+      "renewal": "Renew on gov.il",
+      "link": "Online"
     },
     "delete": {
       "title": "Delete Document",

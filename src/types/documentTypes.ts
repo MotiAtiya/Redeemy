@@ -90,6 +90,8 @@ export interface Document {
   /** Attached PDFs (max 3). */
   files?: DocumentFile[];
   notes?: string;
+  /** A web link: the document online, e.g. a policy in the insurer's site. Always http(s). */
+  link?: string;
   createdAt: Date | Timestamp;
   updatedAt: Date | Timestamp;
 }

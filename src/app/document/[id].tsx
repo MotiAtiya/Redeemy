@@ -72,6 +72,7 @@ export default function DocumentDetailScreen() {
           />
         )}
         {!!document.notes && <NotesRow label={t('document.detail.notes')} notes={document.notes} />}
+        {!!document.link && <LinkRow label={t('document.detail.link')} url={document.link} />}
         {renewalUrl && <LinkRow label={t('document.detail.renewal')} url={renewalUrl} />}
       </DetailCard>
     </DetailScreen>

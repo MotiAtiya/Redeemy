@@ -1299,7 +1299,8 @@
       "document": "מתי פג התוקף?",
       "contract": "מתי החוזה מסתיים?"
     },
-    "continueWithoutFile": "המשך בלי קובץ"
+    "continueWithoutFile": "המשך בלי קובץ",
+    "link": "המסמך נמצא גם באתר? הדביקו כאן את הקישור"
   },
   "document": {
     "notFound": "המסמך לא נמצא",
@@ -1307,7 +1308,8 @@
       "expiration": "תפוגה",
       "notes": "הערות",
       "noExpiry": "ללא תפוגה",
-      "renewal": "חידוש באתר הממשלתי"
+      "renewal": "חידוש באתר הממשלתי",
+      "link": "המסמך באתר"
     },
     "delete": {
       "title": "מחיקת מסמך",
