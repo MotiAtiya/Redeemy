@@ -25,7 +25,8 @@ export function DetailCard({ children }: { children: ReactNode }) {
 interface Props {
   icon: ComponentProps<typeof Ionicons>['name'];
   label: string;
-  value: string;
+  /** Text, or text with links in it (nested Text). */
+  value: ReactNode;
   /** Shown at the end of the row, e.g. a copy button. */
   action?: ReactNode;
 }

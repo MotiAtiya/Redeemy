@@ -258,7 +258,8 @@
       "expiry": "Expires"
     },
     "codeOrNote": "Code or note",
-    "storePlaceholder": "e.g. Zara, Super-Pharm"
+    "storePlaceholder": "e.g. Zara, Super-Pharm",
+    "link": "Link to the voucher or the store"
   },
   "addWarranty": {
     "title": "Add Warranty",
@@ -371,7 +372,8 @@
     "detail": {
       "expires": "Expires",
       "noExpiry": "No expiration",
-      "notes": "Notes"
+      "notes": "Notes",
+      "link": "Link"
     },
     "redeemed": "Redeemed",
     "redeemedOn": "Redeemed on {{date}}",
@@ -517,7 +519,12 @@
     "none": "None",
     "optional": "{{label}} (optional)",
     "photosHint": "Optional. You can add up to 3 photos",
-    "currency": "Currency"
+    "currency": "Currency",
+    "link": "Link",
+    "linkPlaceholder": "Paste an address, e.g. www.example.com",
+    "invalidLink": "That isn't a web address. Check you copied all of it",
+    "openLink": "Open link",
+    "copyLink": "Copy link"
   },
   "image": {
     "openError": "This image can't be opened. Try another one.",
@@ -781,7 +788,8 @@
       "endsValue": "Ends {{date}} unless renewed",
       "thenPrice": "Afterwards",
       "thenPriceValue": "{{price}} from {{date}}",
-      "perYear": "per year"
+      "perYear": "per year",
+      "link": "Manage subscription"
     },
     "action": {
       "edit": "Edit",
@@ -948,7 +956,8 @@
       "2weeks": "2 Weeks",
       "1month": "1 Month"
     },
-    "notesPlaceholder": "Subscription details, account info…"
+    "notesPlaceholder": "Subscription details, account info…",
+    "link": "Link to manage the subscription"
   },
   "occasions": {
     "title": "Events",
@@ -1247,7 +1256,8 @@
     "detail": {
       "expiration": "Expires",
       "notes": "Notes",
-      "noExpiry": "No expiry"
+      "noExpiry": "No expiry",
+      "renewal": "Renew on gov.il"
     },
     "delete": {
       "title": "Delete Document",

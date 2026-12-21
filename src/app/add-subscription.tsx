@@ -23,6 +23,7 @@ import { addMonths, hasDayPassed, startOfDay } from '@/lib/dateUtils';
 import { createSubscription, updateSubscription } from '@/lib/firestoreSubscriptions';
 import { agotToInput, formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
+import { isLinkValid, normalizeLink } from '@/lib/links';
 import { saveItem } from '@/lib/saveItem';
 import {
   DEFAULT_REVIEW_MONTHS,
@@ -77,6 +78,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
     existing && !existing.isFree ? existing.currency ?? 'ILS' : useSettingsStore.getState().currency,
   );
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [link, setLink] = useState(existing?.link ?? '');
 
   const [billing, setBilling] = useState<Billing>(saved?.billing ?? 'monthly');
   const [amountInput, setAmountInput] = useState(agotToInput(saved?.amountAgorot));
@@ -110,7 +112,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
     steps: ['serviceName', 'billing', ...(isFree ? [] : (['price', 'offer', 'term'] as const)), 'summary'],
     isEditing: !!existing,
     values: [
-      serviceName, chosenCategory, currency, notes, billing, amountInput, offer, discountInput,
+      serviceName, chosenCategory, currency, notes, link, billing, amountInput, offer, discountInput,
       chosenTerm, reviewMonths, chosenNextCharge, chosenDiscountEnd, chosenTermEnd,
     ],
     saving,
@@ -127,7 +129,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
     price: hasPrice,
     offer: hasOffer,
     term: true,
-    summary: hasName && hasPrice && hasOffer,
+    summary: hasName && hasPrice && hasOffer && isLinkValid(link),
   };
 
   function changeName(name: string) {
@@ -140,14 +142,17 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
     void save(() =>
       saveItem<Subscription>({
         existing,
-        details: subscriptionDetails(
-          {
-            serviceName, category, currency, notes, billing, amountAgorot, offer, discountAgorot,
-            nextCharge, discountEnd, term, termEnd, reviewMonths,
-          },
-          existing,
-          useSettingsStore.getState().subscriptionReminderDays,
-        ),
+        details: {
+          ...subscriptionDetails(
+            {
+              serviceName, category, currency, notes, billing, amountAgorot, offer, discountAgorot,
+              nextCharge, discountEnd, term, termEnd, reviewMonths,
+            },
+            existing,
+            useSettingsStore.getState().subscriptionReminderDays,
+          ),
+          link: normalizeLink(link) ?? undefined,
+        },
         store: { add: store.addSubscription, update: store.updateSubscription, remove: store.removeSubscription },
         create: createSubscription,
         update: updateSubscription,
@@ -240,6 +245,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
                 },
               ]),
         ]}
+        link={{ label: t('addSubscription.link'), value: link, onChange: setLink }}
         notes={{ placeholder: t('addSubscription.notesPlaceholder'), value: notes, onChange: setNotes }}
       >
         {hasPeriodicReview(billing, term) && (

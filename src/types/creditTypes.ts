@@ -29,6 +29,8 @@ export interface Credit {
   /** Days before expiration the reminder fires (e.g. 7 = 1 week before) */
   reminderDays: number;
   notes?: string;
+  /** A web link: a digital gift card's page, or the store's site. Always http(s). */
+  link?: string;
   status: CreditStatus;
   /** @deprecated Use images instead */
   imageUrl?: string;

@@ -20,9 +20,16 @@ export interface DocumentTypeInfo {
   date?: 'start' | 'issued';
   /** A reminder this many days before the expiry, on top of the user's own one. */
   earlyReminderDays?: number;
+  /** The official page where it is renewed, shown on the detail screen. */
+  renewalUrl?: string;
   /** Shown for stored items only; not offered when adding. */
   legacy?: boolean;
 }
+
+// Where Israeli documents are renewed (gov.il service pages, checked 2026-12)
+const BIOMETRIC_RENEWAL = 'https://www.gov.il/he/service/application-for-biometric-passport-or-idcard';
+const DRIVING_LICENSE_RENEWAL = 'https://www.gov.il/he/service/driving_license_renewal';
+const VEHICLE_LICENSE_RENEWAL = 'https://www.gov.il/he/service/car_licence_renewal';
 
 /**
  * The catalog of document types: what an average household keeps and is asked for
@@ -30,17 +37,17 @@ export interface DocumentTypeInfo {
  * Its order is the order of the choices in the form.
  */
 export const DOCUMENT_TYPES: Record<DocumentType, DocumentTypeInfo> = {
-  id_card:              { category: 'identity', icon: 'person-circle-outline', expiry: 'ask', quickMonths: [60, 120] },
+  id_card:              { category: 'identity', icon: 'person-circle-outline', expiry: 'ask', quickMonths: [60, 120], renewalUrl: BIOMETRIC_RENEWAL },
   // Many countries let in only passports valid for six more months
-  passport:             { category: 'identity', icon: 'airplane-outline', expiry: 'ask', quickMonths: [60, 120], earlyReminderDays: 180 },
+  passport:             { category: 'identity', icon: 'airplane-outline', expiry: 'ask', quickMonths: [60, 120], earlyReminderDays: 180, renewalUrl: BIOMETRIC_RENEWAL },
   visa:                 { category: 'identity', icon: 'globe-outline', expiry: 'ask', quickMonths: [3, 6, 12, 24] },
   birth_certificate:    { category: 'identity', icon: 'happy-outline', expiry: 'none' },
   marriage_certificate: { category: 'identity', icon: 'heart-outline', expiry: 'none' },
   population_registry:  { category: 'identity', icon: 'people-outline', expiry: 'none', date: 'issued' },
   firearm_license:      { category: 'identity', icon: 'shield-half-outline', expiry: 'ask', quickMonths: [12, 36] },
 
-  driving_license:      { category: 'vehicle', icon: 'car-outline', expiry: 'ask', quickMonths: [24, 60, 120] },
-  vehicle_license:      { category: 'vehicle', icon: 'car-sport-outline', expiry: 'ask', quickMonths: [12], owner: 'vehicle' },
+  driving_license:      { category: 'vehicle', icon: 'car-outline', expiry: 'ask', quickMonths: [24, 60, 120], renewalUrl: DRIVING_LICENSE_RENEWAL },
+  vehicle_license:      { category: 'vehicle', icon: 'car-sport-outline', expiry: 'ask', quickMonths: [12], owner: 'vehicle', renewalUrl: VEHICLE_LICENSE_RENEWAL },
   car_insurance:        { category: 'vehicle', icon: 'shield-checkmark-outline', expiry: 'ask', quickMonths: [12], owner: 'vehicle' },
   license:              { category: 'vehicle', icon: 'card-outline', expiry: 'ask', quickMonths: [12, 60, 120], legacy: true },
 

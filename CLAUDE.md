@@ -43,6 +43,7 @@ Additional screens: `history.tsx` (redeemed/expired credits), `more.tsx` (settin
 - **Photo viewing**: detail screens show photos through `ItemPhotos` → `ImageCarousel` (big photo + thumbnails) → `PhotoViewer` (full screen in the app's own header and colours, with a caption card whose code has a copy button; pass `photoCaption` to `DetailScreen`). Gestures live in `PhotoStage` (`.web.tsx` uses pointer events and CSS transforms; native uses gesture-handler); the geometry (fit, pinch around a point, swipe target, RTL order) is pure code in `lib/zoom.ts` with tests.
 - **Images and items**: create the item before uploading its images, and delete the images before the item — the Storage rules look the item up.
 - **Edits** never send `userId`, `familyId` or `createdBy*` — the rules refuse an ownership change.
+- **Links**: web addresses in notes open when tapped (`NotesRow` → `LinkedText`, `splitLinks` in `lib/links.ts`). Credits and subscriptions also have an optional `link` (voucher page / where to manage the subscription), asked with `LinkField` and shown with `LinkRow` (site name, copy, open). Store only what `normalizeLink` returns: http(s) only, `https://` added when missing. Links open through `openLink` (system browser, or a new tab on the web).
 - **Status enums**: each feature has its own `*Status` enum. Never use raw strings.
 
 ---
@@ -106,7 +107,7 @@ Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion 
 
 ## Documents — Key Concepts
 
-A document vault, not only things that expire. `src/constants/documentTypes.ts` is the catalog: 33 types in 8 categories (identity, vehicle, home, finance, insurance, health, career, other). Each type says whether expiry is asked (`expiry: 'ask' | 'none'`; `none` stores `noExpiry: true`), what the name is (`owner`: person / vehicle / property), whether it has its own date (`date`: contract `start` or `issued`, stored as `documentDate`), and an optional `earlyReminderDays` (passport 180, rental contract 90) that `computeReminders` adds as `document:{id}:early`.
+A document vault, not only things that expire. `src/constants/documentTypes.ts` is the catalog: 33 types in 8 categories (identity, vehicle, home, finance, insurance, health, career, other). Each type says whether expiry is asked (`expiry: 'ask' | 'none'`; `none` stores `noExpiry: true`), what the name is (`owner`: person / vehicle / property), whether it has its own date (`date`: contract `start` or `issued`, stored as `documentDate`), an optional `earlyReminderDays` (passport 180, rental contract 90) that `computeReminders` adds as `document:{id}:early`, and an optional `renewalUrl` (the gov.il page where it is renewed: ID card, passport, driving and vehicle licence), shown on the detail screen.
 
 - The form asks category → type (skipped when the category has one) → name → date → expiry → photos and PDFs → summary. From the summary, the type row goes through the category and on to the type (`useStepForm.continueTo`).
 - The list filters by category. `license` is the old "licence of any kind": kept for stored items, offered only to an item that has it. A type the app doesn't know reads as "other" (`documentTypeInfo`, `getDocumentTypeLabel`).

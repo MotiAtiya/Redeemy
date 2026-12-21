@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
+import { LinkRow } from '@/components/redeemy/LinkRow';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
@@ -126,6 +127,7 @@ export default function CreditDetailScreen() {
             value={expirationDate ? formatDate(expirationDate, dateFormat) : t('credit.detail.noExpiry')}
           />
           {!!c.notes && <NotesRow label={t('credit.detail.notes')} notes={c.notes} />}
+          {!!c.link && <LinkRow label={t('credit.detail.link')} url={c.link} />}
         </DetailCard>
       </DetailScreen>
       <RemainingAmountSheet

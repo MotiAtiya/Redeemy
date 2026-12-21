@@ -7,6 +7,7 @@ import { CategorySelector } from '@/components/redeemy/CategorySelector';
 import { CurrencyPicker } from '@/components/redeemy/CurrencyPicker';
 import { ExpiryField } from '@/components/redeemy/ExpiryField';
 import { FormStep } from '@/components/redeemy/FormStep';
+import { LinkField } from '@/components/redeemy/LinkField';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesField } from '@/components/redeemy/NotesField';
 import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
@@ -22,6 +23,7 @@ import { useStepForm } from '@/hooks/useStepForm';
 import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
 import { createCredit, updateCredit } from '@/lib/firestoreCredits';
 import { agotToInput, formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
+import { isLinkValid, linkHost, normalizeLink } from '@/lib/links';
 import { saveItem } from '@/lib/saveItem';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
@@ -54,6 +56,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
   const [currency, setCurrency] = useState(() => (existing ? existing.currency ?? 'ILS' : useSettingsStore.getState().currency));
   const [expiry, setExpiry] = useState(() => initialExpiry(existing && { date: existing.expirationDate, noExpiry: !existing.expirationDate }));
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [link, setLink] = useState(existing?.link ?? '');
   const photos = useFormPhotos(itemImages(existing));
 
   function changeStore(name: string) {
@@ -70,7 +73,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
   const form = useStepForm<StepId>({
     steps: STEPS,
     isEditing: !!existing,
-    values: [storeName, chosenCategory, amountInput, currency, expiry, notes, photos.items],
+    values: [storeName, chosenCategory, amountInput, currency, expiry, notes, link, photos.items],
     saving,
     fallback: FALLBACK,
   });
@@ -80,8 +83,8 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
     category: true,
     amount: amount > 0,
     expiryDate: isExpiryAnswered(expiry),
-    photo: true,
-    summary: storeName.trim().length > 0 && amount > 0 && isExpiryAnswered(expiry),
+    photo: isLinkValid(link),
+    summary: storeName.trim().length > 0 && amount > 0 && isExpiryAnswered(expiry) && isLinkValid(link),
   };
 
   function handleSave() {
@@ -97,6 +100,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
           expirationDate: expiry.noExpiry ? undefined : expiry.date ?? undefined,
           reminderDays: useSettingsStore.getState().creditReminderDays,
           notes: notes.trim(),
+          link: normalizeLink(link) ?? undefined,
           // Saving a redeemed or expired credit brings it back
           status: CreditStatus.ACTIVE,
           redeemedAt: undefined,
@@ -142,6 +146,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
         return (
           <PhotoPickerStep title={t('addCredit.step.photo')} photos={photos}>
             <NotesField label={t('addCredit.codeOrNote')} placeholder={t('addCredit.notesPlaceholder')} value={notes} onChange={setNotes} />
+            <LinkField label={t('addCredit.link')} value={link} onChange={setLink} />
           </PhotoPickerStep>
         );
       case 'summary':
@@ -161,13 +166,14 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
               { label: t('addCredit.summary.expiry'), value: expiryText(expiry), onEdit: () => form.openStep('expiryDate') },
               { label: t('common.photos'), value: String(photos.items.length || t('common.none')), onEdit: () => form.openStep('photo') },
               { label: t('addCredit.codeOrNote'), value: notes.trim() || t('common.none'), onEdit: () => form.openStep('photo') },
+              { label: t('common.link'), value: linkSummary(link, t('common.none')), onEdit: () => form.openStep('photo') },
             ]}
           />
         );
     }
   }
 
-  const photoStepEmpty = photos.items.length === 0 && !notes.trim();
+  const photoStepEmpty = photos.items.length === 0 && !notes.trim() && !link.trim();
   return (
     <StepFormScreen
       title={t(existing ? 'addCredit.titleEdit' : 'addCredit.title')}
@@ -193,4 +199,11 @@ function guessCategory(storeName: string): string {
     .credits.filter((c) => c.storeName.trim().toLowerCase() === name)
     .sort((a, b) => new Date(b.createdAt as Date).getTime() - new Date(a.createdAt as Date).getTime());
   return latest?.category ?? getCategoryForStore(name) ?? DEFAULT_CATEGORY_ID;
+}
+
+/** A link in the summary: the site's name, or what the user typed when it isn't an address (shown in red). */
+function linkSummary(link: string, none: string): string {
+  if (!link.trim()) return none;
+  const url = normalizeLink(link);
+  return url ? linkHost(url) : '';
 }

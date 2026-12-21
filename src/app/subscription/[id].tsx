@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
+import { LinkRow } from '@/components/redeemy/LinkRow';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
@@ -184,6 +185,7 @@ export default function SubscriptionDetailScreen() {
         {registrationDate && (
           <DetailRow icon="log-in-outline" label={t('subscription.detail.registrationDate')} value={date(registrationDate)} />
         )}
+        {!!sub.link && <LinkRow label={t('subscription.detail.link')} url={sub.link} />}
         {!!sub.notes && <NotesRow label={t('subscription.detail.notes')} notes={sub.notes} />}
       </DetailCard>
     </DetailScreen>

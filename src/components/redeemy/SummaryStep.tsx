@@ -7,6 +7,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import type { FormPhoto } from '@/lib/imageUpload';
 import { textStart } from '@/lib/textStart';
 import { FormStep } from './FormStep';
+import { LinkField } from './LinkField';
 import { NotesField } from './NotesField';
 
 export interface SummaryRow {
@@ -24,12 +25,14 @@ interface Props {
   title: string;
   rows: (SummaryRow | null)[];
   photos?: FormPhoto[];
+  /** An optional web link, asked here with the notes. */
+  link?: { label: string; value: string; onChange: (value: string) => void };
   notes?: { placeholder: string; value: string; onChange: (value: string) => void };
   children?: ReactNode;
 }
 
 /** The last step of a form: every answer in one place. Tapping one opens its step. */
-export function SummaryStep({ title, rows, photos = [], notes, children }: Props) {
+export function SummaryStep({ title, rows, photos = [], link, notes, children }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const scrollRef = useRef<ScrollView>(null);
@@ -74,6 +77,7 @@ export function SummaryStep({ title, rows, photos = [], notes, children }: Props
         ))}
       </View>
       {children}
+      {link && <LinkField {...link} />}
       {notes && <NotesField label={t('common.notes')} {...notes} onFocus={keepNotesVisible} />}
     </FormStep>
   );

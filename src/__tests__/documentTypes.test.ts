@@ -1,6 +1,7 @@
 import { DOCUMENT_CATEGORIES, DOCUMENT_TYPES, documentTypeInfo, documentTypesIn } from '@/constants/documentTypes';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
 import { formatFileSize, removedFiles } from '@/lib/fileUpload';
+import { normalizeLink } from '@/lib/links';
 import en from '@/locales/en.json';
 import he from '@/locales/he.json';
 import type { DocumentType } from '@/types/documentTypes';
@@ -79,6 +80,16 @@ describe('PDF helpers', () => {
     const served = readFileSync(`${__dirname}/../../public/vendor/qpdf-${version}.wasm`);
     const installed = readFileSync(require.resolve('@neslinesli93/qpdf-wasm/dist/qpdf.wasm'));
     expect(served.equals(installed)).toBe(true);
+  });
+
+  it('links renewals to https pages, only for types that expire', () => {
+    const withLink = Object.values(DOCUMENT_TYPES).filter((info) => info.renewalUrl);
+    expect(withLink.length).toBeGreaterThan(0);
+    for (const info of withLink) {
+      expect(info.expiry).toBe('ask');
+      expect(normalizeLink(info.renewalUrl!)).toBe(info.renewalUrl);
+      expect(info.renewalUrl!.startsWith('https://')).toBe(true);
+    }
   });
 
   it('finds the PDFs a form took off', () => {

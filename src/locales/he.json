@@ -260,7 +260,8 @@
       "expiry": "תפוגה"
     },
     "codeOrNote": "קוד או הערה",
-    "storePlaceholder": "לדוגמה: זארה, סופר-פארם"
+    "storePlaceholder": "לדוגמה: זארה, סופר-פארם",
+    "link": "קישור לשובר או לאתר החנות"
   },
   "addWarranty": {
     "title": "הוספת אחריות",
@@ -373,7 +374,8 @@
     "detail": {
       "expires": "תפוגה",
       "noExpiry": "ללא תפוגה",
-      "notes": "הערות"
+      "notes": "הערות",
+      "link": "קישור"
     },
     "redeemed": "מומש",
     "redeemedOn": "מומש ב-{{date}}",
@@ -545,7 +547,12 @@
     "none": "ללא",
     "optional": "{{label}} (לא חובה)",
     "photosHint": "לא חובה. אפשר להוסיף עד 3 תמונות",
-    "currency": "מטבע"
+    "currency": "מטבע",
+    "link": "קישור",
+    "linkPlaceholder": "הדביקו כתובת, למשל www.example.co.il",
+    "invalidLink": "זו לא כתובת אתר. בדקו שהעתקתם את כולה",
+    "openLink": "פתיחת הקישור",
+    "copyLink": "העתקת הקישור"
   },
   "image": {
     "openError": "לא ניתן לפתוח את התמונה. נסו תמונה אחרת.",
@@ -823,7 +830,8 @@
       "endsValue": "מסתיים ב-{{date}} אם לא מחדשים",
       "thenPrice": "אחר כך",
       "thenPriceValue": "{{price}} החל מ-{{date}}",
-      "perYear": "לשנה"
+      "perYear": "לשנה",
+      "link": "ניהול המנוי"
     },
     "action": {
       "edit": "עריכה",
@@ -992,7 +1000,8 @@
       "2weeks": "שבועיים",
       "1month": "חודש"
     },
-    "notesPlaceholder": "פרטי המנוי, פרטי חשבון…"
+    "notesPlaceholder": "פרטי המנוי, פרטי חשבון…",
+    "link": "קישור לניהול המנוי"
   },
   "occasions": {
     "title": "אירועים",
@@ -1295,7 +1304,8 @@
     "detail": {
       "expiration": "תפוגה",
       "notes": "הערות",
-      "noExpiry": "ללא תפוגה"
+      "noExpiry": "ללא תפוגה",
+      "renewal": "חידוש באתר הממשלתי"
     },
     "delete": {
       "title": "מחיקת מסמך",

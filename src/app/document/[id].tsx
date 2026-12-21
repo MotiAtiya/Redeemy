@@ -5,6 +5,7 @@ import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { DocumentRenewalPrompt } from '@/components/redeemy/DocumentRenewalPrompt';
 import { FileList } from '@/components/redeemy/FileList';
 import { HeroCard } from '@/components/redeemy/HeroCard';
+import { LinkRow } from '@/components/redeemy/LinkRow';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { documentTypeInfo } from '@/constants/documentTypes';
@@ -28,7 +29,7 @@ export default function DocumentDetailScreen() {
   const typeLabel = getDocumentTypeLabel(document, t);
   const expirationDate = getDocumentExpirationDate(document);
   const documentDate = getDocumentDate(document);
-  const { date: dateKind } = documentTypeInfo(document.type);
+  const { date: dateKind, renewalUrl } = documentTypeInfo(document.type);
   const files = document.files ?? [];
 
   return (
@@ -71,6 +72,7 @@ export default function DocumentDetailScreen() {
           />
         )}
         {!!document.notes && <NotesRow label={t('document.detail.notes')} notes={document.notes} />}
+        {renewalUrl && <LinkRow label={t('document.detail.renewal')} url={renewalUrl} />}
       </DetailCard>
     </DetailScreen>
   );

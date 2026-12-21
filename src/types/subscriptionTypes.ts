@@ -60,6 +60,8 @@ export interface Subscription {
   specialPeriodNotificationId?: string; // reminder 7 days before special period ends
   // Optional
   notes?: string;
+  /** Where the subscription is managed or cancelled. Always http(s). */
+  link?: string;
   // Family sharing
   familyId?: string;
   createdBy?: string;
