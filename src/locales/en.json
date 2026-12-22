@@ -990,7 +990,9 @@
     },
     "search": "Search events...",
     "filter": {
-      "all": "All"
+      "all": "All",
+      "allLists": "All lists",
+      "allTypes": "All types"
     },
     "sort": {
       "daysUntil": "Soonest",

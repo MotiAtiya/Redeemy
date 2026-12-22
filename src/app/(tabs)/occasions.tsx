@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { IconButton } from '@/components/redeemy/IconButton';
-import { ListScreen } from '@/components/redeemy/ListScreen';
+import { ListScreen, type ListFilter } from '@/components/redeemy/ListScreen';
 import { OccasionCard } from '@/components/redeemy/OccasionCard';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import { listColor } from '@/constants/listColors';
@@ -43,19 +43,18 @@ export default function OccasionsScreen() {
   const [sortKey, setSortKey] = useState<SortKey>('daysUntil');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // With shared lists, the chips choose a list; without, an occasion type
+  // With shared lists, a row of lists comes before the row of types
   const byList = lists.length > 0;
   const listById = useMemo(() => new Map(lists.map((list) => [list.id, list])), [lists]);
+  const listValues = useMemo(() => (byList ? [HOME, ...lists.map((list) => list.id)] : []), [byList, lists]);
+  const [listFilter, toggleListFilter] = useListFilter<string>(listValues);
   const types = useMemo(() => OCCASION_TYPES.filter((type) => occasions.some((o) => o.type === type)), [occasions]);
-  const filterValues = useMemo(() => (byList ? [HOME, ...lists.map((list) => list.id)] : types), [byList, lists, types]);
-  const [filter, toggleFilter] = useListFilter<string>(filterValues);
-  const selectedList = filter && filter !== HOME ? listById.get(filter) : undefined;
+  const [typeFilter, toggleTypeFilter] = useListFilter<string>(types);
+  const selectedList = listFilter && listFilter !== HOME ? listById.get(listFilter) : undefined;
 
-  const matchesFilter = (o: Occasion) => {
-    if (!filter) return true;
-    if (!byList) return o.type === filter;
-    return filter === HOME ? !o.listId : o.listId === filter;
-  };
+  const matchesFilter = (o: Occasion) =>
+    (!typeFilter || o.type === typeFilter) &&
+    (!listFilter || (listFilter === HOME ? !o.listId : o.listId === listFilter));
 
   const items = useMemo(() => {
     const list = occasions.filter((o) =>
@@ -68,33 +67,28 @@ export default function OccasionsScreen() {
       : sortKey === 'name' ? a.name.localeCompare(b.name, 'he')
       : year(a.eventDate) - year(b.eventDate));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [occasions, searchQuery, filter, byList, sortKey, t]);
+  }, [occasions, searchQuery, listFilter, typeFilter, sortKey, t]);
 
   const ownCount = occasions.filter((o) => !o.listId && o.userId === uid).length;
   const showNudge = listsLoaded && !byList && !nudgeDismissed && ownCount >= NUDGE_FROM;
 
-  const labelFor = (value: string) => {
-    if (!byList) return t(`occasions.types.${value}`);
-    if (value === HOME) return t(inFamily ? 'occasionLists.home' : 'occasionLists.mine');
-    return listById.get(value)?.name ?? '';
+  const typeRow: ListFilter<string> = {
+    values: types,
+    selected: typeFilter,
+    toggle: toggleTypeFilter,
+    labelFor: (type) => t(`occasions.types.${type}`),
+    allLabel: t(byList ? 'occasions.filter.allTypes' : 'occasions.filter.all'),
+  };
+  const listRow: ListFilter<string> = {
+    values: listValues,
+    selected: listFilter,
+    toggle: toggleListFilter,
+    labelFor: (value) =>
+      value === HOME ? t(inFamily ? 'occasionLists.home' : 'occasionLists.mine') : listById.get(value)?.name ?? '',
+    allLabel: t('occasions.filter.allLists'),
   };
 
   function renderTop() {
-    if (selectedList) {
-      return (
-        <TouchableOpacity
-          style={[styles.bar, { backgroundColor: colors.surface }]}
-          onPress={() => router.push(`/occasion-lists/${selectedList.id}`)}
-          accessibilityRole="button"
-        >
-          <View style={[styles.dot, { backgroundColor: listColor(selectedList.color) }]} />
-          <Text style={[styles.barText, { color: colors.textSecondary }]} numberOfLines={1}>
-            {t('occasionLists.memberCount', { count: selectedList.memberIds.length })}
-          </Text>
-          <Text style={[styles.barAction, { color: colors.primary }]}>{t('occasionLists.manage')}</Text>
-        </TouchableOpacity>
-      );
-    }
     if (showNudge) {
       return (
         <View style={[styles.nudge, { backgroundColor: colors.surface }]}>
@@ -135,10 +129,14 @@ export default function OccasionsScreen() {
       headerAction={
         <IconButton
           icon="people-outline"
-          label={t('occasionLists.title')}
+          // With a list chosen, its own page: members, invite, leave
+          label={selectedList ? `${t('occasionLists.manage')}: ${selectedList.name}` : t('occasionLists.title')}
           size={22}
-          color={colors.textSecondary}
-          onPress={() => router.push(byList ? '/occasion-lists' : '/occasion-lists/create')}
+          color={selectedList ? colors.primary : colors.textSecondary}
+          onPress={() =>
+            router.push(
+              selectedList ? `/occasion-lists/${selectedList.id}` : byList ? '/occasion-lists' : '/occasion-lists/create',
+            )}
         />
       }
       top={renderTop()}
@@ -152,16 +150,11 @@ export default function OccasionsScreen() {
         onSelect: setSortKey,
       }}
       search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t('occasions.search') }}
-      filter={{
-        values: filterValues,
-        selected: filter,
-        toggle: toggleFilter,
-        labelFor,
-        allLabel: t('occasions.filter.all'),
-      }}
+      filter={byList ? listRow : typeRow}
+      secondFilter={byList ? typeRow : undefined}
       items={items}
       renderItem={(occasion) => {
-        const list = byList && !filter && occasion.listId ? listById.get(occasion.listId) : undefined;
+        const list = byList && !listFilter && occasion.listId ? listById.get(occasion.listId) : undefined;
         return (
           <OccasionCard
             occasion={occasion}
@@ -185,19 +178,6 @@ export default function OccasionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    minHeight: 48,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  barText: { flex: 1, fontSize: 14, ...textStart },
-  barAction: { fontSize: 14, fontWeight: '700' },
   nudge: { marginHorizontal: 16, marginBottom: 10, borderRadius: 16, padding: 16, gap: 12 },
   nudgeRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   nudgeIcon: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },

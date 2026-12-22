@@ -13,7 +13,16 @@ import { SearchBar } from './SearchBar';
 import { SortMenu, type SortOption } from './SortMenu';
 import type { Feature } from '@/stores/syncStore';
 
-interface Props<T extends { id: string }, K extends string, F extends string> {
+/** From useListFilter. Shown only when there is something to choose between. */
+export interface ListFilter<F extends string> {
+  values: readonly F[];
+  selected: F | null;
+  toggle: (value: F | null) => void;
+  labelFor: (value: F) => string;
+  allLabel: string;
+}
+
+interface Props<T extends { id: string }, K extends string, F extends string, G extends string> {
   title: string;
   /** The lists shown here, to say when one could not be loaded. */
   features: readonly Feature[];
@@ -24,8 +33,9 @@ interface Props<T extends { id: string }, K extends string, F extends string> {
   top?: ReactNode;
   sort: { options: SortOption<K>[]; selected: K; onSelect: (key: K) => void };
   search: { value: string; onChange: (text: string) => void; placeholder: string };
-  /** From useListFilter. Shown only when there is something to choose between. */
-  filter: { values: readonly F[]; selected: F | null; toggle: (value: F | null) => void; labelFor: (value: F) => string; allLabel: string };
+  filter: ListFilter<F>;
+  /** A second row of chips under the first; both apply together. */
+  secondFilter?: ListFilter<G>;
   items: T[];
   renderItem: (item: T) => ReactElement;
   isLoading: boolean;
@@ -37,9 +47,9 @@ interface Props<T extends { id: string }, K extends string, F extends string> {
 }
 
 /** The list screen behind the feature tabs (and both halves of the vault). */
-export function ListScreen<T extends { id: string }, K extends string, F extends string>({
-  title, features, subtitle, headerAction, top, sort, search, filter, items, renderItem, isLoading, hasItems, noResults, empty, onAdd,
-}: Props<T, K, F>) {
+export function ListScreen<T extends { id: string }, K extends string, F extends string, G extends string = never>({
+  title, features, subtitle, headerAction, top, sort, search, filter, secondFilter, items, renderItem, isLoading, hasItems, noResults, empty, onAdd,
+}: Props<T, K, F, G>) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const [sortOpen, setSortOpen] = useState(false);
@@ -80,19 +90,8 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
         <>
           {loadFailed ? <LoadError /> : <ReminderBanner />}
           <SearchBar value={search.value} onChangeText={search.onChange} placeholder={search.placeholder} />
-          {filter.values.length > 1 && (
-            <FilterChips
-              chips={[
-                { key: 'all', label: filter.allLabel, isActive: filter.selected === null, onPress: () => filter.toggle(null) },
-                ...filter.values.map((value) => ({
-                  key: value,
-                  label: filter.labelFor(value),
-                  isActive: value === filter.selected,
-                  onPress: () => filter.toggle(value),
-                })),
-              ]}
-            />
-          )}
+          <FilterRow filter={filter} />
+          {secondFilter && <FilterRow filter={secondFilter} />}
         </>
       )}
 
@@ -119,6 +118,23 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
       )}
       {sortOpen && <SortMenu {...sort} onClose={() => setSortOpen(false)} />}
     </SafeAreaView>
+  );
+}
+
+function FilterRow<F extends string>({ filter }: { filter: ListFilter<F> }) {
+  if (filter.values.length < 2) return null;
+  return (
+    <FilterChips
+      chips={[
+        { key: 'all', label: filter.allLabel, isActive: filter.selected === null, onPress: () => filter.toggle(null) },
+        ...filter.values.map((value) => ({
+          key: value,
+          label: filter.labelFor(value),
+          isActive: value === filter.selected,
+          onPress: () => filter.toggle(value),
+        })),
+      ]}
+    />
   );
 }
 

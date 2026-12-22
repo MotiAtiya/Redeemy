@@ -129,7 +129,7 @@ The household family shares everything; a **list** shares only occasions, with a
 - Reminders: each member picks for themselves per list — `all` (their usual settings), `day` (only on the day), `none` — passed to `computeReminders` as `occasionListLevels` (also by `server/sendReminders.ts`).
 - Loading: `occasionListsStore.answered` marks the lists whose occasions the server sent; `useReminderSync` waits for `listsSettled`, so reminders are never cancelled for occasions that have not arrived. A failed listener keeps what it had and sets `syncStore.failed.occasions`.
 - After joining, `occasion-lists/[id]?joined=1` offers to delete one's own copies of the same occasions (`findDuplicates`: same type, same day, a word of the name in common or a relative word; never household items). Nothing is deleted unless chosen. The form warns when a name in a list only makes sense to its writer ("אמא", `relativeWordIn`).
-- Screens: `occasion-lists/index|create|[id].tsx`, `invite/[code].tsx`; the Occasions tab gets chips per list and a people button. Pure logic in `lib/occasionLists.ts` (tested); Firestore in `lib/firestoreOccasionLists.ts`.
+- Screens: `occasion-lists/index|create|[id].tsx`, `invite/[code].tsx`; the Occasions tab gets a row of chips per list over a row per type (both apply together; `ListScreen`'s `secondFilter`) and a people button that opens the chosen list, or all lists when none is chosen. Pure logic in `lib/occasionLists.ts` (tested); Firestore in `lib/firestoreOccasionLists.ts`.
 
 ## Documents — Key Concepts
 
