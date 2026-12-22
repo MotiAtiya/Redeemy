@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ListScreen } from '@/components/redeemy/ListScreen';
+import { ListSummary } from '@/components/redeemy/ListSummary';
 import { SubscriptionCard } from '@/components/redeemy/SubscriptionCard';
 import { knownSubscriptionCategory } from '@/constants/subscriptionCategories';
 import { useListFilter } from '@/hooks/useListFilter';
-import { compareAmounts, formatMultiCurrencyTotal } from '@/lib/formatCurrency';
+import { compareAmounts, formatTotalsShort } from '@/lib/formatCurrency';
 import { matchesSearch } from '@/lib/search';
 import { computeMonthlyTotalByCurrency, computeYearlyTotalByCurrency, daysUntilBilling, normalizeToMonthlyAgorot } from '@/lib/subscriptionUtils';
 import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
@@ -48,16 +49,21 @@ export default function SubscriptionsScreen() {
       .sort(COMPARE[sortKey]),
     [active, searchQuery, category, sortKey],
   );
-  const total = useMemo(() => formatMultiCurrencyTotal(computeMonthlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
-  const yearly = useMemo(() => formatMultiCurrencyTotal(computeYearlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
+  const monthly = useMemo(() => formatTotalsShort(computeMonthlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
+  const yearly = useMemo(() => formatTotalsShort(computeYearlyTotalByCurrency(active), CURRENCY_SYMBOLS), [active]);
+  const allFree = active.length > 0 && active.every((s) => s.isFree);
 
   return (
     <ListScreen
       features={['subscriptions']}
       title={t('subscriptions.title')}
-      subtitle={active.length === 0
-        ? undefined
-        : total ? t('subscriptions.totals', { monthly: total, yearly }) : t('subscriptions.allFree')}
+      summary={monthly.length > 0
+        ? <ListSummary
+            main={{ amounts: monthly, label: t('subscriptions.summary.perMonth') }}
+            detail={{ amounts: yearly, label: t('subscriptions.summary.perYear') }}
+          />
+        // Only a trial is not "all free": it has a price, it just isn't charged yet
+        : allFree && <ListSummary main={{ amounts: [], label: t('subscriptions.allFree') }} />}
       sort={{
         options: [
           { key: 'billingDate', label: t('subscriptions.sort.billingDate') },

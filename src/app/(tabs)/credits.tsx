@@ -4,9 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { CreditCard } from '@/components/redeemy/CreditCard';
 import { IconButton } from '@/components/redeemy/IconButton';
 import { ListScreen } from '@/components/redeemy/ListScreen';
+import { ListSummary } from '@/components/redeemy/ListSummary';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useListFilter } from '@/hooks/useListFilter';
+import { formatTotalsShort, sumByCurrency } from '@/lib/formatCurrency';
 import { filterActiveCredits, sortCreditsHome, type HomeSortKey } from '@/lib/creditUtils';
+import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CreditStatus } from '@/types/creditTypes';
 
@@ -20,10 +23,9 @@ export default function CreditsScreen() {
   const setSearchQuery = useCreditsStore((s) => s.setSearchQuery);
   const [sortKey, setSortKey] = useState<HomeSortKey>('expiration');
 
-  const categories = useMemo(
-    () => [...new Set(credits.filter((c) => c.status === CreditStatus.ACTIVE).map((c) => c.category))],
-    [credits],
-  );
+  const active = useMemo(() => credits.filter((c) => c.status === CreditStatus.ACTIVE), [credits]);
+  const categories = useMemo(() => [...new Set(active.map((c) => c.category))], [active]);
+  const totals = useMemo(() => formatTotalsShort(sumByCurrency(active), CURRENCY_SYMBOLS), [active]);
   const [category, toggleCategory] = useListFilter(categories);
   const items = useMemo(
     () => sortCreditsHome(filterActiveCredits(credits, searchQuery, category), sortKey),
@@ -34,6 +36,9 @@ export default function CreditsScreen() {
     <ListScreen
       features={['credits']}
       title={t('credits.title')}
+      summary={totals.length > 0 && (
+        <ListSummary main={{ amounts: totals, label: t('credits.summary', { count: active.length }) }} />
+      )}
       headerAction={
         <IconButton
           icon="storefront-outline"

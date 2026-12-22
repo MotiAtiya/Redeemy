@@ -21,6 +21,8 @@
     "filter": {
       "all": "All"
     },
+    "summary_one": "in {{count}} credit",
+    "summary_other": "in {{count}} credits",
     "noResults": "No credits found",
     "empty": {
       "title": "No credits yet",
@@ -727,7 +729,10 @@
       "loyalty": "Loyalty Club",
       "other": "Other"
     },
-    "totals": "{{monthly}}/month · {{yearly}} a year"
+    "summary": {
+      "perMonth": "a month",
+      "perYear": "a year"
+    }
   },
   "category": {
     "food": "Supermarket",

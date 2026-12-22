@@ -25,6 +25,25 @@ export function formatCurrencyCompact(agot: number, symbol: string): string {
 }
 
 /**
+ * Each currency's total as its own string, for a summary line: whole amounts and
+ * anything from 1,000 up without agorot. { ILS: 618590, USD: 10000 } → ["₪6,186", "$100"].
+ * Kept apart so the screen can lay them out without the bidi algorithm mixing them.
+ * Shekels first, then by code, so the order doesn't follow whichever item came first.
+ */
+export function formatTotalsShort(
+  totals: Partial<Record<string, number>>,
+  symbols: Record<string, string>,
+): string[] {
+  return Object.entries(totals)
+    .filter(([, amt]) => (amt ?? 0) > 0)
+    .sort(([a], [b]) => Number(b === 'ILS') - Number(a === 'ILS') || a.localeCompare(b))
+    .map(([code, amt]) => {
+      const text = formatCurrencyCompact(amt ?? 0, symbols[code] ?? code);
+      return text.endsWith('.00') ? text.slice(0, -3) : text;
+    });
+}
+
+/**
  * Sorts by amount, highest first. Different currencies can't be compared, so each
  * one is kept together, shekels first.
  */

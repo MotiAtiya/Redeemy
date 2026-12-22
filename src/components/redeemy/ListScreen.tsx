@@ -26,7 +26,8 @@ interface Props<T extends { id: string }, K extends string, F extends string, G 
   title: string;
   /** The lists shown here, to say when one could not be loaded. */
   features: readonly Feature[];
-  subtitle?: string;
+  /** Totals under the title (ListSummary). */
+  summary?: ReactNode;
   /** Extra icon button beside the sort icon. */
   headerAction?: ReactNode;
   /** Shown under the title, also while the list is empty (the vault's switch). */
@@ -48,7 +49,7 @@ interface Props<T extends { id: string }, K extends string, F extends string, G 
 
 /** The list screen behind the feature tabs (and both halves of the vault). */
 export function ListScreen<T extends { id: string }, K extends string, F extends string, G extends string = never>({
-  title, features, subtitle, headerAction, top, sort, search, filter, secondFilter, items, renderItem, isLoading, hasItems, noResults, empty, onAdd,
+  title, features, summary, headerAction, top, sort, search, filter, secondFilter, items, renderItem, isLoading, hasItems, noResults, empty, onAdd,
 }: Props<T, K, F, G>) {
   const colors = useAppTheme();
   const { t } = useTranslation();
@@ -84,7 +85,7 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
           )}
         </View>
       </View>
-      {!!subtitle && <Text style={[styles.subtitle, { color: colors.primary }]}>{subtitle}</Text>}
+      {summary}
       {top}
       {hasItems && (
         <>
@@ -150,7 +151,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 28, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 24, alignItems: 'center' },
-  subtitle: { fontSize: 18, fontWeight: '600', paddingHorizontal: 16, marginTop: -6, marginBottom: 10, alignSelf: 'flex-start' },
   loading: { flex: 1 },
   list: { flex: 1 },
   listContent: { paddingTop: 4, paddingBottom: 100 },

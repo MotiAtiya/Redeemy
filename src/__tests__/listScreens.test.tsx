@@ -258,7 +258,35 @@ describe('cards', () => {
       subscriptions: [subscription('TV', { specialPeriodType: 'discounted', specialPeriodPriceAgorot: 1000, trialEndsDate: day(2026, 9, 1) })],
     });
     render(<SubscriptionsTab />);
-    expect(screen.getByText(t('subscriptions.totals', { monthly: '₪10.00', yearly: '₪120.00' }))).toBeTruthy();
+    expect(screen.getByLabelText('₪10 לחודש')).toBeTruthy();
+    expect(screen.getByLabelText('₪120 בשנה')).toBeTruthy();
+  });
+
+  it('a subscription still in its free trial is not called free', () => {
+    useSubscriptionsStore.setState({
+      subscriptions: [subscription('TV', { isFreeTrial: true, specialPeriodType: 'trial', amountAgorot: 0, priceAfterTrialAgorot: 3990, trialEndsDate: day(2026, 9, 1) })],
+    });
+    render(<SubscriptionsTab />);
+    expect(screen.queryByText(t('subscriptions.allFree'))).toBeNull();
+  });
+
+  it('says so when every subscription is free', () => {
+    useSubscriptionsStore.setState({ subscriptions: [subscription('Free', { isFree: true, amountAgorot: 0 })] });
+    render(<SubscriptionsTab />);
+    expect(screen.getByText(t('subscriptions.allFree'))).toBeTruthy();
+  });
+
+  it('the credits total sums the active credits per currency', () => {
+    useCreditsStore.setState({
+      credits: [
+        credit('A', {}),
+        credit('B', { amount: 2550 }),
+        credit('C', { currency: 'USD', amount: 10000 }),
+        credit('D', { status: 'redeemed' }),
+      ],
+    });
+    render(<CreditsTab />);
+    expect(screen.getByLabelText('₪75.50 + $100 ב-3 זיכויים')).toBeTruthy();
   });
 
   it.each([

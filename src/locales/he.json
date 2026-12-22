@@ -21,6 +21,10 @@
     "filter": {
       "all": "הכל"
     },
+    "summary_one": "בזיכוי אחד",
+    "summary_two": "בשני זיכויים",
+    "summary_many": "ב-{{count}} זיכויים",
+    "summary_other": "ב-{{count}} זיכויים",
     "noResults": "לא נמצאו זיכויים",
     "empty": {
       "title": "אין זיכויים עדיין",
@@ -759,7 +763,10 @@
       "loyalty": "מועדון לקוחות",
       "other": "אחר"
     },
-    "totals": "{{monthly}}/חודש · {{yearly}} בשנה"
+    "summary": {
+      "perMonth": "לחודש",
+      "perYear": "בשנה"
+    }
   },
   "category": {
     "food": "סופרמרקט",

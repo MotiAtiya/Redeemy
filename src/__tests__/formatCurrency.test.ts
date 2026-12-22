@@ -1,4 +1,4 @@
-import { compareAmounts, formatCurrency, parseAmountToAgot, sumByCurrency } from '@/lib/formatCurrency';
+import { compareAmounts, formatCurrency, formatTotalsShort, parseAmountToAgot, sumByCurrency } from '@/lib/formatCurrency';
 import { parseAmountToAgot as parseFromConstants } from '@/constants/currencies';
 
 // ---------------------------------------------------------------------------
@@ -141,5 +141,25 @@ describe('sumByCurrency', () => {
       { currency: 'ILS', amount: 5000 },
       { amount: 100 },
     ])).toEqual({ USD: 10000, ILS: 5100 });
+  });
+});
+
+describe('formatTotalsShort', () => {
+  const symbols = { ILS: '₪', USD: '$' };
+
+  it('drops agorot from 1,000 up and from whole amounts, one string per currency', () => {
+    expect(formatTotalsShort({ ILS: 618590, USD: 10000 }, symbols)).toEqual(['₪6,186', '$100']);
+  });
+
+  it('puts shekels first, whatever order the items came in', () => {
+    expect(formatTotalsShort({ USD: 500, EUR: 700, ILS: 1000 }, symbols)).toEqual(['₪10', 'EUR7', '$5']);
+  });
+
+  it('keeps agorot under 1,000', () => {
+    expect(formatTotalsShort({ ILS: 7820 }, symbols)).toEqual(['₪78.20']);
+  });
+
+  it('leaves out currencies with nothing', () => {
+    expect(formatTotalsShort({ ILS: 0, USD: 500 }, symbols)).toEqual(['$5']);
   });
 });
