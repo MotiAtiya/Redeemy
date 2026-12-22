@@ -37,6 +37,8 @@ export interface OccasionList {
   members: Record<string, ListMemberData>;
   /** The keys of members, kept for the "lists I am in" query. */
   memberIds: string[];
+  /** People the admin took out: they cannot join again. */
+  removedIds: string[];
   /** The live invite, if any. */
   inviteCode?: string;
   inviteCodeExpiresAt?: Date;

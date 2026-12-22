@@ -9,6 +9,7 @@ import {
   relativeWordIn,
   sortedMembers,
 } from '@/lib/occasionLists';
+import { listsSettled } from '@/stores/occasionListsStore';
 import { OWN_SOURCE, useOccasionsStore } from '@/stores/occasionsStore';
 import type { ListMemberData } from '@/types/occasionListTypes';
 import type { Occasion } from '@/types/occasionTypes';
@@ -71,10 +72,39 @@ describe('duplicates after joining', () => {
   });
   it('ignores another type, another day, and what is already in a list', () => {
     expect(findDuplicates([shared], [
-      occasion({ id: 'm1', type: 'anniversary' }),
-      occasion({ id: 'm2', eventDate: new Date(1990, 2, 6) }),
-      occasion({ id: 'm3', listId: 'other' }),
+      occasion({ id: 'm1', type: 'anniversary', name: 'Dad' }),
+      occasion({ id: 'm2', eventDate: new Date(1990, 2, 6), name: 'Dad' }),
+      occasion({ id: 'm3', listId: 'other', name: 'Dad' }),
     ])).toEqual([]);
+  });
+  it('pairs a similar name, not just anybody born that day', () => {
+    const grandma = occasion({ id: 'g', listId: 'L', userId: 'cousin', name: 'סבתא רחל' });
+    const mine = occasion({ id: 'm', name: 'רחל' });
+    expect(findDuplicates([shared, grandma], [mine])).toEqual([{ mine, shared: grandma }]);
+    expect(findDuplicates([shared], [occasion({ id: 'friend', name: 'Dana Levi' })])).toEqual([]);
+  });
+  it('never offers what is shared with the household', () => {
+    expect(findDuplicates([shared], [occasion({ id: 'h', name: 'Dad', familyId: 'home' })])).toEqual([]);
+  });
+});
+
+describe('knowing everything the lists hold', () => {
+  const list = { id: 'L' } as never;
+  it('waits for the lists, then for each list\'s occasions', () => {
+    expect(listsSettled({ lists: [], loaded: false, failed: false, answered: {} })).toBe(false);
+    expect(listsSettled({ lists: [], loaded: true, failed: false, answered: {} })).toBe(true);
+    expect(listsSettled({ lists: [list], loaded: true, failed: false, answered: {} })).toBe(false);
+    expect(listsSettled({ lists: [list], loaded: true, failed: false, answered: { L: true } })).toBe(true);
+  });
+  it('does not hold everything else back when the lists cannot load', () => {
+    expect(listsSettled({ lists: [], loaded: false, failed: true, answered: {} })).toBe(true);
+  });
+});
+
+describe('members written by other devices', () => {
+  it('reads an entry with no name without breaking', () => {
+    const odd = { x: { inviteCode: 'C' } as unknown as ListMemberData, admin: member('Rina', new Date(2026, 0, 1)) };
+    expect(sortedMembers(odd, 'admin').map((m) => m.displayName)).toEqual(['Rina', '']);
   });
 });
 

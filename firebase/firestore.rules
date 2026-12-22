@@ -354,7 +354,25 @@ service cloud.firestore {
           data().memberIds.toSet() == data().members.keys().toSet() &&
           data().adminId in data().members &&
           data().name is string && data().name.size() > 0 && data().name.size() <= 60 &&
-          data().color is string && data().color.size() <= 20;
+          data().color is string && data().color.size() <= 20 &&
+          data().get('removedIds', []) is list &&
+          data().get('removedIds', []).size() <= 200;
+      }
+
+      // A member's entry, as every member's device reads it
+      function isValidEntry(e) {
+        return e is map &&
+          e.keys().hasOnly(['displayName', 'photoURL', 'joinedAt', 'reminders', 'inviteCode']) &&
+          e.displayName is string && e.displayName.size() > 0 && e.displayName.size() <= 80 &&
+          e.joinedAt is timestamp &&
+          (!('photoURL' in e) || (e.photoURL is string && e.photoURL.size() <= 2000)) &&
+          e.get('reminders', 'all') in ['all', 'day', 'none'] &&
+          (!('inviteCode' in e) || e.inviteCode is string);
+      }
+
+      // The user's own entry, when they still have one after the change
+      function ownEntryValid() {
+        return !(request.auth.uid in data().members) || isValidEntry(data().members[request.auth.uid]);
       }
 
       function membersChange() {
@@ -389,18 +407,21 @@ service cloud.firestore {
         data().keys().hasOnly(['name', 'color', 'adminId', 'members', 'memberIds', 'createdAt', 'updatedAt']) &&
         data().adminId == request.auth.uid &&
         isConsistent() &&
+        isValidEntry(data().members[request.auth.uid]) &&
         (data().memberIds.hasOnly([request.auth.uid]) || isOwnHousehold());
 
       allow update: if signedIn() && isConsistent() && (
-        // Admin: rename, recolour, hand over, remove members, change their own entry
+        // Admin: rename, recolour, hand over, remove members (who then stay out),
+        // change their own entry
         (
           resource.data.adminId == request.auth.uid &&
           changedFields().hasOnly([
-            'name', 'color', 'adminId', 'members', 'memberIds',
+            'name', 'color', 'adminId', 'members', 'memberIds', 'removedIds',
             'inviteCode', 'inviteCodeExpiresAt', 'updatedAt'
           ]) &&
           membersChange().addedKeys().size() == 0 &&
-          membersChange().changedKeys().hasOnly([request.auth.uid])
+          membersChange().changedKeys().hasOnly([request.auth.uid]) &&
+          ownEntryValid()
         ) ||
 
         // Member: their own entry (reminders, leaving) and the invite
@@ -409,15 +430,18 @@ service cloud.firestore {
           request.auth.uid in resource.data.members &&
           changedFields().hasOnly(['members', 'memberIds', 'inviteCode', 'inviteCodeExpiresAt', 'updatedAt']) &&
           membersChange().affectedKeys().hasOnly([request.auth.uid]) &&
-          membersChange().addedKeys().size() == 0
+          membersChange().addedKeys().size() == 0 &&
+          ownEntryValid()
         ) ||
 
-        // Not a member: join with a live invite of this list
+        // Not a member: join with a live invite of this list, unless the admin took them out
         (
           !(request.auth.uid in resource.data.members) &&
+          !(request.auth.uid in resource.data.get('removedIds', [])) &&
           changedFields().hasOnly(['members', 'memberIds', 'updatedAt']) &&
           membersChange().affectedKeys().hasOnly([request.auth.uid]) &&
           request.auth.uid in data().members &&
+          isValidEntry(data().members[request.auth.uid]) &&
           hasValidInvite()
         )
       );

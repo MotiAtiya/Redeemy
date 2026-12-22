@@ -1678,7 +1678,7 @@
     "admin": "Admin",
     "me": "Me",
     "remove": "Remove from the list",
-    "removeConfirm": "Remove {{name}} from the list? The occasions they added stay in it.",
+    "removeConfirm": "Take {{name}} out of the list? They will not be able to join again, not even with a link. The occasions they added stay in the list.",
     "removeFailed": "Couldn’t remove them. Try again.",
     "reminders": {
       "title": "My reminders from this list",
@@ -1710,15 +1710,15 @@
       "body": "The occasions of \"{{name}}\" are now with you, with the reminders."
     },
     "duplicates": {
-      "body": "Same type, same day of the year. To avoid two reminders, keep only the one in the list.",
+      "body": "Same type, same day of the year, a similar name. If it is the same occasion, keep only the one in the list to avoid two reminders.",
       "mine": "Yours",
       "shared": "In the list",
       "keepShared": "Shared only",
       "keepBoth": "Keep both",
       "done": "Done",
       "failed": "Some duplicates were not deleted. Try again.",
-      "title_one": "One of them was already yours",
-      "title_other": "{{count}} of them were already yours",
+      "title_one": "One of them may already be yours",
+      "title_other": "{{count}} of them may already be yours",
       "deleteDone_one": "Delete the duplicate and finish",
       "deleteDone_other": "Delete {{count}} duplicates and finish"
     },

@@ -22,9 +22,17 @@ import {
 import { db } from './firebase';
 import { familyDisplayName } from './firestoreFamilies';
 import { generateInviteCodeValue, normalizeInviteCode } from './inviteCode';
-import { countByType, inviteStillGood, newInviteExpiry, nextAdmin, sortedMembers } from './occasionLists';
+import {
+  countByType,
+  inviteStillGood,
+  LIST_MEMBER_NAME_MAX,
+  newInviteExpiry,
+  nextAdmin,
+  sortedMembers,
+} from './occasionLists';
 import { normalizeTimestamp } from './firestoreUtils';
 import { useOccasionListsStore } from '@/stores/occasionListsStore';
+import { useSyncStore } from '@/stores/syncStore';
 import type { ListInvite, ListMemberData, ListReminderLevel, OccasionList } from '@/types/occasionListTypes';
 import type { Occasion } from '@/types/occasionTypes';
 import type { User } from '@/types/userTypes';
@@ -46,6 +54,7 @@ function toList(id: string, data: DocumentData): OccasionList {
     adminId: data.adminId,
     members,
     memberIds: data.memberIds ?? Object.keys(members),
+    removedIds: data.removedIds ?? [],
     inviteCode: data.inviteCode || undefined,
     inviteCodeExpiresAt: normalizeTimestamp(data.inviteCodeExpiresAt) ?? undefined,
     memberList: sortedMembers(members, data.adminId),
@@ -56,7 +65,7 @@ function toList(id: string, data: DocumentData): OccasionList {
 
 function memberEntry(user: Pick<User, 'displayName' | 'email' | 'photoURL'>) {
   return {
-    displayName: familyDisplayName(user as User),
+    displayName: familyDisplayName(user as User).slice(0, LIST_MEMBER_NAME_MAX),
     ...(user.photoURL ? { photoURL: user.photoURL } : {}),
     joinedAt: serverTimestamp(),
   };
@@ -77,7 +86,11 @@ export function subscribeToOccasionLists(userId: string): Unsubscribe {
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
       useOccasionListsStore.getState().setLists(lists, !snapshot.metadata.fromCache);
     },
-    () => { /* keeps what it had; the listener is set up again on the next launch */ },
+    () => {
+      // Keeps what it had; the load error offers to try again
+      useOccasionListsStore.getState().setFailed(true);
+      useSyncStore.getState().setFailed('occasions', true);
+    },
   );
 }
 
@@ -99,7 +112,7 @@ export async function createOccasionList({ name, color, user, household }: NewLi
   const members: Record<string, object> = { [user.uid]: memberEntry(user) };
   for (const person of household) {
     members[person.userId] = {
-      displayName: person.displayName,
+      displayName: person.displayName.slice(0, LIST_MEMBER_NAME_MAX) || 'Member',
       ...(person.photoURL ? { photoURL: person.photoURL } : {}),
       joinedAt: serverTimestamp(),
     };
@@ -147,6 +160,9 @@ export async function moveOccasionsToList(ids: string[], listId: string, user: U
  * The list's invite link code: the live one, or a new one when it is missing
  * or about to run out. The invite also says who invites, to which list and to
  * how many occasions, for the page that opens before signing in.
+ *
+ * A replaced invite is not deleted: links already sent keep working until the
+ * date they show.
  */
 export async function ensureListInvite(list: OccasionList, user: User, occasions: Occasion[]): Promise<string> {
   const now = new Date();
@@ -156,10 +172,6 @@ export async function ensureListInvite(list: OccasionList, user: User, occasions
   const expiresAt = Timestamp.fromDate(newInviteExpiry(now));
   const listRef = doc(db, LISTS, list.id);
   await runTransaction(db, async (transaction) => {
-    if (list.inviteCode) {
-      const old = await transaction.get(doc(db, INVITES, list.inviteCode));
-      if (old.exists() && old.data().listId === list.id) transaction.delete(old.ref);
-    }
     transaction.set(doc(db, INVITES, code), {
       listId: list.id,
       expiresAt,
@@ -213,8 +225,12 @@ export async function joinOccasionList(inviteCode: string, user: User): Promise<
     });
   } catch (err) {
     if (errorCode(err) === 'not-found') return fail('invalid-code'); // the list is gone
-    if (errorCode(err) === 'permission-denied') return fail('list-full');
-    return fail('network-error');
+    if (errorCode(err) !== 'permission-denied') return fail('network-error');
+    // Already in it (the rules let only outsiders join): that is fine
+    const list = await getDocFromServer(doc(db, LISTS, listId)).catch(() => null);
+    if (list && !list.exists()) return fail('invalid-code'); // the list is gone
+    if ((list?.data()?.memberIds as string[] | undefined)?.includes(user.uid)) return listId;
+    return fail('list-full'); // full, or taken out of it
   }
   return listId;
 }
@@ -253,11 +269,15 @@ export async function leaveOccasionList(list: OccasionList, userId: string): Pro
   });
 }
 
-/** The admin takes somebody out of the list. */
+/**
+ * The admin takes somebody out of the list. They cannot join again, not even
+ * with a link they still have (the rules check removedIds).
+ */
 export async function removeListMember(listId: string, userId: string): Promise<void> {
   await updateDoc(doc(db, LISTS, listId), {
     [`members.${userId}`]: deleteField(),
     memberIds: arrayRemove(userId),
+    removedIds: arrayUnion(userId),
     updatedAt: serverTimestamp(),
   });
 }

@@ -18,6 +18,7 @@ import { db } from './firebase';
 import { normalizeTimestamp, stripUndefined, buildUpdatePayload, ownerQuery } from './firestoreUtils';
 import { logEvent } from './eventLog';
 import { type Occasion } from '@/types/occasionTypes';
+import { useOccasionListsStore } from '@/stores/occasionListsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSyncStore } from '@/stores/syncStore';
 
@@ -61,17 +62,31 @@ export function subscribeToOccasions(userId: string, familyId?: string | null): 
   );
 }
 
-/** The occasions of one shared list. Errors are reported, the list itself stays usable. */
+/** How long a failed list listener waits to see whether the user simply left the list. */
+const LEFT_LIST_GRACE_MS = 3000;
+
+/**
+ * The occasions of one shared list. On an error the last known occasions stay
+ * (their reminders too), and the load error shows, unless the user has just
+ * left the list or been taken out of it: its listener then ends with it.
+ */
 export function subscribeToListOccasions(listId: string): Unsubscribe {
   const source = `list:${listId}`;
+  const lists = useOccasionListsStore.getState();
+  lists.setAnswered(listId, false);
   return onSnapshot(
     query(collection(db, OCCASIONS_COLLECTION), where('listId', '==', listId)),
+    { includeMetadataChanges: true },
     (snapshot) => {
       useOccasionsStore.getState().setOccasions(snapshot.docs.map(toOccasion), source);
+      if (!snapshot.metadata.fromCache) useOccasionListsStore.getState().setAnswered(listId, true);
     },
     () => {
-      // Usually a list the user just left: its listener ends with the list
-      useOccasionsStore.getState().removeSource(source);
+      useOccasionListsStore.getState().setAnswered(listId, true);
+      setTimeout(() => {
+        const stillIn = useOccasionListsStore.getState().lists.some((list) => list.id === listId);
+        if (stillIn) useSyncStore.getState().setFailed('occasions', true);
+      }, LEFT_LIST_GRACE_MS);
     },
   );
 }

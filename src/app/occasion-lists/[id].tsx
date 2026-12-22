@@ -65,12 +65,14 @@ export default function OccasionListScreen() {
   const isAdmin = !!list && list.adminId === user?.uid;
   const myLevel = reminderLevelOf(list?.members, user?.uid ?? '');
 
-  // The invite link: made (or renewed) as the screen opens
+  // The invite link: made (or renewed) as the screen opens, once the list's
+  // occasions are in (the invite tells how many there are)
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [inviteFailed, setInviteFailed] = useState(false);
   const hasList = !!list;
+  const occasionsIn = useOccasionListsStore((s) => !!s.answered[id]);
   useEffect(() => {
-    if (!hasList || !user || offline || inviteCode) return;
+    if (!hasList || !occasionsIn || !user || offline || inviteCode) return;
     let cancelled = false;
     const current = useOccasionListsStore.getState().lists.find((l) => l.id === id);
     if (!current) return;
@@ -82,7 +84,7 @@ export default function OccasionListScreen() {
         if (!cancelled) setInviteFailed(true);
       });
     return () => { cancelled = true; };
-  }, [hasList, user, offline, inviteCode, id]);
+  }, [hasList, occasionsIn, user, offline, inviteCode, id]);
 
   // Right after joining: what was already in one's own occasions
   const [showJoined, setShowJoined] = useState(joined === '1');
@@ -91,9 +93,10 @@ export default function OccasionListScreen() {
     const mine = occasions.filter((o) => !o.listId && o.userId === user.uid && !o.id.startsWith('temp-'));
     return findDuplicates(listOccasions, mine);
   }, [showJoined, user, occasions, listOccasions]);
-  const [keepBoth, setKeepBoth] = useState<Set<string>>(() => new Set());
+  // Nothing is deleted unless chosen, pair by pair
+  const [keepShared, setKeepShared] = useState<Set<string>>(() => new Set());
   const [cleaning, setCleaning] = useState(false);
-  const toDelete = duplicates.filter((pair) => !keepBoth.has(pair.mine.id));
+  const toDelete = duplicates.filter((pair) => keepShared.has(pair.mine.id));
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -230,8 +233,8 @@ export default function OccasionListScreen() {
     setShowJoined(false);
   }
 
-  function toggleKeepBoth(mineId: string) {
-    setKeepBoth((current) => {
+  function toggleKeepShared(mineId: string) {
+    setKeepShared((current) => {
       const next = new Set(current);
       if (next.has(mineId)) next.delete(mineId);
       else next.add(mineId);
@@ -284,11 +287,11 @@ export default function OccasionListScreen() {
                     <ChoiceChips
                       label={getOccasionTitle(mine, t)}
                       options={[
-                        { value: 'shared', label: t('occasionLists.duplicates.keepShared') },
                         { value: 'both', label: t('occasionLists.duplicates.keepBoth') },
+                        { value: 'shared', label: t('occasionLists.duplicates.keepShared') },
                       ]}
-                      selected={keepBoth.has(mine.id) ? 'both' : 'shared'}
-                      onSelect={(value) => { if ((value === 'both') !== keepBoth.has(mine.id)) toggleKeepBoth(mine.id); }}
+                      selected={keepShared.has(mine.id) ? 'shared' : 'both'}
+                      onSelect={(value) => { if ((value === 'shared') !== keepShared.has(mine.id)) toggleKeepShared(mine.id); }}
                     />
                   </View>
                 ))}

@@ -49,6 +49,9 @@ export default function InviteScreen() {
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alreadyIn = useOccasionListsStore((s) => !!invite && s.lists.some((l) => l.id === invite.listId));
+  // Whether the user is already in it is known only once the lists arrived
+  const listsKnown = useOccasionListsStore((s) => s.loaded || s.failed);
+  const hasOnboarded = useSettingsStore((s) => s.hasOnboarded);
 
   useEffect(() => {
     if (!code) return;
@@ -78,14 +81,20 @@ export default function InviteScreen() {
     try {
       const listId = await joinOccasionList(code, user);
       showToast(t('toasts.listJoined'));
-      router.replace(`/occasion-lists/${listId}?joined=1`);
+      // Somebody new to the app (signed up from the link) still gets the tour.
+      // Their occasions are in the app anyway, so there is nothing to tidy up.
+      if (!hasOnboarded) router.replace('/onboarding');
+      else router.replace(`/occasion-lists/${listId}?joined=1`);
     } catch (reason) {
       setJoining(false);
       setError(t(JOIN_ERRORS[reason as JoinListError] ?? JOIN_ERRORS['network-error']));
     }
   }
 
-  const leave = () => exitScreen(user ? '/(tabs)/occasions' : '/auth/sign-in');
+  const leave = () => {
+    if (user && !hasOnboarded) router.replace('/onboarding');
+    else exitScreen(user ? '/(tabs)/occasions' : '/auth/sign-in');
+  };
 
   if (invite === undefined && !loadFailed) {
     return (
@@ -150,7 +159,7 @@ export default function InviteScreen() {
             ? 'occasionLists.landing.open'
             : user ? 'occasionLists.landing.join' : 'occasionLists.landing.signIn')}
           onPress={handleJoin}
-          loading={joining}
+          loading={joining || (!!user && !listsKnown)}
         />
 
         <View style={styles.points}>

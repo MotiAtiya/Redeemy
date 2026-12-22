@@ -34,6 +34,7 @@ export function useOccasionListsListener(userId: string | null): void {
         stop();
         listeners.delete(id);
         useOccasionsStore.getState().removeSource(`list:${id}`);
+        useOccasionListsStore.getState().setAnswered(id, false);
       }
       for (const id of ids) if (!listeners.has(id)) listeners.set(id, subscribeToListOccasions(id));
     };

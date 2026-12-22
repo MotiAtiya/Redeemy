@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
-import { useOccasionListsStore } from '@/stores/occasionListsStore';
+import { listsSettled, useOccasionListsStore } from '@/stores/occasionListsStore';
 import { reminderLevelOf } from '@/lib/occasionLists';
 import { CURRENCY_SYMBOLS, useSettingsStore, type CurrencyCode } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
@@ -24,7 +24,7 @@ function syncNow(): void {
   if (authStatus !== AuthStatus.AUTHENTICATED || !currentUser) return;
   // Before the server confirmed every list, a missing item may just not have arrived.
   if (!Object.values(useSyncStore.getState().confirmed).every(Boolean)) return;
-  if (!useOccasionListsStore.getState().loaded) return;
+  if (!listsSettled(useOccasionListsStore.getState())) return;
 
   const settings = useSettingsStore.getState();
   void deliverReminders(

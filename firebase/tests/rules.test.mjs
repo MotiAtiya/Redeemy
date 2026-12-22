@@ -695,3 +695,45 @@ test('the last one out deletes the list and everything in it', async () => {
   await allow(batch.commit());
   await allow(deleteDoc(list(owner, id)));
 });
+
+test('lists: every member entry is well formed', async () => {
+  const { id, code } = await makeList();
+  const raw = (who, value) => updateDoc(list(who, id), {
+    [`members.${who.uid}`]: value, memberIds: ['alice', 'bob', who.uid], updatedAt: serverTimestamp(),
+  });
+  await deny(raw(owner, { inviteCode: code, joinedAt: Timestamp.now() }));                       // no name
+  await deny(raw(owner, { displayName: 7, inviteCode: code, joinedAt: Timestamp.now() }));
+  await deny(raw(owner, { displayName: 'x'.repeat(81), inviteCode: code, joinedAt: Timestamp.now() }));
+  await deny(raw(owner, { ...entry('C', { inviteCode: code }), admin: true }));
+  await deny(raw(owner, entry('C', { inviteCode: code, reminders: 'always' })));
+  await allow(raw(owner, entry('C', { inviteCode: code })));
+  await deny(updateDoc(list(owner, id), { 'members.carol.reminders': 'loud' }));
+  await deny(updateDoc(list(owner, id), { 'members.carol.displayName': '' }));
+  await allow(updateDoc(list(owner, id), { 'members.carol.reminders': 'none' }));
+  await deny(updateDoc(list(admin, id), { 'members.alice.displayName': deleteField() }));
+});
+
+test('lists: whoever the admin took out cannot come back', async () => {
+  const { id, code } = await makeList({ members: { carol: entry('Carol') } });
+  await deny(updateDoc(list(member, id), { removedIds: ['carol'] }));
+  await allow(updateDoc(list(admin, id), {
+    'members.carol': deleteField(), memberIds: ['alice', 'bob'], removedIds: ['carol'],
+  }));
+  await deny(joinList(owner, id, code));
+  // Somebody else still joins with the same link
+  await allow(updateDoc(list(stranger, id), {
+    'members.mallory': entry('M', { inviteCode: code }), memberIds: ['alice', 'bob', 'mallory'], updatedAt: serverTimestamp(),
+  }));
+});
+
+test('list invites: a replaced link keeps working until it expires', async () => {
+  const { id, code } = await makeList();
+  const next = newCode();
+  await allow(runTransaction(member.db, async (tx) => {
+    tx.set(doc(member.db, 'invites', next), {
+      listId: id, expiresAt: inMinutes(60 * 24 * 7), listName: 'Cohen family', inviterName: 'Bob', counts: {},
+    });
+    tx.update(list(member, id), { inviteCode: next, inviteCodeExpiresAt: inMinutes(60 * 24 * 7) });
+  }));
+  await allow(joinList(owner, id, code));
+});
