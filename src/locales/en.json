@@ -576,7 +576,11 @@
     "inviteCopied": "Invite code copied",
     "creditAmountUpdated": "Remaining amount updated",
     "warrantyRestored": "Warranty restored",
-    "inviteMessageCopied": "Invite copied. Paste it into a message"
+    "inviteMessageCopied": "Invite copied. Paste it into a message",
+    "listCreated": "List created",
+    "inviteLinkCopied": "Link copied",
+    "listLeft": "You left the list",
+    "listJoined": "You joined the list"
   },
   "notificationSettings": {
     "title": "Notifications",
@@ -1025,7 +1029,8 @@
       "name": "Who is it for?",
       "label": "What is the event?",
       "date": "When did it happen?",
-      "summary": "Everything look good?"
+      "summary": "Everything look good?",
+      "list": "Which list?"
     },
     "summary": {
       "type": "Type",
@@ -1033,7 +1038,8 @@
       "date": "Date",
       "reminder": "Reminder",
       "hebrewReminder": "{{date}} (Hebrew)",
-      "gregorianReminder": "Gregorian calendar"
+      "gregorianReminder": "Gregorian calendar",
+      "list": "List"
     },
     "adar": {
       "title": "When is the yahrzeit in a leap year?",
@@ -1051,6 +1057,12 @@
         "shortMonth": "{{month}} {{year}} had only 29 days. Check the day or the year.",
         "future": "This date hasn't come yet."
       }
+    },
+    "listSub": "Who sees the occasion and gets a reminder for it.",
+    "nameHint": {
+      "title": "A name everyone understands",
+      "body": "You wrote \"{{word}}\", and the occasion will show for everyone in the list. To some of them that’s someone else, so a full name is better, e.g. \"Rachel Cohen\".",
+      "action": "Change the name"
     }
   },
   "occasion": {
@@ -1060,14 +1072,16 @@
       "hebrewDate": "Hebrew date",
       "notes": "Notes",
       "leapYear": "In a leap year",
-      "next": "Next time"
+      "next": "Next time",
+      "list": "List"
     },
     "delete": {
       "title": "Delete Event",
       "message": "Delete {{name}}? This cannot be undone.",
       "button": "Delete",
       "offlineMessage": "Deleting needs an internet connection. Try again when you're online.",
-      "error": "Delete failed. Please try again."
+      "error": "Delete failed. Please try again.",
+      "listMessage": "Delete {{name}} for everyone in \"{{list}}\"? This can’t be undone."
     },
     "action": {
       "edit": "Edit",
@@ -1289,7 +1303,8 @@
       "subscription": "Subscription details",
       "occasion": "Event details",
       "document": "Document details"
-    }
+    },
+    "deleteLimitedList": "Only whoever added it or the list admin can delete it"
   },
   "expiryField": {
     "choose": "Choose a date",
@@ -1601,5 +1616,145 @@
         "name": "{{provider}} supplementary insurance"
       }
     }
+  },
+  "occasionLists": {
+    "title": "Shared lists",
+    "subtitle": "Occasions you share with the wider family or with friends. Everyone who joins gets them all, with the reminders.",
+    "empty": "No lists yet. Create one, choose which occasions go in it, and send the link.",
+    "createRow": "New list",
+    "settingsRow": "Shared occasion lists",
+    "home": "At home",
+    "mine": "Mine",
+    "manage": "Manage and invite",
+    "onlyYou": "Only you",
+    "nudge": {
+      "body": "Put them in a shared list, and everyone who joins gets them all, with the reminders.",
+      "action": "Share with the family",
+      "dismiss": "Not now",
+      "title_one": "One family occasion",
+      "title_other": "{{count}} family occasions"
+    },
+    "colors": {
+      "blue": "Blue",
+      "orange": "Orange",
+      "purple": "Purple",
+      "green": "Green",
+      "rose": "Pink",
+      "brown": "Brown"
+    },
+    "create": {
+      "title": "New list",
+      "nameLabel": "List name",
+      "namePlaceholder": "e.g. The Cohen family",
+      "nameNote": "Everyone who joins sees this name.",
+      "color": "Colour",
+      "events": "Which occasions go in the list?",
+      "eventsNote": "Whatever you leave unchecked stays with you, as it is now.",
+      "selectAll": "Select all",
+      "clearAll": "Clear all",
+      "relativeName": "Better a name everyone understands",
+      "noEvents": "No occasions to move yet. You can add them to the list later.",
+      "othersNote": "Occasions other family members added can only be moved by them.",
+      "household": "Add {{names}} too",
+      "householdNote": "From your household. Otherwise occasions that move to the list won’t show for them.",
+      "button": "Create and invite",
+      "failed": "Couldn’t create the list. Check your connection and try again.",
+      "moveFailed": "The list was created, but some occasions were not moved. You can move them by editing them.",
+      "selected_one": "One occasion selected",
+      "selected_other": "{{count}} occasions selected",
+      "buttonCount_one": "Create and invite · one occasion",
+      "buttonCount_other": "Create and invite · {{count}} occasions"
+    },
+    "invite": {
+      "title": "Invite family",
+      "whatsapp": "Send on WhatsApp",
+      "share": "Send another way",
+      "copy": "Copy",
+      "note": "Whoever opens the link joins the list and gets all its occasions. The link works for a week.",
+      "message": "Join the occasion list \"{{name}}\" on Redeemy and get a reminder for every birthday, anniversary and memorial: {{url}}",
+      "failed": "Couldn’t prepare a link. Check your connection and try again."
+    },
+    "members": "Members",
+    "admin": "Admin",
+    "me": "Me",
+    "remove": "Remove from the list",
+    "removeConfirm": "Remove {{name}} from the list? The occasions they added stay in it.",
+    "removeFailed": "Couldn’t remove them. Try again.",
+    "reminders": {
+      "title": "My reminders from this list",
+      "all": "As usual",
+      "day": "On the day",
+      "none": "None",
+      "allNote": "Like any other occasion, by your notification settings.",
+      "dayNote": "One notification, on the day itself.",
+      "noneNote": "The occasions stay in the list, without notifications.",
+      "onlyYou": "This is only for you; it changes nothing for the others.",
+      "failed": "Couldn’t save. Try again."
+    },
+    "edit": {
+      "row": "Name and colour",
+      "title": "Name and colour",
+      "save": "Save",
+      "failed": "Couldn’t save. Try again."
+    },
+    "leave": {
+      "row": "Leave the list",
+      "title": "Leave the list",
+      "message": "Leave \"{{name}}\"? The occasions stay in the list for the others and no longer show for you.",
+      "lastMessage": "You are the last one in \"{{name}}\". If you leave, the list and all its occasions are deleted.",
+      "button": "Leave",
+      "failed": "Leaving failed. Check your connection and try again."
+    },
+    "joined": {
+      "title": "You joined the list",
+      "body": "The occasions of \"{{name}}\" are now with you, with the reminders."
+    },
+    "duplicates": {
+      "body": "Same type, same day of the year. To avoid two reminders, keep only the one in the list.",
+      "mine": "Yours",
+      "shared": "In the list",
+      "keepShared": "Shared only",
+      "keepBoth": "Keep both",
+      "done": "Done",
+      "failed": "Some duplicates were not deleted. Try again.",
+      "title_one": "One of them was already yours",
+      "title_other": "{{count}} of them were already yours",
+      "deleteDone_one": "Delete the duplicate and finish",
+      "deleteDone_other": "Delete {{count}} duplicates and finish"
+    },
+    "notFound": "List not found. You may have left it.",
+    "landing": {
+      "from": "Invitation from {{name}}",
+      "body": "A reminder before each of them, by the Hebrew date too. And an occasion anyone adds reaches everyone.",
+      "join": "Join the list",
+      "signIn": "Sign in and join",
+      "open": "Open the list",
+      "already": "You are already in this list.",
+      "noInstall": "Nothing to install. Works in the browser, on the phone too.",
+      "onlyEvents": "Only the occasions in the list are shared. Nothing else in your account is visible.",
+      "leaveAnytime": "You can leave the list at any time.",
+      "validUntil": "The link works until {{date}}",
+      "invalid": "This link no longer works. Ask whoever sent it for a new one.",
+      "errors": {
+        "invalidCode": "This link no longer works. Ask whoever sent it for a new one.",
+        "expiredCode": "This link has expired. Ask whoever sent it for a new one.",
+        "listFull": "You can’t join with this link. The list may be full. Ask for a new link.",
+        "networkError": "Check your connection and try again."
+      },
+      "counts": {
+        "birthday_one": "birthday",
+        "birthday_other": "birthdays",
+        "anniversary_one": "anniversary",
+        "anniversary_other": "anniversaries",
+        "yahrzeit_one": "memorial",
+        "yahrzeit_other": "memorials",
+        "other_one": "other",
+        "other_other": "others"
+      }
+    },
+    "memberCount_one": "One member",
+    "memberCount_other": "{{count}} members",
+    "eventCount_one": "One occasion",
+    "eventCount_other": "{{count}} occasions"
   }
 }

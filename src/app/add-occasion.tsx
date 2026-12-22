@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
 import { ChoiceCards } from '@/components/redeemy/ChoiceCards';
 import { ChoiceChips } from '@/components/redeemy/ChoiceChips';
+import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import { FormField } from '@/components/redeemy/FormField';
 import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
 import { FormSwitch } from '@/components/redeemy/FormSwitch';
@@ -21,27 +22,33 @@ import { createOccasion, updateOccasion } from '@/lib/firestoreOccasions';
 import { formatDate } from '@/lib/formatDate';
 import { dependsOnAdarCustom, formatHebrewDate, toHebrewDate } from '@/lib/hebrewDate';
 import { hebrewDateFields, resolveHebrewDate, type HebrewDateFields } from '@/lib/hebrewDateInput';
+import { relativeWordIn } from '@/lib/occasionLists';
 import { saveItem } from '@/lib/saveItem';
 import { textStart } from '@/lib/textStart';
+import { useAuthStore } from '@/stores/authStore';
+import { useFamilyStore } from '@/stores/familyStore';
+import { useOccasionListsStore } from '@/stores/occasionListsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { AdarCustom, Occasion, OccasionType } from '@/types/occasionTypes';
 
-type StepId = 'type' | 'label' | 'name' | 'date' | 'summary';
+type StepId = 'type' | 'label' | 'name' | 'date' | 'list' | 'summary';
+/** Where the occasion is kept: at home (the user's own, or the household's) or a shared list's id. */
+const HOME = 'home';
 type Calendar = 'gregorian' | 'hebrew';
 
 const FALLBACK = '/(tabs)/occasions';
 
 export default function AddOccasionScreen() {
   const { t } = useTranslation();
-  const { occasionId } = useLocalSearchParams<{ occasionId?: string }>();
+  const { occasionId, listId } = useLocalSearchParams<{ occasionId?: string; listId?: string }>();
   const ready = useOccasionsStore((s) => !occasionId || s.occasions.some((item) => item.id === occasionId));
   // The form is filled once, when it opens, so an edit must wait for its item
   if (!ready) return <MissingItem feature="occasions" message={t('occasion.notFound')} />;
-  return <AddOccasionForm occasionId={occasionId} />;
+  return <AddOccasionForm occasionId={occasionId} listId={listId} />;
 }
 
-function AddOccasionForm({ occasionId }: { occasionId?: string }) {
+function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?: string }) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
@@ -60,6 +67,19 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
   const [adarCustom, setAdarCustom] = useState<AdarCustom>(existing?.adarCustom ?? 'both');
   const [notes, setNotes] = useState(existing?.notes ?? '');
 
+  // Shared lists: asked when the user is in one, and only of the occasion's owner (only they may move it)
+  const user = useAuthStore((s) => s.currentUser);
+  const family = useFamilyStore((s) => s.family);
+  const familyId = useSettingsStore((s) => s.familyId);
+  const lists = useOccasionListsStore((s) => s.lists);
+  const asksList = lists.length > 0 && (!existing || existing.userId === user?.uid);
+  const [place, setPlace] = useState<string>(() => {
+    const start = existing ? existing.listId : listId;
+    return start && useOccasionListsStore.getState().lists.some((l) => l.id === start) ? start : HOME;
+  });
+  const chosenList = lists.find((l) => l.id === place);
+  const relativeWord = chosenList ? relativeWordIn(name) : null;
+
   const isOther = type === 'other';
   // A date entered in Hebrew is also kept by the Hebrew calendar
   const useHebrewDate = calendar === 'hebrew' || remindByHebrewDate;
@@ -70,9 +90,9 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
 
   const { saving, save } = useItemSave('occasion', !!existing, FALLBACK);
   const form = useStepForm<StepId>({
-    steps: ['type', ...(isOther ? (['label'] as const) : []), 'name', 'date', 'summary'],
+    steps: ['type', ...(isOther ? (['label'] as const) : []), 'name', 'date', ...(asksList ? (['list'] as const) : []), 'summary'],
     isEditing: !!existing,
-    values: [type, customLabel, name, nameNote, eventDate, afterSunset, hebrewFields, useHebrewDate, adarCustom, notes],
+    values: [type, customLabel, name, nameNote, eventDate, afterSunset, hebrewFields, useHebrewDate, adarCustom, notes, place],
     saving,
     fallback: FALLBACK,
   });
@@ -84,6 +104,7 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
     label: hasLabel,
     name: hasName,
     date: dateAnswered,
+    list: true,
     summary: hasLabel && hasName && dateAnswered,
   };
 
@@ -106,6 +127,20 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
     setAfterSunset(false); // The Hebrew date is already exact
   }
 
+  /** Where the occasion goes, when that changes. Only its owner ever sends these fields. */
+  function placeFields(): Partial<Occasion> {
+    const newListId = asksList && chosenList ? chosenList.id : undefined;
+    if (!existing) return { listId: newListId };
+    if (!asksList || newListId === existing.listId) return {};
+    const creator = user
+      ? { createdBy: user.uid, createdByName: user.displayName ?? user.email?.split('@')[0] ?? 'Member' }
+      : {};
+    // Into a list it leaves the household; out of one it comes back home
+    return newListId
+      ? { listId: newListId, familyId: undefined, ...creator }
+      : { listId: undefined, familyId: familyId ?? undefined, ...(familyId ? creator : {}) };
+  }
+
   function handleSave() {
     if (!eventDate) return;
     const store = useOccasionsStore.getState();
@@ -125,6 +160,7 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
           hebrewMonth: hebrewDate?.getMonth(),
           adarCustom: asksAdarCustom ? adarCustom : undefined,
           notes: notes.trim() || undefined,
+          ...placeFields(),
         },
         store: { add: store.addOccasion, update: store.updateOccasion, remove: store.removeOccasion },
         create: createOccasion,
@@ -246,6 +282,39 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
         );
       case 'date':
         return renderDateStep();
+      case 'list':
+        return (
+          <FormStep title={t('addOccasion.step.list')} subtitle={t('addOccasion.listSub')}>
+            <ChoiceCards
+              label={t('addOccasion.step.list')}
+              options={[
+                {
+                  value: HOME,
+                  title: t(family ? 'occasionLists.home' : 'occasionLists.mine'),
+                  description: family
+                    ? t('occasionLists.memberCount', { count: family.memberList.length })
+                    : t('occasionLists.onlyYou'),
+                  icon: family ? 'home-outline' : 'person-outline',
+                },
+                ...lists.map((list) => ({
+                  value: list.id,
+                  title: list.name,
+                  description: t('occasionLists.memberCount', { count: list.memberIds.length }),
+                  icon: 'people-outline' as const,
+                })),
+              ]}
+              selected={place}
+              onSelect={setPlace}
+            />
+            {!!relativeWord && (
+              <View style={[styles.hint, { backgroundColor: colors.primarySurface }]}>
+                <Text style={[styles.hintTitle, { color: colors.textPrimary }]}>{t('addOccasion.nameHint.title')}</Text>
+                <Text style={[styles.text, { color: colors.textPrimary }]}>{t('addOccasion.nameHint.body', { word: relativeWord })}</Text>
+                <PrimaryButton variant="outline" label={t('addOccasion.nameHint.action')} onPress={() => form.openStep('name')} />
+              </View>
+            )}
+          </FormStep>
+        );
       case 'summary': {
         const editDate = () => form.openStep('date');
         return (
@@ -274,6 +343,13 @@ function AddOccasionForm({ occasionId }: { occasionId?: string }) {
                       ? t('addOccasion.summary.hebrewReminder', { date: hebrewDateText })
                       : t('addOccasion.summary.gregorianReminder'),
                     onEdit: editDate,
+                  }
+                : null,
+              asksList
+                ? {
+                    label: t('addOccasion.summary.list'),
+                    value: chosenList?.name ?? t(family ? 'occasionLists.home' : 'occasionLists.mine'),
+                    onEdit: () => form.openStep('list'),
                   }
                 : null,
             ]}
@@ -305,4 +381,6 @@ const styles = StyleSheet.create({
   hebrewDate: { marginTop: 12, padding: 16, borderRadius: 14, gap: 4 },
   hebrewDateText: { fontSize: 20, fontWeight: '700', ...textStart },
   adarNote: { marginTop: 10 },
+  hint: { marginTop: 16, padding: 16, borderRadius: 14, gap: 8 },
+  hintTitle: { fontSize: 16, fontWeight: '700', ...textStart },
 });

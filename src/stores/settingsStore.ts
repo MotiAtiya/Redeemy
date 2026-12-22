@@ -49,6 +49,9 @@ interface SettingsStore {
   setFamilyId: (id: string | null) => void;
   hasOnboarded: boolean;
   setHasOnboarded: (done: boolean) => void;
+  /** "Not now" on the suggestion to share occasions in a list. */
+  listNudgeDismissed: boolean;
+  setListNudgeDismissed: (dismissed: boolean) => void;
   /** Opening the vault on this device asks for Face ID / a fingerprint. Per device: the key lives here. */
   vaultLock: boolean;
   setVaultLock: (on: boolean) => void;
@@ -98,6 +101,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setHasOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       vaultLock: false,
       setVaultLock: (vaultLock) => set({ vaultLock }),
+      listNudgeDismissed: false,
+      setListNudgeDismissed: (listNudgeDismissed) => set({ listNudgeDismissed }),
     }),
     {
       name: 'redeemy-settings',

@@ -494,3 +494,204 @@ test('push: each browser registration is private, and follows whoever signs in t
   await deny(getDoc(at(admin)));
   await allow(deleteDoc(at(stranger)));
 });
+
+// ---------------------------------------------------------------------------
+// Shared occasion lists: alice = admin, bob = member, carol = joins with a link,
+// mallory = stranger
+// ---------------------------------------------------------------------------
+
+async function makeList({ members = {}, expiresAt = inMinutes(60 * 24), ...fields } = {}) {
+  const id = uniqueId('list');
+  const code = newCode();
+  const all = { alice: entry('Alice'), bob: entry('Bob'), ...members };
+  await setDoc(doc(root.db, 'occasionLists', id), {
+    name: 'Cohen family', color: 'blue', adminId: 'alice',
+    members: all, memberIds: Object.keys(all),
+    inviteCode: code, inviteCodeExpiresAt: expiresAt,
+    createdAt: Timestamp.now(), updatedAt: Timestamp.now(), ...fields,
+  });
+  await setDoc(doc(root.db, 'invites', code), {
+    listId: id, expiresAt, listName: 'Cohen family', inviterName: 'Alice', counts: { birthday: 2 },
+  });
+  return { id, code };
+}
+const list = (who, id) => doc(who.db, 'occasionLists', id);
+const joinList = (who, id, inviteCode) =>
+  updateDoc(list(who, id), {
+    [`members.${who.uid}`]: entry('Joiner', inviteCode === undefined ? {} : { inviteCode }),
+    memberIds: [...['alice', 'bob'], who.uid],
+    updatedAt: serverTimestamp(),
+  });
+
+test('lists: only members read them, and find them by memberIds', async () => {
+  const { id } = await makeList();
+  await allow(getDoc(list(admin, id)));
+  await allow(getDoc(list(member, id)));
+  for (const who of [stranger, signedOut]) await deny(getDoc(list(who, id)));
+  const mine = (who) => getDocs(query(collection(who.db, 'occasionLists'), where('memberIds', 'array-contains', who.uid)));
+  assert.ok((await mine(member)).docs.some((d) => d.id === id));
+  await deny(getDocs(collection(stranger.db, 'occasionLists')));
+  await deny(getDocs(query(collection(stranger.db, 'occasionLists'), where('memberIds', 'array-contains', 'alice'))));
+});
+
+test('create list: as its admin, alone or with your own household', async () => {
+  const create = (who, fields) => setDoc(doc(collection(who.db, 'occasionLists')), {
+    name: 'Mine', color: 'green', adminId: who.uid,
+    members: { [who.uid]: entry('Me') }, memberIds: [who.uid],
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...fields,
+  });
+  await allow(create(stranger, {}));
+  await deny(create(stranger, { adminId: 'alice' }));
+  await deny(create(stranger, { name: '' }));
+  await deny(create(stranger, { inviteCode: newCode() }));
+  await deny(create(stranger, { memberIds: ['mallory', 'bob'] }));
+  await deny(create(signedOut, {}));
+
+  const { id: familyId } = await makeFamily();
+  await setDoc(doc(root.db, 'users', 'alice'), { familyId }, { merge: true });
+  const household = { alice: entry('Alice'), bob: entry('Bob') };
+  await allow(create(admin, { members: household, memberIds: ['alice', 'bob'] }));
+  // Nobody from outside the household is pulled in
+  await deny(create(admin, { members: { ...household, mallory: entry('M') }, memberIds: ['alice', 'bob', 'mallory'] }));
+  // memberIds must match members
+  await deny(create(admin, { members: household, memberIds: ['alice'] }));
+});
+
+test('list invites: members make them, anyone with the code reads them', async () => {
+  const { id, code } = await makeList();
+  // Read before signing in: who invites to what. A family invite stays private.
+  assert.equal((await getDoc(doc(signedOut.db, 'invites', code))).data().listId, id);
+  const { code: familyCode } = await makeFamily();
+  await deny(getDoc(doc(signedOut.db, 'invites', familyCode)));
+  await deny(getDocs(collection(signedOut.db, 'invites')));
+
+  const invite = (who, fields = {}) => {
+    const next = newCode();
+    return runTransaction(who.db, async (tx) => {
+      tx.set(doc(who.db, 'invites', next), {
+        listId: id, expiresAt: inMinutes(60 * 24 * 7), listName: 'Cohen family', inviterName: 'Bob', counts: {}, ...fields,
+      });
+      tx.update(list(who, id), { inviteCode: next, inviteCodeExpiresAt: inMinutes(60 * 24 * 7) });
+    });
+  };
+  await allow(invite(member));
+  await deny(invite(stranger));
+  await deny(invite(member, { expiresAt: inMinutes(60 * 24 * 9) }));
+  await deny(invite(member, { familyId: 'x' }));
+  await allow(deleteDoc(doc(member.db, 'invites', code)));
+  const { code: other } = await makeList();
+  await deny(deleteDoc(doc(stranger.db, 'invites', other)));
+});
+
+test('join list: with a live invite of that list, only yourself', async () => {
+  const { id, code } = await makeList();
+  const { code: otherListCode } = await makeList();
+  await deny(joinList(owner, id));
+  await deny(joinList(owner, id, otherListCode));
+  const { code: familyCode } = await makeFamily();
+  await deny(joinList(owner, id, familyCode));
+  // Bringing someone else along
+  await deny(updateDoc(list(owner, id), {
+    'members.carol': entry('C', { inviteCode: code }), 'members.mallory': entry('M'),
+    memberIds: ['alice', 'bob', 'carol', 'mallory'],
+  }));
+  await deny(updateDoc(list(owner, id), { 'members.carol': entry('C', { inviteCode: code }), memberIds: ['alice', 'bob', 'carol'], name: 'Mine' }));
+  await allow(joinList(owner, id, code));
+  await allow(getDoc(list(owner, id)));
+
+  const expired = await makeList({ expiresAt: inMinutes(-1) });
+  await deny(joinList(owner, expired.id, expired.code));
+});
+
+test('list member: own reminders and leaving, nothing else', async () => {
+  const { id } = await makeList({ members: { carol: entry('Carol') } });
+  const L = (who) => list(who, id);
+  await allow(updateDoc(L(member), { 'members.bob.reminders': 'day', updatedAt: serverTimestamp() }));
+  await deny(updateDoc(L(member), { 'members.carol.reminders': 'none' }));
+  await deny(updateDoc(L(member), { name: 'Bob\'s' }));
+  await deny(updateDoc(L(member), { adminId: 'bob' }));
+  await deny(updateDoc(L(member), { 'members.carol': deleteField(), memberIds: ['alice', 'bob'] }));
+  await deny(updateDoc(L(stranger), { 'members.mallory.reminders': 'all' }));
+  await allow(updateDoc(L(member), { 'members.bob': deleteField(), memberIds: ['alice', 'carol'] }));
+  await deny(getDoc(L(member)));
+});
+
+test('list admin: renames, removes people, hands over when leaving, deletes', async () => {
+  const { id } = await makeList({ members: { carol: entry('Carol') } });
+  const L = (who) => list(who, id);
+  await allow(updateDoc(L(admin), { name: 'Cohens', color: 'rose' }));
+  await deny(updateDoc(L(admin), { name: 'x'.repeat(61) }));
+  await deny(updateDoc(L(admin), { 'members.mallory': entry('M'), memberIds: ['alice', 'bob', 'carol', 'mallory'] }));
+  await deny(updateDoc(L(admin), { 'members.bob.reminders': 'none' }));
+  await allow(updateDoc(L(admin), { 'members.carol': deleteField(), memberIds: ['alice', 'bob'] }));
+  // Leaving: the list goes to someone still in it
+  await deny(updateDoc(L(admin), { 'members.alice': deleteField(), memberIds: ['bob'] }));
+  await allow(updateDoc(L(admin), { 'members.alice': deleteField(), memberIds: ['bob'], adminId: 'bob' }));
+  await deny(deleteDoc(L(admin)));
+  await allow(deleteDoc(L(member)));
+});
+
+test('occasions in a list: every member reads and edits, nobody takes them over', async () => {
+  const { id: listId } = await makeList({ members: { carol: entry('Carol') } });
+  const id = await makeItem('occasions', { userId: 'carol', listId, createdBy: 'carol', name: 'Dana' });
+  const item = (who) => doc(who.db, 'occasions', id);
+  const inList = (who) => getDocs(query(collection(who.db, 'occasions'), where('listId', '==', listId)));
+  await allow(getDoc(item(member)));
+  assert.ok((await inList(member)).docs.some((d) => d.id === id));
+  await allow(updateDoc(item(member), { name: 'Dana Cohen' }));
+  for (const who of [stranger, signedOut]) {
+    await deny(getDoc(item(who)));
+    await deny(inList(who));
+    await deny(updateDoc(item(who), { name: 'x' }));
+  }
+  await deny(updateDoc(item(member), { userId: 'bob' }));
+  await deny(updateDoc(item(member), { createdBy: 'bob' }));
+  await deny(updateDoc(item(member), { listId: deleteField() }));
+  const { id: bobsList } = await makeList();
+  await deny(updateDoc(item(member), { listId: bobsList }));
+  const { id: familyId } = await makeFamily();
+  await deny(updateDoc(item(member), { familyId }));
+  // Deleting: whoever added it, or the list's admin
+  await deny(deleteDoc(item(member)));
+  await allow(deleteDoc(item(admin)));
+});
+
+test('occasions in a list: added by members, moved in and out by their owner', async () => {
+  const { id: listId } = await makeList({ members: { carol: entry('Carol') } });
+  const { id: familyId } = await makeFamily();
+  const create = (who, data) => setDoc(doc(collection(who.db, 'occasions')), data);
+  await allow(create(member, { userId: 'bob', listId, createdBy: 'bob' }));
+  await deny(create(stranger, { userId: 'mallory', listId }));
+  await deny(create(owner, { userId: 'carol', listId, familyId, createdBy: 'carol' }));
+
+  // Carol's own, then shared with her household, moves into the list and back
+  const id = await makeItem('occasions', { userId: 'carol', familyId, createdBy: 'carol' });
+  const item = (who) => doc(who.db, 'occasions', id);
+  await deny(updateDoc(item(owner), { listId }));                       // still in the family
+  await allow(updateDoc(item(owner), { listId, familyId: deleteField() }));
+  await allow(getDoc(item(member)));
+  await allow(updateDoc(item(owner), { listId: deleteField(), familyId }));
+  await deny(getDoc(item(stranger)));
+  // Only into a list one is in, and only one's own
+  const strangersList = await makeList({ adminId: 'mallory', members: { mallory: entry('M') } });
+  await deny(updateDoc(item(owner), { listId: strangersList.id, familyId: deleteField() }));
+  const bobs = await makeItem('occasions', { userId: 'bob' });
+  await deny(updateDoc(doc(owner.db, 'occasions', bobs), { listId }));
+});
+
+test('the last one out deletes the list and everything in it', async () => {
+  const id = uniqueId('list');
+  await setDoc(doc(root.db, 'occasionLists', id), {
+    name: 'Solo', color: 'blue', adminId: 'carol', members: { carol: entry('Carol') }, memberIds: ['carol'],
+    createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+  });
+  // Left behind by someone who has since left
+  await makeItem('occasions', { userId: 'eve', listId: id, createdBy: 'eve' });
+  await makeItem('occasions', { userId: 'carol', listId: id, createdBy: 'carol' });
+  const occasions = await getDocs(query(collection(owner.db, 'occasions'), where('listId', '==', id)));
+  assert.equal(occasions.size, 2);
+  const batch = writeBatch(owner.db);
+  occasions.docs.forEach((d) => batch.delete(d.ref));
+  await allow(batch.commit());
+  await allow(deleteDoc(list(owner, id)));
+});

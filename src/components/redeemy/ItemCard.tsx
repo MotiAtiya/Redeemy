@@ -23,16 +23,18 @@ interface Props {
   amountNote?: string;
   /** Redeemed, cancelled, expired: quieter, but still readable. */
   isPast?: boolean;
+  /** Where the item is kept, e.g. a shared list: a coloured dot and its name. */
+  tag?: { label: string; color: string } | null;
   onPress: () => void;
 }
 
 /** One card layout for all five features: photo or icon, two lines and a badge, amount. */
-export function ItemCard({ item, icon, photoUrl, title, subtitle, badge, amount, amountNote, isPast = false, onPress }: Props) {
+export function ItemCard({ item, icon, photoUrl, title, subtitle, badge, amount, amountNote, isPast = false, tag, onPress }: Props) {
   const colors = useAppTheme();
   const mainColor = isPast ? colors.textSecondary : colors.textPrimary;
   const spokenAmount = amount && [amount, amountNote].filter(Boolean).join(' ');
   return (
-    <BaseCard onPress={onPress} accessibilityLabel={[title, subtitle, spokenAmount, badge?.text].filter(Boolean).join(', ')}>
+    <BaseCard onPress={onPress} accessibilityLabel={[title, subtitle, spokenAmount, badge?.text, tag?.label].filter(Boolean).join(', ')}>
       <MemberAvatarOverlay item={item}>
         {photoUrl ? (
           <Image
@@ -53,6 +55,12 @@ export function ItemCard({ item, icon, photoUrl, title, subtitle, badge, amount,
         <Text style={[styles.title, { color: mainColor }]} numberOfLines={2}>{title}</Text>
         {!!subtitle && <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>{subtitle}</Text>}
         {badge && <StatusBadge {...badge} />}
+        {tag && (
+          <View style={styles.tag}>
+            <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
+            <Text style={[styles.tagText, { color: colors.textSecondary }]} numberOfLines={1}>{tag.label}</Text>
+          </View>
+        )}
       </View>
 
       {!!amount && (
@@ -71,6 +79,9 @@ const styles = StyleSheet.create({
   content: { flex: 1, gap: 4, alignItems: 'flex-start' },
   title: { fontSize: 16, fontWeight: '700', ...textStart },
   subtitle: { fontSize: 13 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tagDot: { width: 8, height: 8, borderRadius: 4 },
+  tagText: { fontSize: 12, fontWeight: '600' },
   end: { alignItems: 'flex-end', flexShrink: 0 },
   amount: { fontSize: 18, fontWeight: '700' },
   cents: { fontSize: 13, fontWeight: '600' },

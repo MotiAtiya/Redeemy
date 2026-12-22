@@ -7,6 +7,7 @@ import {
   type Subscription,
 } from '@/types/subscriptionTypes';
 import type { Occasion } from '@/types/occasionTypes';
+import type { ListReminderLevel } from '@/types/occasionListTypes';
 import type { Document } from '@/types/documentTypes';
 import { documentTypeInfo } from '@/constants/documentTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
@@ -32,6 +33,11 @@ export interface ReminderItems {
   subscriptions: Subscription[];
   occasions: Occasion[];
   documents: Document[];
+  /**
+   * For occasions in shared lists, by list id: which reminders this user chose
+   * there. 'day' = only on the day itself, 'none' = none. Missing = all.
+   */
+  occasionListLevels?: Record<string, ListReminderLevel>;
 }
 
 export interface ReminderSettings {
@@ -220,6 +226,11 @@ export function computeReminders(
 
   for (const o of saved(items.occasions)) {
     if (!normalizeTimestamp(o.eventDate)) continue;
+    const level = o.listId ? items.occasionListLevels?.[o.listId] ?? 'all' : 'all';
+    if (level === 'none') continue;
+    // "Only on the day": no early reminder, and the day itself even if that alert is off
+    const earlyDays = level === 'day' ? 0 : settings.occasionEarlyReminderDays;
+    const onDay = level === 'day' || settings.occasionOnDayAlert;
     const name = o.nameNote ? `${o.name} (${o.nameNote})` : o.name;
     const title = t(`occasions.notification.${o.type}`, { name, label: o.customLabel ?? '' });
     const url = `/occasion/${o.id}`;
@@ -228,14 +239,14 @@ export function computeReminders(
     for (const date of getNextOccasionDates(o, OCCURRENCES_AHEAD)) {
       // The full date: a Hebrew date can fall twice in one Gregorian year
       const when = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-      const early = leadDays(date, settings.occasionEarlyReminderDays, o);
+      const early = leadDays(date, earlyDays, o);
       if (early > 1 || (early === 1 && !startsOnEve)) {
         add(`occasion:${o.id}:soon:${when}`, at(date, early), title, t('reminders.occasion.soonBody', { count: early }), url);
       }
-      if (startsOnEve && (early > 0 || settings.occasionOnDayAlert)) {
+      if (startsOnEve && (early > 0 || onDay)) {
         add(`occasion:${o.id}:eve:${when}`, at(date, 1), title, t('reminders.occasion.eveBody'), url);
       }
-      if (settings.occasionOnDayAlert) {
+      if (onDay) {
         add(`occasion:${o.id}:today:${when}`, at(date), title, t('reminders.occasion.todayBody'), url);
       }
     }

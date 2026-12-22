@@ -24,7 +24,8 @@ export function RowSeparator() {
 }
 
 interface RowProps {
-  icon?: IconName;
+  /** An icon name, or something of its own (a coloured dot). */
+  icon?: IconName | ReactNode;
   label: string;
   /** Second line under the label. */
   subtitle?: string;
@@ -49,7 +50,9 @@ export function SettingsRow({ icon, label, subtitle, value, external = false, on
       accessibilityRole="button"
       accessibilityLabel={[label, subtitle, value].filter(Boolean).join(', ')}
     >
-      {icon && <Ionicons name={icon} size={20} color={disabled ? colors.disabledText : colors.textSecondary} />}
+      {typeof icon === 'string'
+        ? <Ionicons name={icon as IconName} size={20} color={disabled ? colors.disabledText : colors.textSecondary} />
+        : icon}
       <View style={styles.fill}>
         <Text style={[styles.label, { color: disabled ? colors.disabledText : colors.textPrimary }]}>{label}</Text>
         {!!subtitle && <Text style={[styles.subtitle, { color: faint }]}>{subtitle}</Text>}

@@ -7,7 +7,6 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
-  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/redeemy/Avatar';
@@ -15,14 +14,6 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useFamilyStore } from '@/stores/familyStore';
 
-// expo-clipboard uses a native module not available in Expo Go — guard it.
-let clipboardModule: { setStringAsync: (text: string) => Promise<void> } | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  clipboardModule = require('expo-clipboard');
-} catch {
-  clipboardModule = null;
-}
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
@@ -37,6 +28,7 @@ import { unshareItemsFromFamily } from '@/lib/familyItems';
 import { formatInviteCode, inviteTimeLeft } from '@/lib/inviteCode';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
+import { copyText, shareMessage } from '@/lib/shareText';
 import { FamilyRole, type FamilyMember } from '@/types/familyTypes';
 import { BottomSheet } from '@/components/redeemy/BottomSheet';
 import { FormField } from '@/components/redeemy/FormField';
@@ -50,15 +42,6 @@ const SITE_URL = 'https://redeemy.vercel.app';
 
 /** Often enough for a countdown in minutes. */
 const COUNTDOWN_TICK_MS = 10_000;
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await clipboardModule!.setStringAsync(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -186,13 +169,9 @@ export default function FamilyManageScreen() {
   async function handleSendInvite() {
     if (!family) return;
     const message = t('family.manageScreen.inviteMessage', { url: SITE_URL, code: formatInviteCode(family.inviteCode) });
-    try {
-      await Share.share({ message });
-    } catch (err) {
-      if ((err as Error)?.name === 'AbortError') return; // closed the share sheet
-      if (await copyText(message)) showToast(t('toasts.inviteMessageCopied'));
-      else showToast(formatInviteCode(family.inviteCode), 'info');
-    }
+    const result = await shareMessage(message);
+    if (result === 'copied') showToast(t('toasts.inviteMessageCopied'));
+    else if (result === 'failed') showToast(formatInviteCode(family.inviteCode), 'info');
   }
 
   async function handleRegenerate() {

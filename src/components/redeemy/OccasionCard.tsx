@@ -9,10 +9,12 @@ import { ItemCard } from './ItemCard';
 
 interface Props {
   occasion: Occasion;
+  /** The shared list it is in, when the screen shows occasions from several places. */
+  listTag?: { label: string; color: string } | null;
   onPress: () => void;
 }
 
-export function OccasionCard({ occasion, onPress }: Props) {
+export function OccasionCard({ occasion, listTag, onPress }: Props) {
   const { t } = useTranslation();
   const days = useMemo(() => daysUntilOccasion(occasion), [occasion]);
   const years = useMemo(() => getOccasionYears(occasion), [occasion]);
@@ -27,6 +29,7 @@ export function OccasionCard({ occasion, onPress }: Props) {
         text: days === 0 ? t('occasions.today') : t('occasions.daysUntil', { count: days }),
         tone: occasionTone(days),
       }}
+      tag={listTag}
       onPress={onPress}
     />
   );

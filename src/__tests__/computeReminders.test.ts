@@ -150,6 +150,26 @@ describe('occasions', () => {
     expect(r[0].body).not.toBe(r[1].body);
     expect(r[0].title).toContain('Dana (work)');
   });
+
+  describe('in a shared list, by the level each member chose', () => {
+    const o = { id: 'o', userId: 'cousin', listId: 'L', type: 'birthday', name: 'Dana', eventDate: new Date(1990, 7, 1), useHebrewDate: false, afterSunset: false } as Occasion;
+    const firstTwo = (levels?: Record<string, 'all' | 'day' | 'none'>, settings: Partial<ReminderSettings> = {}) =>
+      summary(run({ occasions: [o], occasionListLevels: levels }, { occasionEarlyReminderDays: 7, ...settings })).slice(0, 2).map(([key]) => key);
+
+    it('reminds as usual when nothing was chosen', () => {
+      expect(firstTwo()).toEqual(['occasion:o:soon:2026-8-1', 'occasion:o:today:2026-8-1']);
+      expect(firstTwo({ L: 'all' })).toEqual(['occasion:o:soon:2026-8-1', 'occasion:o:today:2026-8-1']);
+    });
+    it('only on the day itself, even when that alert is off', () => {
+      expect(firstTwo({ L: 'day' }, { occasionOnDayAlert: false })).toEqual(['occasion:o:today:2026-8-1', 'occasion:o:today:2027-8-1']);
+    });
+    it('not at all', () => {
+      expect(run({ occasions: [o], occasionListLevels: { L: 'none' } })).toEqual([]);
+    });
+    it('leaves one\'s own occasions alone', () => {
+      expect(run({ occasions: [{ ...o, listId: undefined }], occasionListLevels: { L: 'none' } })).not.toEqual([]);
+    });
+  });
 });
 
 it('has every plural form each language needs', () => {

@@ -8,6 +8,11 @@ export interface Occasion {
   id: string;
   userId: string;
   familyId?: string;
+  /**
+   * The shared list the occasion is in (occasionLists/{listId}). An occasion is
+   * in a list or in a family, never both. Everyone in the list sees it.
+   */
+  listId?: string;
   createdBy?: string;
   createdByName?: string;
   type: OccasionType;

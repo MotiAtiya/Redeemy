@@ -8,7 +8,8 @@ import { deleteAllUserDocuments } from './firestoreDocuments';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
-import { useOccasionsStore } from '@/stores/occasionsStore';
+import { OWN_SOURCE, useOccasionsStore } from '@/stores/occasionsStore';
+import { useOccasionListsStore } from '@/stores/occasionListsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useFamilyStore } from '@/stores/familyStore';
@@ -42,8 +43,9 @@ export function removeUserItemsFromStores(userId: string): void {
   setWarranties(warranties.filter(isOthers));
   const { subscriptions, setSubscriptions } = useSubscriptionsStore.getState();
   setSubscriptions(subscriptions.filter(isOthers));
-  const { occasions, setOccasions } = useOccasionsStore.getState();
-  setOccasions(occasions.filter(isOthers));
+  // Occasions in shared lists belong to the list and stay
+  const { sources, setOccasions } = useOccasionsStore.getState();
+  setOccasions((sources[OWN_SOURCE] ?? []).filter(isOthers));
   const { documents, setDocuments } = useDocumentsStore.getState();
   setDocuments(documents.filter(isOthers));
 }
@@ -62,7 +64,8 @@ export function clearAllLocalStores(): void {
 
   useWarrantiesStore.getState().setWarranties([]);
   useSubscriptionsStore.getState().setSubscriptions([]);
-  useOccasionsStore.getState().setOccasions([]);
+  useOccasionsStore.getState().clear();
+  useOccasionListsStore.getState().clear();
   useDocumentsStore.getState().setDocuments([]);
 
   useUIStore.getState().setActiveTab('credits');

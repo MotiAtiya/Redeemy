@@ -19,7 +19,7 @@ import { PrimaryButton } from './PrimaryButton';
 interface Props {
   feature: Feature;
   kind: ItemKind;
-  item: { userId: string; createdAt: unknown; familyId?: string | null; createdBy?: string; createdByName?: string };
+  item: { userId: string; createdAt: unknown; familyId?: string | null; listId?: string; createdBy?: string; createdByName?: string };
   images?: DocumentImage[];
   /** What the photos are of, shown with them full screen. */
   photoCaption?: PhotoCaption;

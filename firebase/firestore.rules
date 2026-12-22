@@ -26,6 +26,23 @@ service cloud.firestore {
         get(familyPath(familyId)).data.adminId == request.auth.uid;
     }
 
+    function listPath(listId) {
+      return /databases/$(database)/documents/occasionLists/$(listId);
+    }
+
+    // Helper: check if user is a member of a shared occasion list
+    function isListMember(listId) {
+      return listId != null &&
+        exists(listPath(listId)) &&
+        request.auth.uid in get(listPath(listId)).data.memberIds;
+    }
+
+    function isListAdmin(listId) {
+      return listId != null &&
+        exists(listPath(listId)) &&
+        get(listPath(listId)).data.adminId == request.auth.uid;
+    }
+
     // -----------------------------------------------------------------------
     // Items — the same rules for all five feature collections
     // -----------------------------------------------------------------------
@@ -55,14 +72,18 @@ service cloud.firestore {
         (newFamilyId() == null || isFamilyMember(newFamilyId()));
     }
 
-    function canUpdateItem() {
-      return signedIn() &&
-        // Nobody can take over an item, not even a family member who edits it
-        request.resource.data.userId == resource.data.userId &&
+    // Nobody can take over an item, not even a family member who edits it
+    function keepsOwner() {
+      return request.resource.data.userId == resource.data.userId &&
         (
           request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null) ||
           request.resource.data.get('createdBy', resource.data.userId) == resource.data.userId
-        ) &&
+        );
+    }
+
+    function canUpdateItem() {
+      return signedIn() &&
+        keepsOwner() &&
         (
           // Owner: edit, share with a family they are in, or stop sharing
           (
@@ -114,11 +135,46 @@ service cloud.firestore {
       allow delete: if canDeleteItem();
     }
 
+    // An occasion may also be in a shared list (occasionLists), instead of a
+    // family. Everyone in the list reads and edits it; its owner and the list's
+    // admin delete it. Only its owner moves it into or out of a list.
+    function oldListId() {
+      return resource.data.get('listId', null);
+    }
+
+    function newListId() {
+      return request.resource.data.get('listId', null);
+    }
+
+    function inOnePlace() {
+      return newListId() == null || newFamilyId() == null;
+    }
+
     match /occasions/{occasionId} {
-      allow read: if canReadItem();
-      allow create: if canCreateItem();
-      allow update: if canUpdateItem();
-      allow delete: if canDeleteItem();
+      // Plain field access, as in canReadItem: the list query is matched against it
+      allow read: if canReadItem() || isListMember(resource.data.listId);
+      allow create: if canCreateItem() && inOnePlace() &&
+        (newListId() == null || isListMember(newListId()));
+      allow update: if signedIn() && inOnePlace() && (
+        // Edits as for every item, the list stays as it is
+        (canUpdateItem() && newListId() == oldListId()) ||
+        // The owner moves it into a list they are in, or out of one
+        (
+          request.auth.uid == resource.data.userId &&
+          keepsOwner() &&
+          (newListId() == null || isListMember(newListId())) &&
+          (newFamilyId() == null || newFamilyId() == oldFamilyId() || isFamilyMember(newFamilyId()))
+        ) ||
+        // A list member edits it without moving it
+        (
+          keepsOwner() &&
+          oldListId() != null &&
+          newListId() == oldListId() &&
+          newFamilyId() == null &&
+          isListMember(oldListId())
+        )
+      );
+      allow delete: if canDeleteItem() || (signedIn() && isListAdmin(oldListId()));
     }
 
     match /documents/{documentId} {
@@ -242,21 +298,131 @@ service cloud.firestore {
     // Invites — the document id IS the code. Reading one requires knowing it;
     // the collection can never be listed.
     match /invites/{code} {
-      allow get: if signedIn();
+      // A list invite is also opened before signing in, to show who invites to what
+      allow get: if signedIn() || resource.data.get('listId', null) != null;
       allow list: if false;
 
       // getAfter: the first invite is written together with the new family
+      function isFamilyInvite() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['familyId', 'expiresAt']) &&
+          d.familyId is string &&
+          d.expiresAt is timestamp &&
+          d.expiresAt < request.time + duration.value(1, 'd') &&
+          getAfter(familyPath(d.familyId)).data.adminId == request.auth.uid;
+      }
+
+      // Any member of a list may invite to it, for up to a week
+      function isListInvite() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['listId', 'expiresAt', 'listName', 'inviterName', 'counts']) &&
+          d.listId is string &&
+          d.expiresAt is timestamp &&
+          d.expiresAt < request.time + duration.value(8, 'd') &&
+          d.listName is string && d.listName.size() <= 60 &&
+          d.inviterName is string && d.inviterName.size() <= 80 &&
+          d.counts is map &&
+          request.auth.uid in getAfter(listPath(d.listId)).data.memberIds;
+      }
+
       allow create: if signedIn() &&
         code.matches('^[A-HJ-NP-Z2-9]{10}$') &&
-        request.resource.data.keys().hasOnly(['familyId', 'expiresAt']) &&
-        request.resource.data.familyId is string &&
-        request.resource.data.expiresAt is timestamp &&
-        request.resource.data.expiresAt < request.time + duration.value(1, 'd') &&
-        getAfter(familyPath(request.resource.data.familyId)).data.adminId == request.auth.uid;
+        (isFamilyInvite() || isListInvite());
 
       allow update: if false;
 
-      allow delete: if signedIn() && isFamilyAdmin(resource.data.familyId);
+      allow delete: if signedIn() && (
+        isFamilyAdmin(resource.data.get('familyId', null)) ||
+        isListMember(resource.data.get('listId', null))
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // Shared occasion lists
+    // -----------------------------------------------------------------------
+
+    match /occasionLists/{listId} {
+      function data() {
+        return request.resource.data;
+      }
+
+      // memberIds mirrors the keys of members, for the "lists I am in" query
+      function isConsistent() {
+        return data().memberIds is list &&
+          data().memberIds.size() <= 50 &&
+          data().memberIds.size() == data().members.size() &&
+          data().memberIds.toSet() == data().members.keys().toSet() &&
+          data().adminId in data().members &&
+          data().name is string && data().name.size() > 0 && data().name.size() <= 60 &&
+          data().color is string && data().color.size() <= 20;
+      }
+
+      function membersChange() {
+        return data().members.diff(resource.data.members);
+      }
+
+      function changedFields() {
+        return data().diff(resource.data).affectedKeys();
+      }
+
+      function hasValidInvite() {
+        let code = data().members[request.auth.uid].inviteCode;
+        let invite = get(/databases/$(database)/documents/invites/$(code)).data;
+        return invite.get('listId', null) == listId && invite.expiresAt > request.time;
+      }
+
+      // The creator may bring the people of their own household along
+      function isOwnHousehold() {
+        let familyId = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('familyId', null);
+        return familyId != null &&
+          get(familyPath(familyId)).data.members.keys().hasAll(data().memberIds);
+      }
+
+      allow get: if signedIn() && (
+        resource == null ||
+        request.auth.uid in resource.data.memberIds
+      );
+
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn() &&
+        data().keys().hasOnly(['name', 'color', 'adminId', 'members', 'memberIds', 'createdAt', 'updatedAt']) &&
+        data().adminId == request.auth.uid &&
+        isConsistent() &&
+        (data().memberIds.hasOnly([request.auth.uid]) || isOwnHousehold());
+
+      allow update: if signedIn() && isConsistent() && (
+        // Admin: rename, recolour, hand over, remove members, change their own entry
+        (
+          resource.data.adminId == request.auth.uid &&
+          changedFields().hasOnly([
+            'name', 'color', 'adminId', 'members', 'memberIds',
+            'inviteCode', 'inviteCodeExpiresAt', 'updatedAt'
+          ]) &&
+          membersChange().addedKeys().size() == 0 &&
+          membersChange().changedKeys().hasOnly([request.auth.uid])
+        ) ||
+
+        // Member: their own entry (reminders, leaving) and the invite
+        (
+          resource.data.adminId != request.auth.uid &&
+          request.auth.uid in resource.data.members &&
+          changedFields().hasOnly(['members', 'memberIds', 'inviteCode', 'inviteCodeExpiresAt', 'updatedAt']) &&
+          membersChange().affectedKeys().hasOnly([request.auth.uid]) &&
+          membersChange().addedKeys().size() == 0
+        ) ||
+
+        // Not a member: join with a live invite of this list
+        (
+          !(request.auth.uid in resource.data.members) &&
+          changedFields().hasOnly(['members', 'memberIds', 'updatedAt']) &&
+          membersChange().affectedKeys().hasOnly([request.auth.uid]) &&
+          request.auth.uid in data().members &&
+          hasValidInvite()
+        )
+      );
+
+      allow delete: if signedIn() && resource.data.adminId == request.auth.uid;
     }
   }
 }

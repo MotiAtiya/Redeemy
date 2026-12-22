@@ -80,12 +80,13 @@ async function saveNew<T extends Item>({ details, photos, files, store, create, 
   const { currentUser } = useAuthStore.getState();
   if (!currentUser) throw new Error('Not signed in');
   const { familyId } = useSettingsStore.getState();
+  // An occasion in a shared list is shared there, and not with the family
+  const listId = (details as { listId?: string }).listId;
+  const creator = { createdBy: currentUser.uid, createdByName: currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member' };
   const data = {
     userId: currentUser.uid,
     ...details,
-    ...(familyId
-      ? { familyId, createdBy: currentUser.uid, createdByName: currentUser.displayName ?? currentUser.email?.split('@')[0] ?? 'Member' }
-      : {}),
+    ...(listId ? creator : familyId ? { familyId, ...creator } : {}),
   } as unknown as Omit<T, 'id' | 'createdAt' | 'updatedAt'>;
 
   const tempId = `temp-${Date.now()}`;

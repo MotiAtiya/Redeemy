@@ -1,8 +1,10 @@
+import { TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
+import { ListDot } from '@/components/redeemy/ListColorPicker';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { OCCASION_TYPE_ICONS } from '@/constants/occasionTypeIcons';
@@ -19,6 +21,7 @@ import {
 } from '@/lib/hebrewDate';
 import { getOccasionTitle } from '@/lib/occasionTitle';
 import { occasionTone } from '@/lib/urgency';
+import { useOccasionList } from '@/stores/occasionListsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
@@ -28,6 +31,7 @@ export default function OccasionDetailScreen() {
   const { t } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
   const occasion = useOccasionsStore((s) => s.occasions.find((o) => o.id === id));
+  const list = useOccasionList(occasion?.listId);
 
   if (!occasion) return <MissingItem feature="occasions" message={t('occasion.notFound')} />;
 
@@ -43,7 +47,10 @@ export default function OccasionDetailScreen() {
       item={occasion}
       onEdit={() => router.push(`/add-occasion?occasionId=${occasion.id}`)}
       deletion={{
-        message: t('occasion.delete.message', { name: title }),
+        // In a shared list it goes for everyone
+        message: list
+          ? t('occasion.delete.listMessage', { name: title, list: list.name })
+          : t('occasion.delete.message', { name: title }),
         removeFromStore: () => useOccasionsStore.getState().removeOccasion(occasion.id),
         deleteFromServer: () => deleteOccasion(occasion.id),
       }}
@@ -76,6 +83,20 @@ export default function OccasionDetailScreen() {
             label={t('occasion.detail.leapYear')}
             value={t(`occasions.adar.${occasion.adarCustom ?? 'both'}`)}
           />
+        )}
+        {list && (
+          <TouchableOpacity
+            onPress={() => router.push(`/occasion-lists/${list.id}`)}
+            accessibilityRole="link"
+            accessibilityLabel={`${t('occasion.detail.list')}: ${list.name}`}
+          >
+            <DetailRow
+              icon="people-outline"
+              label={t('occasion.detail.list')}
+              value={list.name}
+              action={<ListDot color={list.color} size={12} />}
+            />
+          </TouchableOpacity>
         )}
         {!!occasion.notes && <NotesRow label={t('occasion.detail.notes')} notes={occasion.notes} />}
       </DetailCard>

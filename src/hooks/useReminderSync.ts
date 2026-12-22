@@ -9,6 +9,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
+import { useOccasionListsStore } from '@/stores/occasionListsStore';
+import { reminderLevelOf } from '@/lib/occasionLists';
 import { CURRENCY_SYMBOLS, useSettingsStore, type CurrencyCode } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { useSyncStore } from '@/stores/syncStore';
@@ -22,6 +24,7 @@ function syncNow(): void {
   if (authStatus !== AuthStatus.AUTHENTICATED || !currentUser) return;
   // Before the server confirmed every list, a missing item may just not have arrived.
   if (!Object.values(useSyncStore.getState().confirmed).every(Boolean)) return;
+  if (!useOccasionListsStore.getState().loaded) return;
 
   const settings = useSettingsStore.getState();
   void deliverReminders(
@@ -32,6 +35,9 @@ function syncNow(): void {
         subscriptions: useSubscriptionsStore.getState().subscriptions,
         occasions: useOccasionsStore.getState().occasions,
         documents: useDocumentsStore.getState().documents,
+        occasionListLevels: Object.fromEntries(
+          useOccasionListsStore.getState().lists.map((list) => [list.id, reminderLevelOf(list.members, currentUser.uid)]),
+        ),
       },
       settings,
       {
@@ -72,6 +78,7 @@ export function useReminderSync(): void {
       useSubscriptionsStore.subscribe(schedule),
       useOccasionsStore.subscribe(schedule),
       useDocumentsStore.subscribe(schedule),
+      useOccasionListsStore.subscribe(schedule),
       useSettingsStore.subscribe(schedule),
       useSyncStore.subscribe(schedule),
     ];

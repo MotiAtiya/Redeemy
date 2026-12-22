@@ -13,6 +13,7 @@ import { useCreditsListener } from '@/hooks/useCreditsListener';
 import { useDocumentsListener } from '@/hooks/useDocumentsListener';
 import { useSubscriptionsListener } from '@/hooks/useSubscriptionsListener';
 import { useOccasionsListener } from '@/hooks/useOccasionsListener';
+import { useOccasionListsListener } from '@/hooks/useOccasionListsListener';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { usePushSync } from '@/hooks/usePush';
 import { useNotificationNavigation } from '@/hooks/useNotificationNavigation';
@@ -23,6 +24,7 @@ import { OfflineToast } from '@/components/redeemy/OfflineToast';
 import { Toast } from '@/components/redeemy/Toast';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useUIStore } from '@/stores/uiStore';
 import { AuthStatus } from '@/types/userTypes';
 import { configureGoogleSignIn } from '@/lib/auth';
 import { logEvent } from '@/lib/eventLog';
@@ -45,6 +47,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useDocumentsListener(currentUser?.uid ?? null, familyId ?? null);
   useSubscriptionsListener(currentUser?.uid ?? null, familyId ?? null);
   useOccasionsListener(currentUser?.uid ?? null, familyId ?? null);
+  useOccasionListsListener(currentUser?.uid ?? null);
   useReminderSync();
   usePushSync();
   useFamilyMigration();
@@ -76,11 +79,18 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (authStatus === AuthStatus.LOADING) return;
     if (authStatus === AuthStatus.AUTHENTICATED) wasSignedIn.current = true;
     const inAuthGroup = segments[0] === 'auth';
-    if (authStatus === AuthStatus.UNAUTHENTICATED && !inAuthGroup) {
+    // A list invite shows who invites and to what before signing in
+    const onInvite = segments[0] === 'invite';
+    if (authStatus === AuthStatus.UNAUTHENTICATED && !inAuthGroup && !onInvite) {
       if (!wasSignedIn.current && pathname !== '/' && pathname !== '/onboarding') linkedPath.current = pathname;
       router.replace('/auth/sign-in');
     } else if (authStatus === AuthStatus.AUTHENTICATED && inAuthGroup) {
-      if (!hasOnboarded) {
+      const invite = useUIStore.getState().pendingInvite;
+      if (invite) {
+        // Straight back to the invite: joining comes before the tour
+        useUIStore.getState().setPendingInvite(null);
+        router.replace(`/invite/${invite}`);
+      } else if (!hasOnboarded) {
         router.replace('/onboarding');
       } else {
         router.replace((linkedPath.current ?? '/(tabs)') as Href);
@@ -186,6 +196,10 @@ export default function RootLayout() {
         <Stack.Screen name="occasion/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="add-document" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="document/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="occasion-lists/index" options={{ headerShown: false }} />
+        <Stack.Screen name="occasion-lists/create" options={{ headerShown: false }} />
+        <Stack.Screen name="occasion-lists/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="invite/[code]" options={{ headerShown: false }} />
       </Stack>
     </AuthGate>
   );

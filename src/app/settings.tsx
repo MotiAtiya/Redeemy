@@ -21,6 +21,7 @@ import Constants from 'expo-constants';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore, type DateFormat, type CurrencyCode, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useFamilyStore } from '@/stores/familyStore';
+import { useOccasionListsStore } from '@/stores/occasionListsStore';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { openStoreReview } from '@/lib/storeReview';
 import { useRemindersOn } from '@/hooks/usePush';
@@ -131,6 +132,7 @@ export default function SettingsScreen() {
 
   const currentUser = useAuthStore((s) => s.currentUser);
   const family = useFamilyStore((s) => s.family);
+  const occasionListCount = useOccasionListsStore((s) => s.lists.length);
   const themeMode = useSettingsStore((s) => s.themeMode);
   const setThemeMode = useSettingsStore((s) => s.setThemeMode);
   const language = useSettingsStore((s) => s.language);
@@ -272,6 +274,13 @@ export default function SettingsScreen() {
               <SettingsRow icon="link-outline" label={t('family.joinRow')} onPress={() => router.push('/family/join')} />
             </>
           )}
+          <RowSeparator />
+          <SettingsRow
+            icon="list-outline"
+            label={t('occasionLists.settingsRow')}
+            value={occasionListCount > 0 ? String(occasionListCount) : undefined}
+            onPress={() => router.push('/occasion-lists')}
+          />
         </SettingsCard>
 
         <SectionTitle>{t('more.sections.settings')}</SectionTitle>

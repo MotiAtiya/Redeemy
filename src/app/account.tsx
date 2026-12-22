@@ -18,6 +18,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { deleteAllUserData, removeUserItemsFromStores } from '@/lib/userDataCleanup';
 import { cancelAllNotifications } from '@/lib/notifications';
 import { findFamilyId, leaveFamily } from '@/lib/firestoreFamilies';
+import { leaveAllOccasionLists } from '@/lib/firestoreOccasionLists';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { exitScreen } from '@/lib/exitScreen';
 import { textStart } from '@/lib/textStart';
@@ -115,6 +116,9 @@ export default function AccountScreen() {
         Alert.alert(t('common.error'), t('account.deleteAccount.leaveFamilyFailed'));
         return;
       }
+
+      // Shared lists: the occasions others use stay with them; a list left empty goes
+      await leaveAllOccasionLists(uid);
 
       // Step 3: Delete all user data.
       await deleteAllUserData(uid);

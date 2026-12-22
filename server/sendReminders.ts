@@ -93,10 +93,20 @@ async function createDeps(): Promise<PushDeps> {
       (await db.collection(SUBSCRIPTIONS).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as PushSubscriptionDoc),
     loadItems: async (userId) => {
       const familyId = await loadFamilyId(userId);
-      const [credits, warranties, subscriptions, occasions, documents] = await Promise.all(
+      const [credits, warranties, subscriptions, ownOccasions, documents] = await Promise.all(
         ['credits', 'warranties', 'subscriptions', 'occasions', 'documents'].map((name) => load(name, userId, familyId)),
       );
-      return { credits, warranties, subscriptions, occasions, documents } as unknown as ReminderItems;
+      // Shared occasion lists, as in the app: their occasions come from the list, by its member's choice
+      const lists = (await db.collection('occasionLists').where('memberIds', 'array-contains', userId).get()).docs;
+      const listOccasions = await Promise.all(lists.map((list) => db.collection('occasions').where('listId', '==', list.id).get()));
+      const occasions = [
+        ...ownOccasions.filter((o) => !(o as { listId?: string }).listId),
+        ...listOccasions.flatMap((snapshot) => snapshot.docs.map((d) => toItem(d.id, d.data()))),
+      ];
+      const occasionListLevels = Object.fromEntries(
+        lists.map((list) => [list.id, list.data().members?.[userId]?.reminders ?? 'all']),
+      );
+      return { credits, warranties, subscriptions, occasions, documents, occasionListLevels } as unknown as ReminderItems;
     },
     send: async (sub, payload) => {
       if (!isPushEndpoint(sub.endpoint)) throw Object.assign(new Error('Not a push service'), { statusCode: 410 });

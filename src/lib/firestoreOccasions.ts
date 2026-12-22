@@ -11,6 +11,7 @@ import {
   where,
   writeBatch,
   onSnapshot,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -26,6 +27,20 @@ const OCCASIONS_COLLECTION = 'occasions';
 // Real-time listener
 // ---------------------------------------------------------------------------
 
+function toOccasion(d: QueryDocumentSnapshot): Occasion {
+  const data = d.data();
+  return {
+    ...(data as Omit<Occasion, 'id' | 'eventDate' | 'createdAt' | 'updatedAt'>),
+    id: d.id,
+    eventDate: normalizeTimestamp(data.eventDate) ?? new Date(),
+    createdAt: normalizeTimestamp(data.createdAt) ?? new Date(),
+    updatedAt: normalizeTimestamp(data.updatedAt) ?? new Date(),
+  } as Occasion;
+}
+
+/** Occasions in a shared list come from that list's listener, also those the user added. */
+const notInList = (d: QueryDocumentSnapshot) => !d.data().listId;
+
 export function subscribeToOccasions(userId: string, familyId?: string | null): Unsubscribe {
   useSyncStore.getState().setConfirmed('occasions', false);
   return onSnapshot(
@@ -33,16 +48,7 @@ export function subscribeToOccasions(userId: string, familyId?: string | null): 
     // Metadata changes are needed to learn when the server has confirmed a cached list.
     { includeMetadataChanges: true },
     (snapshot) => {
-      const occasions: Occasion[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          ...(data as Omit<Occasion, 'id' | 'eventDate' | 'createdAt' | 'updatedAt'>),
-          id: d.id,
-          eventDate: normalizeTimestamp(data.eventDate) ?? new Date(),
-          createdAt: normalizeTimestamp(data.createdAt) ?? new Date(),
-          updatedAt: normalizeTimestamp(data.updatedAt) ?? new Date(),
-        } as Occasion;
-      });
+      const occasions = snapshot.docs.filter(notInList).map(toOccasion);
       useOccasionsStore.getState().setOccasions(occasions);
       useOccasionsStore.getState().setLoading(false);
       useSyncStore.getState().setFailed('occasions', false);
@@ -52,6 +58,21 @@ export function subscribeToOccasions(userId: string, familyId?: string | null): 
       useSyncStore.getState().setFailed('occasions', true);
       useOccasionsStore.getState().setLoading(false);
     }
+  );
+}
+
+/** The occasions of one shared list. Errors are reported, the list itself stays usable. */
+export function subscribeToListOccasions(listId: string): Unsubscribe {
+  const source = `list:${listId}`;
+  return onSnapshot(
+    query(collection(db, OCCASIONS_COLLECTION), where('listId', '==', listId)),
+    (snapshot) => {
+      useOccasionsStore.getState().setOccasions(snapshot.docs.map(toOccasion), source);
+    },
+    () => {
+      // Usually a list the user just left: its listener ends with the list
+      useOccasionsStore.getState().removeSource(source);
+    },
   );
 }
 
@@ -95,10 +116,11 @@ export async function deleteOccasion(id: string): Promise<void> {
   void logEvent('item_deleted', { itemCategory: 'occasion', itemId: id });
 }
 
+/** The user's own occasions. Those in shared lists belong to the list and stay. */
 export async function deleteAllUserOccasions(userId: string): Promise<void> {
   const q = query(collection(db, OCCASIONS_COLLECTION), where('userId', '==', userId));
   const snapshot = await getDocs(q);
-  await Promise.all(snapshot.docs.map((d) => deleteDoc(d.ref)));
+  await Promise.all(snapshot.docs.filter(notInList).map((d) => deleteDoc(d.ref)));
 }
 
 /**
@@ -112,7 +134,7 @@ export async function migrateOccasionsToFamily(
 ): Promise<void> {
   const q = query(collection(db, OCCASIONS_COLLECTION), where('userId', '==', userId));
   const snapshot = await getDocs(q);
-  const toUpdate = snapshot.docs.filter((d) => {
+  const toUpdate = snapshot.docs.filter(notInList).filter((d) => {
     const data = d.data();
     return data.familyId !== familyId
       || data.createdBy !== userId
@@ -144,11 +166,12 @@ export async function migrateOccasionsFromFamily(
     ? [where('userId', '==', userId), where('familyId', '==', familyId)]
     : [where('userId', '==', userId)];
   const q = query(collection(db, OCCASIONS_COLLECTION), ...constraints);
-  const snapshot = await getDocs(q);
-  if (snapshot.empty) return;
+  // The ones in shared lists keep their creator
+  const docs = (await getDocs(q)).docs.filter(notInList);
+  if (docs.length === 0) return;
 
   const batch = writeBatch(db);
-  snapshot.docs.forEach((d) => {
+  docs.forEach((d) => {
     batch.update(d.ref, {
       familyId: deleteField(),
       createdBy: deleteField(),

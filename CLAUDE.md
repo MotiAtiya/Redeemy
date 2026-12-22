@@ -12,7 +12,7 @@ Redeemy is a Hebrew-first (RTL) iOS/Android app for managing personal financial 
 | Occasions (birthdays, anniversaries, yahrzeit) | אירועים | `(tabs)/occasions.tsx` | `add-occasion.tsx` | `occasion/[id].tsx` |
 | Documents (identity, car, home, money, insurance, health, work — see below) | מסמכים | `(tabs)/vault.tsx` (`vault/DocumentsList`) | `add-document.tsx` | `document/[id].tsx` |
 
-Tabs: Home · Credits · Subscriptions · Occasions · Vault. Additional screens: `history.tsx` (redeemed/expired credits), `settings.tsx` (the gear on the home screen: settings, family, account, vault lock, data), `privacy.tsx` (how the data is protected, export: in the browser a ZIP of every photo and PDF plus the table, `planExportArchive` + `exportArchive.web.ts`; phones save the table only), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx` (3 slides, then `QuickStart`: common documents, Israeli household bills with a provider choice (`QUICK_GROUPS`), popular services), `family/create|join|[id].tsx`, `account.tsx`.
+Tabs: Home · Credits · Subscriptions · Occasions · Vault. Additional screens: `history.tsx` (redeemed/expired credits), `settings.tsx` (the gear on the home screen: settings, family, account, vault lock, data), `privacy.tsx` (how the data is protected, export: in the browser a ZIP of every photo and PDF plus the table, `planExportArchive` + `exportArchive.web.ts`; phones save the table only), `stores.tsx` (derived credit view), `notification-settings.tsx`, `onboarding.tsx` (3 slides, then `QuickStart`: common documents, Israeli household bills with a provider choice (`QUICK_GROUPS`), popular services), `family/create|join|[id].tsx`, `occasion-lists/` + `invite/[code].tsx` (shared occasion lists, below), `account.tsx`.
 
 ### Home screen
 
@@ -117,6 +117,18 @@ The date can be entered in either calendar. A date entered in Hebrew (`HebrewDat
 Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion (`getNextOccasionDate(occasion)` etc.): the Adar rules depend on the type and the original year.
 
 ---
+
+## Shared Occasion Lists (רשימות)
+
+The household family shares everything; a **list** shares only occasions, with anyone (the extended family, friends). A user can be in many lists and in a family at once.
+
+- `occasionLists/{id}`: `name`, `color` (key of `LIST_COLORS`), `adminId`, `members{uid: {displayName, photoURL?, joinedAt, reminders?, inviteCode?}}`, `memberIds` (mirror of the keys, for the `array-contains` query; the rules check they match). Up to 50 members.
+- An occasion in a list has `listId` and never `familyId` (the rules refuse both). Every member reads and edits it; only its owner moves it in or out (the form's "לאיזו רשימה?" step, or picking occasions when creating a list); its owner or the list admin deletes it. It stays in the list when its owner leaves; the last one out deletes the list and its occasions. A leaving admin hands over to the longest-standing member.
+- `occasionsStore` merges sources: `'own'` (the user/family listener, which drops `listId` docs) and `list:{id}` (one listener per list, `useOccasionListsListener`). Family migration and "delete my data" skip list occasions.
+- Invites: `/invites/{code}` with `listId`, `listName`, `inviterName`, `counts` — readable **without signing in**, so `invite/[code].tsx` shows who invites to what. Any member makes one (a week; renewed when under 2 days are left). Joining writes your own entry with the invite code; the rules check the invite. The link is `redeemy.vercel.app/invite/CODE`; a signed-out visitor is kept in `uiStore.pendingInvite` through sign-in.
+- Reminders: each member picks for themselves per list — `all` (their usual settings), `day` (only on the day), `none` — passed to `computeReminders` as `occasionListLevels` (also by `server/sendReminders.ts`).
+- After joining, `occasion-lists/[id]?joined=1` offers to delete one's own copies of the same occasions (`findDuplicates`: same type, same day — names differ). The form warns when a name in a list only makes sense to its writer ("אמא", `relativeWordIn`).
+- Screens: `occasion-lists/index|create|[id].tsx`, `invite/[code].tsx`; the Occasions tab gets chips per list and a people button. Pure logic in `lib/occasionLists.ts` (tested); Firestore in `lib/firestoreOccasionLists.ts`.
 
 ## Documents — Key Concepts
 
