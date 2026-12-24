@@ -126,22 +126,31 @@ function sharePage(content) {
 // iPhone startup images for the home-screen app: the opening screen of
 // public/index.html (its #splash styles and markup), at each screen size, in
 // light and dark. iOS picks one by the media query written into index.html.
+// The home-screen app's page starts under the opaque status bar, so the
+// picture is centred in the part below it (the bar's height, last), or the
+// ticket would jump when the page takes over.
 const IPHONES = [
-  // CSS width × height, pixel ratio
-  [440, 956, 3], [402, 874, 3], [420, 912, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3],
-  [390, 844, 3], [375, 812, 3], [414, 896, 3], [414, 896, 2], [375, 667, 2],
+  // CSS width × height, pixel ratio, status bar
+  [440, 956, 3, 62], [402, 874, 3, 62], [420, 912, 3, 62], [430, 932, 3, 59], [393, 852, 3, 59], [428, 926, 3, 47],
+  [390, 844, 3, 47], [375, 812, 3, 44], [414, 896, 3, 44], [414, 896, 2, 48], [375, 667, 2, 20],
 ];
 const INDEX_HTML = join(ROOT, 'public/index.html');
 const indexHtml = readFileSync(INDEX_HTML, 'utf8');
 const splashCss = indexHtml.match(/\/\* splash:start \*\/([\s\S]*?)\/\* splash:end \*\//)?.[1];
 const splashMarkup = indexHtml.match(/<div id="splash"[\s\S]*?<div class="word">Redeemy<\/div>\s*<\/div>/)?.[0];
 if (!splashCss || !splashMarkup) throw new Error('public/index.html: #splash styles or markup not found');
-for (const [w, h, dpr] of IPHONES) {
+for (const [w, h, dpr, bar] of IPHONES) {
   for (const scheme of ['light', 'dark']) {
     OUT.push({
       file: `public/splash/${w * dpr}x${h * dpr}-${scheme}.png`,
       width: w, height: h, dpr, scheme,
-      html: `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}${splashCss}#splash{animation:none}</style></head><body>${splashMarkup}</body></html>`,
+      // A box of the screen's size, not the window: headless Chrome keeps its
+      // window at least 500px wide, which put the ticket right of the middle.
+      html: '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}' + splashCss +
+        `.screen{position:relative;width:${w}px;height:${h}px;overflow:hidden}.screen #splash{position:absolute;top:${bar}px;animation:none}` +
+        // Behind the status bar: the colour at the top of the opening screen
+        '.screen{background:#41806f}@media (prefers-color-scheme: dark){.screen{background:#0d1f1e}}' +
+        `</style></head><body><div class="screen">${splashMarkup}</div></body></html>`,
     });
   }
 }
