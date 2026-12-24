@@ -14,6 +14,8 @@ interface Action {
   /** Already translated. */
   error: string;
   onDone?: () => void;
+  /** After the change was put back. */
+  onFail?: () => void;
 }
 
 /** Changes the status of an item: on screen first, then on the server, and back if that fails. */
@@ -21,7 +23,7 @@ export function useItemAction() {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
 
-  async function run({ apply, save, undo, toast, error, onDone }: Action) {
+  async function run({ apply, save, undo, toast, error, onDone, onFail }: Action) {
     if (blockedOffline()) return;
     setBusy(true);
     try {
@@ -32,6 +34,7 @@ export function useItemAction() {
     } catch (cause) {
       console.error('Item action failed:', cause);
       undo();
+      onFail?.();
       Alert.alert(t('common.error'), error);
     } finally {
       setBusy(false);

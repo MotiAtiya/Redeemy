@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import { RemainingAmountSheet } from '@/components/redeemy/RemainingAmountSheet';
+import { RedeemAnimation } from '@/components/redeemy/brand/RedeemAnimation';
 import { useItemAction } from '@/hooks/useItemAction';
 import { hasDayPassed, normalizeTimestamp } from '@/lib/dateUtils';
 import { logEvent } from '@/lib/eventLog';
@@ -32,6 +33,9 @@ export default function CreditDetailScreen() {
   const { removeCredit, updateCredit: updateInStore } = useCreditsStore.getState();
   const { busy, run } = useItemAction();
   const [askingRemaining, setAskingRemaining] = useState(false);
+  // Marking as used plays the tear-off while it saves; the screen closes when both are over
+  const [celebrating, setCelebrating] = useState(false);
+  const redeemSteps = useRef({ animated: false, saved: false });
 
   if (!credit) return <MissingItem feature="credits" message={t('credit.notFound')} />;
   const c = credit;
@@ -44,12 +48,24 @@ export default function CreditDetailScreen() {
     router.push(`/add-credit?creditId=${c.id}`);
   }
 
+  function closeAfterRedeem(step: 'animated' | 'saved') {
+    redeemSteps.current[step] = true;
+    if (redeemSteps.current.animated && redeemSteps.current.saved) exitScreen('/(tabs)/credits');
+  }
+
   function setRedeemed(redeemed: boolean) {
     const patch = redeemed
       ? { status: CreditStatus.REDEEMED, redeemedAt: new Date() }
       : { status: CreditStatus.ACTIVE, redeemedAt: undefined };
     void run({
-      apply: () => updateInStore(c.id, patch),
+      apply: () => {
+        // Here, not before run: offline it stops before apply, and the animation would wait for a save forever
+        if (redeemed) {
+          redeemSteps.current = { animated: false, saved: false };
+          setCelebrating(true);
+        }
+        updateInStore(c.id, patch);
+      },
       save: async () => {
         await updateCredit(c.id, patch, { silent: true });
         void logEvent(redeemed ? 'credit_redeemed' : 'credit_unredeemed', { itemCategory: 'credit', itemId: c.id });
@@ -57,7 +73,8 @@ export default function CreditDetailScreen() {
       undo: () => updateInStore(c.id, { status: c.status, redeemedAt: c.redeemedAt }),
       toast: t(redeemed ? 'toasts.creditRedeemed' : 'toasts.creditRestored'),
       error: t(redeemed ? 'credit.markRedeemed.error' : 'credit.restore.error'),
-      onDone: () => exitScreen('/(tabs)/credits'),
+      onDone: () => (redeemed ? closeAfterRedeem('saved') : exitScreen('/(tabs)/credits')),
+      onFail: () => setCelebrating(false),
     });
   }
 
@@ -132,6 +149,7 @@ export default function CreditDetailScreen() {
           {!!c.link && <LinkRow label={t('credit.detail.link')} url={c.link} />}
         </DetailCard>
       </DetailScreen>
+      {celebrating && <RedeemAnimation onDone={() => closeAfterRedeem('animated')} />}
       <RemainingAmountSheet
         visible={askingRemaining}
         amount={c.amount}

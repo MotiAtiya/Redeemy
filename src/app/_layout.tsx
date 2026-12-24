@@ -30,6 +30,7 @@ import { configureGoogleSignIn } from '@/lib/auth';
 import { logEvent } from '@/lib/eventLog';
 import { getSavedLanguage, resolveLanguage, initI18n, applyRTL, restartApp } from '@/lib/i18n';
 import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
+import { hideSplash } from '@/lib/splash';
 
 // One-time module-level setup
 configureGoogleSignIn();
@@ -101,6 +102,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }, [authStatus, segments, pathname, router, hasOnboarded]);
 
   useNotificationNavigation(authStatus === AuthStatus.AUTHENTICATED);
+
+  // The page's opening screen (web) stays until it is known whether someone is signed in
+  useEffect(() => {
+    if (authStatus !== AuthStatus.LOADING) hideSplash();
+  }, [authStatus]);
 
   if (authStatus === AuthStatus.LOADING) {
     return (

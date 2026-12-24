@@ -11,7 +11,7 @@
  * file (Android foreground, notification icon) they are real holes.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -123,6 +123,29 @@ function sharePage(content) {
 }
 
 
+// iPhone startup images for the home-screen app: the opening screen of
+// public/index.html (its #splash styles and markup), at each screen size, in
+// light and dark. iOS picks one by the media query written into index.html.
+const IPHONES = [
+  // CSS width × height, pixel ratio
+  [440, 956, 3], [402, 874, 3], [420, 912, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3],
+  [390, 844, 3], [375, 812, 3], [414, 896, 3], [414, 896, 2], [375, 667, 2],
+];
+const INDEX_HTML = join(ROOT, 'public/index.html');
+const indexHtml = readFileSync(INDEX_HTML, 'utf8');
+const splashCss = indexHtml.match(/\/\* splash:start \*\/([\s\S]*?)\/\* splash:end \*\//)?.[1];
+const splashMarkup = indexHtml.match(/<div id="splash"[\s\S]*?<div class="word">Redeemy<\/div>\s*<\/div>/)?.[0];
+if (!splashCss || !splashMarkup) throw new Error('public/index.html: #splash styles or markup not found');
+for (const [w, h, dpr] of IPHONES) {
+  for (const scheme of ['light', 'dark']) {
+    OUT.push({
+      file: `public/splash/${w * dpr}x${h * dpr}-${scheme}.png`,
+      width: w, height: h, dpr, scheme,
+      html: `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}${splashCss}#splash{animation:none}</style></head><body>${splashMarkup}</body></html>`,
+    });
+  }
+}
+
 const work = mkdtempSync(join(tmpdir(), 'redeemy-icons-'));
 try {
   for (const item of OUT) {
@@ -146,7 +169,8 @@ try {
       '--disable-gpu',
       `--user-data-dir=${join(work, 'profile')}`,
       '--hide-scrollbars',
-      '--force-device-scale-factor=1',
+      `--force-device-scale-factor=${item.dpr ?? 1}`,
+      ...(item.scheme ? [`--blink-settings=preferredColorScheme=${item.scheme === 'dark' ? 0 : 1}`] : []),
       '--default-background-color=00000000',
       `--window-size=${width},${height}`,
       // Time for the web font of the share images
@@ -154,8 +178,20 @@ try {
       `--screenshot=${target}`,
       `file://${page}`,
     ], { stdio: 'ignore' });
-    console.log(`${item.file}  ${width}×${height}`);
+    console.log(`${item.file}  ${width * (item.dpr ?? 1)}×${height * (item.dpr ?? 1)}`);
   }
+  writeStartupImageLinks();
 } finally {
   rmSync(work, { recursive: true, force: true });
+}
+
+/** Lists the startup images in public/index.html, between its startup-images markers. */
+function writeStartupImageLinks() {
+  const links = IPHONES.flatMap(([w, h, dpr]) => ['light', 'dark'].map((scheme) =>
+    `    <link rel="apple-touch-startup-image" media="screen and (device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait) and (prefers-color-scheme: ${scheme})" href="/splash/${w * dpr}x${h * dpr}-${scheme}.png" />`));
+  const html = readFileSync(INDEX_HTML, 'utf8').replace(
+    /(<!-- startup-images:start[^>]*-->\n)[\s\S]*?(\s*<!-- startup-images:end -->)/,
+    (_, start, end) => start + links.join('\n') + end,
+  );
+  writeFileSync(INDEX_HTML, html);
 }
