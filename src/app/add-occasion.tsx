@@ -17,12 +17,29 @@ import { OCCASION_TYPES, OCCASION_TYPE_ICONS } from '@/constants/occasionTypeIco
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useItemSave } from '@/hooks/useItemSave';
 import { useStepForm } from '@/hooks/useStepForm';
-import { normalizeTimestampOrNow } from '@/lib/dateUtils';
 import { createOccasion, updateOccasion } from '@/lib/firestoreOccasions';
 import { formatDate } from '@/lib/formatDate';
-import { dependsOnAdarCustom, formatHebrewDate, toHebrewDate } from '@/lib/hebrewDate';
-import { hebrewDateFields, resolveHebrewDate, type HebrewDateFields } from '@/lib/hebrewDateInput';
+import {
+  dependsOnAdarCustom,
+  formatHebrewDate,
+  formatHebrewDayMonth,
+  getNextOccasionDate,
+  movesToAdarII,
+} from '@/lib/hebrewDate';
+import { resolveHebrewDate, type HebrewDateFields } from '@/lib/hebrewDateInput';
+import {
+  asksSunset,
+  markingOf,
+  newOccasionDateAnswers,
+  occasionDate,
+  occasionDateAnswers,
+  switchEntry,
+  type Calendar,
+  type OccasionDate,
+  type OccasionDateAnswers,
+} from '@/lib/occasionForm';
 import { relativeWordIn } from '@/lib/occasionLists';
+import { formatGregorianDayMonth } from '@/lib/occasionTitle';
 import { saveItem } from '@/lib/saveItem';
 import { textStart } from '@/lib/textStart';
 import { useAuthStore } from '@/stores/authStore';
@@ -32,10 +49,9 @@ import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { AdarCustom, Occasion, OccasionType } from '@/types/occasionTypes';
 
-type StepId = 'type' | 'label' | 'name' | 'date' | 'list' | 'summary';
+type StepId = 'type' | 'label' | 'name' | 'date' | 'marking' | 'list' | 'summary';
 /** Where the occasion is kept: at home (the user's own, or the household's) or a shared list's id. */
 const HOME = 'home';
-type Calendar = 'gregorian' | 'hebrew';
 
 const FALLBACK = '/(tabs)/occasions';
 
@@ -58,12 +74,10 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
   const [customLabel, setCustomLabel] = useState(existing?.customLabel ?? '');
   const [name, setName] = useState(existing?.name ?? '');
   const [nameNote, setNameNote] = useState(existing?.nameNote ?? '');
-  const [eventDate, setEventDate] = useState<Date | null>(() => existing ? normalizeTimestampOrNow(existing.eventDate) : null);
-  const [afterSunset, setAfterSunset] = useState(existing?.afterSunset ?? false);
-  // Which calendar the date is entered in. The Hebrew fields are used only for 'hebrew'.
-  const [calendar, setCalendar] = useState<Calendar>('gregorian');
-  const [hebrewFields, setHebrewFields] = useState<HebrewDateFields>({});
-  const [remindByHebrewDate, setRemindByHebrewDate] = useState(existing?.useHebrewDate ?? false);
+  // The calendar the date is typed in, the one it is marked by, and the date itself (lib/occasionForm.ts)
+  const [answers, setAnswers] = useState<OccasionDateAnswers>(() =>
+    existing ? occasionDateAnswers(existing) : newOccasionDateAnswers('birthday'),
+  );
   const [adarCustom, setAdarCustom] = useState<AdarCustom>(existing?.adarCustom ?? 'both');
   const [notes, setNotes] = useState(existing?.notes ?? '');
 
@@ -81,18 +95,21 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
   const relativeWord = chosenList ? relativeWordIn(name) : null;
 
   const isOther = type === 'other';
-  // A date entered in Hebrew is also kept by the Hebrew calendar
-  const useHebrewDate = calendar === 'hebrew' || remindByHebrewDate;
-  const dateAnswered = !!eventDate && (calendar === 'gregorian' || !!resolveHebrewDate(hebrewFields).date);
-  const hebrewDate = useHebrewDate && eventDate && dateAnswered ? toHebrewDate(eventDate, afterSunset) : null;
-  const hebrewDateText = hebrewDate ? formatHebrewDate(hebrewDate) : '';
-  const asksAdarCustom = !!hebrewDate && dependsOnAdarCustom(type, hebrewDate);
+  const marking = markingOf(answers, type);
+  const useHebrewDate = marking === 'hebrew';
+  const date = occasionDate(answers, marking);
+  const { eventDate, afterSunset, hebrewDate } = date;
+  const dateAnswered = !!eventDate;
+  const asksAdarCustom = useHebrewDate && !!hebrewDate && dependsOnAdarCustom(type, hebrewDate);
 
   const { saving, save } = useItemSave('occasion', !!existing, FALLBACK);
   const form = useStepForm<StepId>({
-    steps: ['type', ...(isOther ? (['label'] as const) : []), 'name', 'date', ...(asksList ? (['list'] as const) : []), 'summary'],
+    steps: [
+      'type', ...(isOther ? (['label'] as const) : []), 'name', 'date', 'marking', ...(asksList ? (['list'] as const) : []), 'summary',
+    ],
     isEditing: !!existing,
-    values: [type, customLabel, name, nameNote, eventDate, afterSunset, hebrewFields, useHebrewDate, adarCustom, notes, place],
+    // What would be saved, so looking at the other calendar is not a change
+    values: [type, customLabel, name, nameNote, eventDate, afterSunset, useHebrewDate, adarCustom, notes, place],
     saving,
     fallback: FALLBACK,
   });
@@ -104,6 +121,7 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
     label: hasLabel,
     name: hasName,
     date: dateAnswered,
+    marking: dateAnswered,
     list: true,
     summary: hasLabel && hasName && dateAnswered,
   };
@@ -111,20 +129,16 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
   function chooseType(next: OccasionType) {
     setType(next);
     // A yahrzeit is kept by the Hebrew date, so a new one is entered that way unless the user already chose
-    if (!existing && !eventDate) setCalendar(next === 'yahrzeit' ? 'hebrew' : 'gregorian');
+    if (!existing && !eventDate) setAnswers(newOccasionDateAnswers(next));
   }
 
-  function changeCalendar(next: Calendar) {
-    if (next === 'hebrew' && eventDate) setHebrewFields(hebrewDateFields(toHebrewDate(eventDate, afterSunset)));
-    setCalendar(next);
-  }
+  const changeAnswers = (change: Partial<OccasionDateAnswers>) => setAnswers((current) => ({ ...current, ...change }));
+  const changeEntry = (entry: Calendar) => setAnswers((current) => switchEntry(current, type, entry));
 
-  function changeHebrewDate(fields: HebrewDateFields) {
-    setHebrewFields(fields);
-    const { date } = resolveHebrewDate(fields);
-    if (!date) return;
-    setEventDate(date.greg());
-    setAfterSunset(false); // The Hebrew date is already exact
+  /** "כל שנה בכ״א בכסלו": the date as it comes back each year in a calendar. */
+  function yearlyText(calendar: Calendar, { eventDate: day, hebrewDate: hebrew }: OccasionDate): string {
+    if (calendar === 'hebrew') return hebrew ? formatHebrewDayMonth(hebrew) : '';
+    return day ? formatGregorianDayMonth(day, t) : '';
   }
 
   /** Where the occasion goes, when that changes. Only its owner ever sends these fields. */
@@ -155,9 +169,9 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
           useHebrewDate,
           customLabel: isOther ? customLabel.trim() : undefined,
           nameNote: nameNote.trim() || undefined,
-          hebrewDateStr: hebrewDateText || undefined,
-          hebrewDay: hebrewDate?.getDate(),
-          hebrewMonth: hebrewDate?.getMonth(),
+          hebrewDateStr: useHebrewDate && hebrewDate ? formatHebrewDate(hebrewDate) : undefined,
+          hebrewDay: useHebrewDate ? hebrewDate?.getDate() : undefined,
+          hebrewMonth: useHebrewDate ? hebrewDate?.getMonth() : undefined,
           adarCustom: asksAdarCustom ? adarCustom : undefined,
           notes: notes.trim() || undefined,
           ...placeFields(),
@@ -169,12 +183,20 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
     );
   }
 
+  /** The date as it was typed, in its calendar. */
+  function dateText(): string {
+    if (!eventDate) return '';
+    const typed = answers.entry === 'hebrew' && hebrewDate ? formatHebrewDate(hebrewDate) : formatDate(eventDate, dateFormat);
+    return afterSunset ? t('addOccasion.summary.evening', { date: typed }) : typed;
+  }
+
   const noteLabel = t('common.optional', { label: t('addOccasion.nameNote.label') });
   const secondary = [styles.text, { color: colors.textSecondary }];
 
   function renderDateStep() {
+    const typedHebrew = answers.entry === 'hebrew' ? resolveHebrewDate(answers.hebrewFields).date : undefined;
     return (
-      <FormStep title={t('addOccasion.step.date')}>
+      <FormStep title={t('addOccasion.step.date')} subtitle={t('addOccasion.dateSub')}>
         <View style={styles.calendar}>
           <ChoiceChips<Calendar>
             label={t('addOccasion.step.date')}
@@ -182,48 +204,95 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
               { value: 'gregorian', label: t('addOccasion.calendarGregorian') },
               { value: 'hebrew', label: t('addOccasion.calendarHebrew') },
             ]}
-            selected={calendar}
-            onSelect={changeCalendar}
+            selected={answers.entry}
+            onSelect={changeEntry}
           />
         </View>
 
-        {calendar === 'hebrew' ? (
+        {answers.entry === 'hebrew' ? (
           <>
-            <HebrewDatePicker value={hebrewFields} onChange={changeHebrewDate} />
-            {dateAnswered && eventDate && (
+            <HebrewDatePicker
+              value={answers.hebrewFields}
+              onChange={(hebrewFields: HebrewDateFields) => changeAnswers({ hebrewFields })}
+            />
+            {typedHebrew && (
               <Text style={[secondary, styles.gregorian]}>
-                {t('addOccasion.hebrewInput.gregorian', { date: formatDate(eventDate, dateFormat) })}
+                {t('addOccasion.hebrewInput.gregorian', { date: formatDate(typedHebrew.greg(), dateFormat) })}
               </Text>
             )}
           </>
         ) : (
-          <>
-            <StepDatePicker value={eventDate} onChange={setEventDate} label={t('addOccasion.step.date')} maximumDate={new Date()} />
-            <FormSwitch label={t('addOccasion.useHebrewDate')} value={remindByHebrewDate} onChange={setRemindByHebrewDate} />
-            {remindByHebrewDate && (
-              <FormSwitch label={t('addOccasion.afterSunset')} value={afterSunset} onChange={setAfterSunset} />
-            )}
-            {!!hebrewDateText && (
-              <View style={[styles.hebrewDate, { backgroundColor: colors.primarySurface }]}>
-                <Text style={[styles.text, { color: colors.textSecondary }]}>{t('addOccasion.hebrewDateConfirm')}</Text>
-                <Text style={[styles.hebrewDateText, { color: colors.primary }]}>{hebrewDateText}</Text>
-              </View>
-            )}
-          </>
+          <StepDatePicker
+            value={answers.gregorianDate}
+            onChange={(gregorianDate) => changeAnswers({ gregorianDate })}
+            label={t('addOccasion.step.date')}
+            maximumDate={new Date()}
+          />
         )}
+      </FormStep>
+    );
+  }
 
-        {asksAdarCustom && (
-          <>
-            <FieldLabel>{t('addOccasion.adar.title')}</FieldLabel>
-            <ChoiceChips<AdarCustom>
-              label={t('addOccasion.adar.title')}
-              options={(['first', 'second', 'both'] as const).map((value) => ({ value, label: t(`occasions.adar.${value}`) }))}
-              selected={adarCustom}
-              onSelect={setAdarCustom}
-            />
-            <Text style={[secondary, styles.adarNote]}>{t('addOccasion.adar.note')}</Text>
-          </>
-        )}
+  function renderMarkingStep() {
+    const option = (calendar: Calendar) => {
+      const shown = occasionDate(answers, calendar);
+      const yearly = t(`addOccasion.marking.yearly.${calendar}`, { date: yearlyText(calendar, shown) });
+      if (calendar === 'gregorian' || !shown.eventDate) return yearly;
+      // The Hebrew date moves in the Gregorian calendar: say when it falls next
+      const next = getNextOccasionDate({
+        type, eventDate: shown.eventDate, afterSunset: shown.afterSunset, useHebrewDate: true, adarCustom,
+        hebrewDay: shown.hebrewDate?.getDate(), hebrewMonth: shown.hebrewDate?.getMonth(),
+      });
+      return `${yearly}\n${t('addOccasion.marking.next', { date: formatDate(next, dateFormat) })}`;
+    };
+
+    const details = (calendar: Calendar) => {
+      const sunset = asksSunset(answers.entry, calendar);
+      const adarNote = calendar === 'hebrew' && !!hebrewDate && movesToAdarII(type, hebrewDate);
+      if (!sunset && !asksAdarCustom && !adarNote) return null;
+      return (
+        <View>
+          {sunset && (
+            <>
+              <FormSwitch
+                label={t('addOccasion.afterSunset')}
+                value={answers.afterSunset}
+                onChange={(value) => changeAnswers({ afterSunset: value })}
+              />
+              <Text style={secondary}>{t(`addOccasion.sunsetNote.${calendar}`)}</Text>
+            </>
+          )}
+          {adarNote && <Text style={[secondary, styles.adarNote]}>{t('addOccasion.adar.secondNote')}</Text>}
+          {asksAdarCustom && (
+            <>
+              <FieldLabel>{t('addOccasion.adar.title')}</FieldLabel>
+              <ChoiceChips<AdarCustom>
+                label={t('addOccasion.adar.title')}
+                options={(['first', 'second', 'both'] as const).map((value) => ({ value, label: t(`occasions.adar.${value}`) }))}
+                selected={adarCustom}
+                onSelect={setAdarCustom}
+              />
+              <Text style={[secondary, styles.adarNote]}>{t('addOccasion.adar.note')}</Text>
+            </>
+          )}
+        </View>
+      );
+    };
+
+    return (
+      <FormStep title={t('addOccasion.step.marking')} subtitle={t('addOccasion.markingSub')}>
+        <ChoiceCards<Calendar>
+          label={t('addOccasion.step.marking')}
+          options={(['hebrew', 'gregorian'] as const).map((calendar) => ({
+            value: calendar,
+            title: t(`addOccasion.marking.${calendar}`),
+            description: option(calendar),
+            icon: calendar === 'hebrew' ? 'star-outline' : 'calendar-outline',
+          }))}
+          selected={marking}
+          onSelect={(value) => changeAnswers({ marking: value })}
+          renderDetails={details}
+        />
       </FormStep>
     );
   }
@@ -282,6 +351,8 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
         );
       case 'date':
         return renderDateStep();
+      case 'marking':
+        return renderMarkingStep();
       case 'list':
         return (
           <FormStep title={t('addOccasion.step.list')} subtitle={t('addOccasion.listSub')}>
@@ -335,14 +406,19 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
                 value: hasName && nameNote.trim() ? `${name.trim()} (${nameNote.trim()})` : name.trim(),
                 onEdit: () => form.openStep('name'),
               },
-              { label: t('addOccasion.summary.date'), value: dateAnswered && eventDate ? formatDate(eventDate, dateFormat) : '', onEdit: editDate },
+              { label: t('addOccasion.summary.date'), value: dateText(), onEdit: editDate },
               dateAnswered
                 ? {
-                    label: t('addOccasion.summary.reminder'),
-                    value: hebrewDateText
-                      ? t('addOccasion.summary.hebrewReminder', { date: hebrewDateText })
-                      : t('addOccasion.summary.gregorianReminder'),
-                    onEdit: editDate,
+                    label: t('addOccasion.summary.marking'),
+                    value: t(`addOccasion.summary.markingValue.${marking}`, { date: yearlyText(marking, date) }),
+                    onEdit: () => form.openStep('marking'),
+                  }
+                : null,
+              asksAdarCustom
+                ? {
+                    label: t('occasion.detail.leapYear'),
+                    value: t(`occasions.adar.${adarCustom}`),
+                    onEdit: () => form.openStep('marking'),
                   }
                 : null,
               asksList
@@ -378,8 +454,6 @@ const styles = StyleSheet.create({
   calendar: { marginBottom: 20 },
   text: { fontSize: 14, lineHeight: 20, ...textStart },
   gregorian: { marginTop: 14 },
-  hebrewDate: { marginTop: 12, padding: 16, borderRadius: 14, gap: 4 },
-  hebrewDateText: { fontSize: 20, fontWeight: '700', ...textStart },
   adarNote: { marginTop: 10 },
   hint: { marginTop: 16, padding: 16, borderRadius: 14, gap: 8 },
   hintTitle: { fontSize: 16, fontWeight: '700', ...textStart },

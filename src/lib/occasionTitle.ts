@@ -9,3 +9,8 @@ export function getOccasionTitle(
   const name = occasion.nameNote ? `${occasion.name} (${occasion.nameNote})` : occasion.name;
   return t(`occasions.heroTitle.${occasion.type}`, { name, label: occasion.customLabel ?? '' });
 }
+
+/** A Gregorian day without its year: "3 בדצמבר". */
+export function formatGregorianDayMonth(date: Date, t: TFunction): string {
+  return t('occasions.gregorianDayMonth', { day: date.getDate(), month: t(`home.month.${date.getMonth()}`) });
+}

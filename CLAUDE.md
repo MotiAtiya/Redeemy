@@ -113,7 +113,7 @@ adarCustom                    → 'first' | 'second' | 'both' (default): which A
 label: string                 → custom name (for 'other' type)
 ```
 
-The date can be entered in either calendar. A date entered in Hebrew (`HebrewDatePicker`, `src/lib/hebrewDateInput.ts`) is saved as its Gregorian day with `useHebrewDate: true`, `afterSunset: false`; the calendar it was entered in is not stored.
+The form asks two separate things (`src/lib/occasionForm.ts`, pure, tested): the calendar the date is **typed** in (`HebrewDatePicker` / `hebrewDateInput.ts`, or the Gregorian picker), and, in its own step, the calendar it is **marked** by every year (`useHebrewDate`; default: a yahrzeit by the Hebrew date, anything else by the calendar it was typed in). The cards show the real yearly date of each. "Was it in the evening?" is asked only when the two differ, because only then is the date carried across and a Hebrew day starts at sunset: `eventDate` is always the real Gregorian day and `afterSunset` whether it was in the evening. The typing calendar is not stored: an edit opens in the marking calendar, or in the other one when `afterSunset` is set (`occasionDateAnswers`), so saving again changes nothing. The detail screen says which calendar it is marked by and when the reminders come (`occasionReminderTimes`, the same rules as `computeReminders`).
 
 Hebrew date logic is in `src/lib/hebrewDate.ts`. Always pass the whole occasion (`getNextOccasionDate(occasion)` etc.): the Adar rules depend on the type and the original year.
 

@@ -1024,7 +1024,8 @@
       "first": "Adar I",
       "second": "Adar II",
       "both": "Both Adars"
-    }
+    },
+    "gregorianDayMonth": "{{month}} {{day}}"
   },
   "addOccasion": {
     "title": "New Event",
@@ -1036,31 +1037,34 @@
       "placeholder": "e.g. brother-in-law, nephew, mom's brother"
     },
     "customLabelPlaceholder": "Event description (e.g. Aliyah Anniversary)",
-    "calendarGregorian": "Gregorian date",
-    "calendarHebrew": "Hebrew date",
-    "useHebrewDate": "Remind on Hebrew calendar date",
-    "afterSunset": "The event occurred after sunset",
-    "hebrewDateConfirm": "Hebrew date of this event:",
+    "calendarGregorian": "Gregorian",
+    "calendarHebrew": "Hebrew",
+    "afterSunset": "It was in the evening, after sunset",
     "step": {
       "type": "What kind of event?",
       "name": "Who is it for?",
       "label": "What is the event?",
       "date": "When did it happen?",
       "summary": "Everything look good?",
-      "list": "Which list?"
+      "list": "Which list?",
+      "marking": "Which date is it marked on?"
     },
     "summary": {
       "type": "Type",
       "name": "Name",
       "date": "Date",
-      "reminder": "Reminder",
-      "hebrewReminder": "{{date}} (Hebrew)",
-      "gregorianReminder": "Gregorian calendar",
-      "list": "List"
+      "list": "List",
+      "marking": "Marked",
+      "markingValue": {
+        "hebrew": "Every year on {{date}} (Hebrew)",
+        "gregorian": "Every year on {{date}} (Gregorian)"
+      },
+      "evening": "{{date}}, evening"
     },
     "adar": {
       "title": "When is the yahrzeit in a leap year?",
-      "note": "Customs differ: Adar II according to the Shulchan Aruch, Adar I according to the Rema, and some keep both. If you're not sure, ask a rabbi."
+      "note": "Customs differ: Adar II according to the Shulchan Aruch, Adar I according to the Rema, and some keep both. If you're not sure, ask a rabbi.",
+      "secondNote": "In a leap year it falls in Adar II."
     },
     "hebrewInput": {
       "day": "Day",
@@ -1080,17 +1084,48 @@
       "title": "A name everyone understands",
       "body": "You wrote \"{{word}}\", and the occasion will show for everyone in the list. To some of them that’s someone else, so a full name is better, e.g. \"Rachel Cohen\".",
       "action": "Change the name"
+    },
+    "dateSub": "Enter the date in the calendar you know it in. Next you'll choose which calendar it is marked by each year.",
+    "markingSub": "It comes back every year on this date, and reminders follow it.",
+    "marking": {
+      "hebrew": "By the Hebrew date",
+      "gregorian": "By the Gregorian date",
+      "yearly": {
+        "hebrew": "Every year on {{date}}",
+        "gregorian": "Every year on {{date}}"
+      },
+      "next": "Next time: {{date}}"
+    },
+    "sunsetNote": {
+      "hebrew": "A Hebrew day starts at sunset, so an evening event belongs to the next Hebrew date.",
+      "gregorian": "A Hebrew day starts the evening before, so an evening event was one day earlier in the Gregorian calendar."
     }
   },
   "occasion": {
     "notFound": "Event not found",
     "detail": {
-      "eventDate": "Date",
       "hebrewDate": "Hebrew date",
       "notes": "Notes",
       "leapYear": "In a leap year",
       "next": "Next time",
-      "list": "List"
+      "list": "List",
+      "gregorianDate": "Gregorian date",
+      "marking": "Marked by",
+      "markingValue": {
+        "hebrew": "The Hebrew date",
+        "gregorian": "The Gregorian date"
+      },
+      "evening": "{{date}}, evening",
+      "nextHebrew": "{{hebrew}} · {{date}}",
+      "reminders": "Reminders",
+      "reminderTimes": {
+        "before": "{{period}} before",
+        "beforeDays": "{{count}} days before",
+        "eve": "The evening before",
+        "day": "On the day",
+        "none": "No reminders",
+        "off": "Notifications are off"
+      }
     },
     "delete": {
       "title": "Delete Event",

@@ -116,6 +116,15 @@ export function dependsOnAdarCustom(type: Occasion['type'], original: HDate): bo
   return type === 'yahrzeit' && original.getMonth() >= months.ADAR_I && !original.isLeapYear();
 }
 
+/**
+ * True when a birthday, anniversary or other occasion from the only Adar of a
+ * regular year falls in Adar II in leap years (Orach Chaim 55:10). Shown to the
+ * user, since the rule is not obvious.
+ */
+export function movesToAdarII(type: Occasion['type'], original: HDate): boolean {
+  return type !== 'yahrzeit' && original.getMonth() >= months.ADAR_I && !original.isLeapYear();
+}
+
 const ADAR_MONTHS = {
   first: [months.ADAR_I],
   second: [months.ADAR_II],
