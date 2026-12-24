@@ -6,7 +6,6 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   ScrollView,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -25,6 +24,7 @@ import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { FormField } from '@/components/redeemy/FormField';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import type { AppColors } from '@/constants/colors';
+import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
 
 const logoLight = require('../../../assets/images/logo-light.png');
 const logoDark = require('../../../assets/images/logo-dark.png');
@@ -245,7 +245,7 @@ export default function SignInScreen() {
             aria-busy={googleLoading}
           >
             {googleLoading ? (
-              <ActivityIndicator color={colors.textPrimary} />
+              <TicketLoader size="small" color={colors.textPrimary} />
             ) : (
               <>
                 <Svg viewBox="0 0 24 24" style={styles.googleLogo}>

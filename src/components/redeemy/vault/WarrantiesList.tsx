@@ -81,7 +81,7 @@ export function WarrantiesList({ title, top }: { title?: string; top?: ReactNode
       hasItems={active.length > 0}
       noResults={t('warranties.noResults')}
       empty={{
-        icon: 'shield-checkmark-outline',
+        illustration: 'warranties',
         title: t('warranties.empty.title'),
         subtitle: t('warranties.empty.subtitle'),
         action: t('warranties.empty.action'),

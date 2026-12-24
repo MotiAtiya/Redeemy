@@ -5,7 +5,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,6 +36,7 @@ import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
 import { DangerRow, RowSeparator, SectionTitle, SettingsCard, SettingsRow } from '@/components/redeemy/SettingsList';
 import type { AppColors } from '@/constants/colors';
+import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
 
 const SITE_URL = 'https://redeemy.vercel.app';
 
@@ -313,7 +313,7 @@ export default function FamilyManageScreen() {
       {!family ? (
         <View style={styles.centered}>
           {isLoading
-            ? <ActivityIndicator color={colors.primary} size="large" />
+            ? <TicketLoader />
             : <Text style={styles.message}>{t(familyId ? 'family.errors.loadFailed' : 'family.notFound')}</Text>}
         </View>
       ) : (

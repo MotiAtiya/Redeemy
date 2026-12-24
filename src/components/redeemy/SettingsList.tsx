@@ -1,9 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, I18nManager, Pressable, StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
+import { I18nManager, Pressable, StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { textStart } from '@/lib/textStart';
 import { AppSwitch } from './AppSwitch';
+import { TicketLoader } from './brand/TicketLoader';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -114,7 +115,7 @@ export function DangerRow({ icon, label, onPress, disabled = false, loading = fa
       aria-busy={loading}
     >
       {loading ? (
-        <ActivityIndicator color={colors.danger} size="small" />
+        <TicketLoader size="small" color={colors.danger} />
       ) : (
         <>
           <Ionicons name={icon} size={20} color={color} />

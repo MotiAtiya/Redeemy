@@ -72,7 +72,7 @@ export default function CreditsScreen() {
       hasItems={categories.length > 0}
       noResults={t('credits.noResults')}
       empty={{
-        icon: 'wallet-outline',
+        illustration: 'credits',
         title: t('credits.empty.title'),
         subtitle: t('credits.empty.subtitle'),
         action: t('credits.empty.action'),

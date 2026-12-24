@@ -269,7 +269,7 @@ export default function HistoryScreen() {
         isFiltered ? (
           <EmptyState icon="search-outline" title={t('history.noResults')} />
         ) : (
-          <EmptyState icon="time-outline" title={t('history.empty.title')} subtitle={t('history.empty.subtitle')} />
+          <EmptyState illustration="history" title={t('history.empty.title')} subtitle={t('history.empty.subtitle')} />
         )
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

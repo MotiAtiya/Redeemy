@@ -1,10 +1,11 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { FormFiles } from '@/hooks/useFormFiles';
 import { FieldLabel } from './FormStep';
 import { FileList } from './FileList';
+import { TicketLoader } from './brand/TicketLoader';
 
 /** The PDFs of a form, under its photos: the chosen ones, and a button to add one. */
 export function FilePickerSection({ files }: { files: FormFiles }) {
@@ -28,7 +29,7 @@ export function FilePickerSection({ files }: { files: FormFiles }) {
           accessibilityHint={t('files.hint')}
         >
           {files.reading ? (
-            <ActivityIndicator color={colors.primary} />
+            <TicketLoader size="small" />
           ) : (
             <Ionicons name="document-attach-outline" size={22} color={colors.primary} />
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +43,7 @@ import { showToast } from '@/stores/toastStore';
 import { useUIStore } from '@/stores/uiStore';
 import type { ListMember, ListReminderLevel } from '@/types/occasionListTypes';
 import type { Occasion } from '@/types/occasionTypes';
+import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
 
 const LEVELS: ListReminderLevel[] = ['all', 'day', 'none'];
 
@@ -110,7 +111,7 @@ export default function OccasionListScreen() {
       return (
         <SafeAreaView style={styles.safe} edges={['top']}>
           <ScreenHeader title="" onBack={() => exitScreen('/occasion-lists')} />
-          <View style={styles.centered}><ActivityIndicator color={colors.primary} size="large" /></View>
+          <View style={styles.centered}><TicketLoader /></View>
         </SafeAreaView>
       );
     }
@@ -333,7 +334,7 @@ export default function OccasionListScreen() {
               <PrimaryButton variant="outline" label={t('loadError.retry')} onPress={() => { setInviteFailed(false); setInviteCode(null); }} disabled={offline} />
             </>
           ) : (
-            <ActivityIndicator color={colors.primary} />
+            <TicketLoader size="small" />
           )}
         </SettingsCard>
 

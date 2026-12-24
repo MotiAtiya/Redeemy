@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, I18nManager, Platform } from 'react-native';
+import { View, StyleSheet, I18nManager, Platform } from 'react-native';
 import { Stack, useRouter, useSegments, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthState } from '@/hooks/useAuthState';
@@ -29,6 +29,7 @@ import { AuthStatus } from '@/types/userTypes';
 import { configureGoogleSignIn } from '@/lib/auth';
 import { logEvent } from '@/lib/eventLog';
 import { getSavedLanguage, resolveLanguage, initI18n, applyRTL, restartApp } from '@/lib/i18n';
+import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
 
 // One-time module-level setup
 configureGoogleSignIn();
@@ -104,7 +105,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   if (authStatus === AuthStatus.LOADING) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <TicketLoader />
       </View>
     );
   }
@@ -143,9 +144,8 @@ export default function RootLayout() {
 
   if (!i18nReady) {
     return (
-      <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#4A9E8E" />
-      </View>
+      // Before the language is known: a short wait shows nothing (the loader needs its words)
+      <View style={[styles.loading, { backgroundColor: colors.background }]} />
     );
   }
 

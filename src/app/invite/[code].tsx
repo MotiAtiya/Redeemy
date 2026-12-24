@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,7 @@ import { showToast } from '@/stores/toastStore';
 import { useUIStore } from '@/stores/uiStore';
 import type { ListInvite } from '@/types/occasionListTypes';
 import type { OccasionType } from '@/types/occasionTypes';
+import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
 
 const JOIN_ERRORS: Record<JoinListError, string> = {
   'invalid-code': 'occasionLists.landing.errors.invalidCode',
@@ -99,7 +100,7 @@ export default function InviteScreen() {
   if (invite === undefined && !loadFailed) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.centered}><ActivityIndicator color={colors.primary} size="large" /></View>
+        <View style={styles.centered}><TicketLoader /></View>
       </SafeAreaView>
     );
   }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Builds every app icon from one drawing: the tilted ticket with a ✓.
+ * Builds every app icon from one drawing: the tilted ticket with a ✓, and the
+ * images shown when a link to the site is shared (brand kit, "תמונת שיתוף").
  *
  *   node scripts/build-icons.mjs
  *
@@ -68,6 +69,14 @@ function svg({ theme = 'light', background = true, rounded = false, scale = 1, s
   );
 }
 
+// The occasions drawing (a calendar with a heart), white on teal, for the invite image.
+const CALENDAR =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 20 72 76" style="width:230px;height:243px"><g transform="rotate(-8 60 60)">' +
+  '<rect x="30" y="34" width="60" height="56" rx="9" fill="#FFFFFF"/><path d="M30 43A9 9 0 0 1 39 34H81A9 9 0 0 1 90 43V50H30Z" fill="#DDF0EB"/>' +
+  '<rect x="42" y="27" width="6" height="14" rx="3" fill="#24544A"/><rect x="72" y="27" width="6" height="14" rx="3" fill="#24544A"/>' +
+  '<path d="M0 7C-6 3 -10 -1 -10 -5A5 5 0 0 1 0 -7A5 5 0 0 1 10 -5C10 -1 6 3 0 7Z" transform="translate(60 69) scale(1.5)" fill="#387466" stroke="#387466" stroke-width="1" stroke-linejoin="round"/>' +
+  '</g></svg>';
+
 // ── What gets written ───────────────────────────────────────────────────────
 // Android's adaptive canvas shows its middle two thirds, so the ticket there is
 // 2/3 the size; a maskable web icon keeps it inside the 80 % safe circle.
@@ -94,20 +103,44 @@ const OUT = [
   { file: 'public/icon-192.png', size: 192, svg: svg() },
   { file: 'public/icon-512.png', size: 512, svg: svg() },
   { file: 'public/icon-maskable-512.png', size: 512, svg: svg({ scale: 0.85 }) },
+  // Link previews (WhatsApp, Telegram, Facebook): 1200 × 630, everything in the
+  // middle square, because WhatsApp sometimes crops to one.
+  { file: 'public/og.png', width: 1200, height: 630, html: sharePage(
+    `<div style="width:300px;height:300px;margin:-60px 0 -50px">${svg({ background: false })}</div>` +
+    `<div class="word" style="font-size:112px">Redeemy</div>`) },
+  { file: 'public/og-invite.png', width: 1200, height: 630, html: sharePage(
+    `${CALENDAR}<div class="title">הוזמנת לרשימת אירועים</div>` +
+    `<div style="display:flex;align-items:center;gap:6px;opacity:.85;direction:ltr"><div style="width:60px;height:60px;margin:-8px -2px -8px -6px">${svg({ background: false })}</div><div class="word" style="font-size:38px">Redeemy</div></div>`) },
 ];
+
+/** A share image page: the teal tile's gradient with its content centred. The wordmark is Rubik 700 (brand kit). */
+function sharePage(content) {
+  return '<!doctype html><html dir="rtl"><head><meta charset="utf-8">' +
+    '<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700&display=block" rel="stylesheet">' +
+    '<style>html,body{margin:0}body{width:1200px;height:630px;background:linear-gradient(#41806F,#2F6A5C);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Rubik,sans-serif;color:#fff}' +
+    '.word{font-weight:700;letter-spacing:-.01em}.title{font-weight:700;font-size:54px;line-height:1.2}svg{display:block;width:100%;height:100%}</style></head>' +
+    `<body>${content}</body></html>`;
+}
+
 
 const work = mkdtempSync(join(tmpdir(), 'redeemy-icons-'));
 try {
   for (const item of OUT) {
     const target = join(ROOT, item.file);
     mkdirSync(resolve(target, '..'), { recursive: true });
-    if (!item.size) {
+    if (!item.size && !item.html) {
       writeFileSync(target, item.svg + '\n');
       continue;
     }
     const page = join(work, 'page.html');
-    const sized = item.svg.replace('<svg ', `<svg width="${item.size}" height="${item.size}" style="display:block" `);
-    writeFileSync(page, `<!doctype html><html><head><style>html,body{margin:0;background:transparent}</style></head><body>${sized}</body></html>`);
+    const width = item.width ?? item.size;
+    const height = item.height ?? item.size;
+    if (item.html) {
+      writeFileSync(page, item.html);
+    } else {
+      const sized = item.svg.replace('<svg ', `<svg width="${item.size}" height="${item.size}" style="display:block" `);
+      writeFileSync(page, `<!doctype html><html><head><style>html,body{margin:0;background:transparent}</style></head><body>${sized}</body></html>`);
+    }
     execFileSync(CHROME, [
       '--headless=new',
       '--disable-gpu',
@@ -115,11 +148,13 @@ try {
       '--hide-scrollbars',
       '--force-device-scale-factor=1',
       '--default-background-color=00000000',
-      `--window-size=${item.size},${item.size}`,
+      `--window-size=${width},${height}`,
+      // Time for the web font of the share images
+      ...(item.html ? ['--virtual-time-budget=5000'] : []),
       `--screenshot=${target}`,
       `file://${page}`,
     ], { stdio: 'ignore' });
-    console.log(`${item.file}  ${item.size}×${item.size}`);
+    console.log(`${item.file}  ${width}×${height}`);
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

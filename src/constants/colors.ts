@@ -28,6 +28,11 @@ export interface AppColors {
   urgencyRedSurface: string;
   urgencyAmberSurface: string;
   urgencyGreenSurface: string;
+  /** Brand drawings (logo, illustrations, loaders): a lighter and a deeper shade of `primary`, the calendar rings, and the amber reminder dot. Never for text. */
+  brandSoft: string;
+  brandDeep: string;
+  brandRing: string;
+  brandAccent: string;
 }
 
 export const lightColors: AppColors = {
@@ -55,6 +60,10 @@ export const lightColors: AppColors = {
   urgencyRedSurface: '#FEE2E2',
   urgencyAmberSurface: '#FEF3C7',
   urgencyGreenSurface: '#DCFCE7',
+  brandSoft: '#8FC7BA',
+  brandDeep: '#2F6A5C',
+  brandRing: '#24544A',
+  brandAccent: '#F2B84B',
 };
 
 export const darkColors: AppColors = {
@@ -82,4 +91,8 @@ export const darkColors: AppColors = {
   urgencyRedSurface: '#3B1212',
   urgencyAmberSurface: '#3B2A0A',
   urgencyGreenSurface: '#0D2B1A',
+  brandSoft: '#4E8C81',
+  brandDeep: '#5FA396',
+  brandRing: '#3E7D72',
+  brandAccent: '#F2B84B',
 };

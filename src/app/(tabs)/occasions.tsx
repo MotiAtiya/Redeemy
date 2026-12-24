@@ -167,7 +167,7 @@ export default function OccasionsScreen() {
       hasItems={occasions.length > 0}
       noResults={t('occasions.noResults')}
       empty={{
-        icon: 'heart-outline',
+        illustration: 'occasions',
         title: t('occasions.empty.title'),
         subtitle: t('occasions.empty.subtitle'),
         action: t('occasions.empty.action'),

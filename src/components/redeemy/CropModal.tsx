@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   Text,
   PanResponder,
-  ActivityIndicator,
   I18nManager,
   Platform,
   type ViewStyle,
@@ -24,6 +23,7 @@ import {
   type Size,
 } from '@/lib/cropGeometry';
 import { IconButton } from './IconButton';
+import { TicketLoader } from './brand/TicketLoader';
 
 const HANDLE_SIZE = 30;
 // On native RTL, screen coordinates and the drawn image are mirrored. Browsers
@@ -286,7 +286,7 @@ export function CropModal({ uri, width, height, onCrop, onCancel }: Props) {
             disabled={!cropRect || cropping || rotating}
           >
             {cropping
-              ? <ActivityIndicator color="#FFFFFF" size="small" />
+              ? <TicketLoader size="small" color="#FFFFFF" />
               : <Text style={styles.doneText}>{t('crop.done')}</Text>
             }
           </TouchableOpacity>

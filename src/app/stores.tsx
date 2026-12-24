@@ -106,7 +106,7 @@ export default function StoresScreen() {
             <EmptyState icon="search-outline" title={t('stores.noResults')} />
           ) : (
             <EmptyState
-              icon="storefront-outline"
+              illustration="credits"
               title={t('stores.empty.title')}
               subtitle={t('stores.empty.subtitle')}
               actionLabel={t('stores.empty.action')}

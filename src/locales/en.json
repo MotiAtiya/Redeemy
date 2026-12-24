@@ -483,6 +483,7 @@
     }
   },
   "common": {
+    "loading": "Loading",
     "cancel": "Cancel",
     "error": "Error",
     "ok": "OK",

@@ -1,10 +1,12 @@
-import { useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { EmptyState } from './EmptyState';
+import { ListSkeleton } from './brand/ListSkeleton';
+import type { IllustrationName } from './brand/Illustration';
 import { FilterChips } from './FilterChips';
 import { IconButton } from './IconButton';
 import { LoadError, useLoadFailed } from './LoadError';
@@ -43,7 +45,7 @@ interface Props<T extends { id: string }, K extends string, F extends string, G 
   /** Whether the list has anything before search and filter. */
   hasItems: boolean;
   noResults: string;
-  empty: { icon: ComponentProps<typeof Ionicons>['name']; title: string; subtitle: string; action: string };
+  empty: { illustration: IllustrationName; title: string; subtitle: string; action: string };
   onAdd: () => void;
 }
 
@@ -60,9 +62,9 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
     if (hasItems) return <EmptyState icon="search-outline" title={noResults} />;
     // Not "nothing here yet": the list may have items that did not arrive
     if (loadFailed) return <LoadError full />;
-    if (isLoading) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+    if (isLoading) return <ListSkeleton />;
     return (
-      <EmptyState icon={empty.icon} title={empty.title} subtitle={empty.subtitle} actionLabel={empty.action} onAction={onAdd} />
+      <EmptyState illustration={empty.illustration} title={empty.title} subtitle={empty.subtitle} actionLabel={empty.action} onAction={onAdd} />
     );
   }
 
@@ -151,7 +153,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 28, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 24, alignItems: 'center' },
-  loading: { flex: 1 },
   list: { flex: 1 },
   listContent: { paddingTop: 4, paddingBottom: 100 },
   listContentEmpty: { flex: 1 },

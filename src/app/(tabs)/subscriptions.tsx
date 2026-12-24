@@ -88,7 +88,7 @@ export default function SubscriptionsScreen() {
       hasItems={active.length > 0}
       noResults={t('subscriptions.noResults')}
       empty={{
-        icon: 'repeat-outline',
+        illustration: 'subscriptions',
         title: t('subscriptions.empty.title'),
         subtitle: t('subscriptions.empty.subtitle'),
         action: t('subscriptions.empty.action'),

@@ -73,7 +73,7 @@ export function DocumentsList({ title, top }: { title?: string; top?: ReactNode 
       hasItems={documents.length > 0}
       noResults={t('documents.noResults')}
       empty={{
-        icon: 'documents-outline',
+        illustration: 'documents',
         title: t('documents.empty.title'),
         subtitle: t('documents.empty.subtitle'),
         action: t('documents.empty.action'),

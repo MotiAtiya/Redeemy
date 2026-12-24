@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ComponentProps } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { HDate } from '@hebcal/core';
@@ -25,6 +25,7 @@ import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import type { Feature } from '@/stores/syncStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
+import { ListSkeleton } from '@/components/redeemy/brand/ListSkeleton';
 
 const FEATURES: Feature[] = ['credits', 'subscriptions', 'documents', 'warranties', 'occasions'];
 
@@ -100,10 +101,10 @@ export default function HomeScreen() {
   function renderBody() {
     if (!hasAnything) {
       if (loadFailed) return <LoadError full />;
-      if (isLoading) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+      if (isLoading) return <ListSkeleton />;
       return (
         <EmptyState
-          icon="calendar-outline"
+          illustration="home"
           title={t('home.empty.title')}
           subtitle={t('home.empty.subtitle')}
           actionLabel={t('home.empty.action')}
@@ -210,7 +211,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
   dateLine: { fontSize: 13, fontWeight: '500', alignSelf: 'flex-start' },
   title: { fontSize: 30, fontWeight: '800', alignSelf: 'flex-start', marginTop: 2 },
-  loading: { flex: 1, marginTop: 80 },
   sectionTitle: { fontSize: 13, fontWeight: '700', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8, alignSelf: 'flex-start' },
   quiet: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 4, padding: 14, borderRadius: 16 },
   quietTitle: { fontSize: 16, fontWeight: '700', alignSelf: 'flex-start' },

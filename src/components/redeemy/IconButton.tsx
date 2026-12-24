@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { TicketLoader } from './brand/TicketLoader';
 
 interface Props {
   icon: ComponentProps<typeof Ionicons>['name'];
@@ -36,7 +37,7 @@ export function IconButton({ icon, label, onPress, size = 24, color, disabled, l
       aria-busy={loading}
     >
       {loading
-        ? <ActivityIndicator size="small" color={color ?? colors.primary} />
+        ? <TicketLoader size="small" color={color ?? colors.primary} />
         : <Ionicons name={icon} size={size} color={color ?? colors.textPrimary} />}
     </TouchableOpacity>
   );

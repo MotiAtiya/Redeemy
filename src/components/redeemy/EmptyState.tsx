@@ -3,22 +3,29 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { PrimaryButton } from './PrimaryButton';
+import { Illustration, type IllustrationName } from './brand/Illustration';
 
 interface Props {
-  icon: ComponentProps<typeof Ionicons>['name'];
+  /** A list that is empty because nothing was added yet gets its drawing; other messages (no results, errors) an icon. */
+  illustration?: IllustrationName;
+  icon?: ComponentProps<typeof Ionicons>['name'];
   title: string;
   subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
 }
 
-export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: Props) {
+export function EmptyState({ illustration, icon = 'search-outline', title, subtitle, actionLabel, onAction }: Props) {
   const colors = useAppTheme();
   return (
     <View style={styles.container}>
-      <View style={[styles.circle, { backgroundColor: colors.primarySurface }]}>
-        <Ionicons name={icon} size={32} color={colors.primary} />
-      </View>
+      {illustration ? (
+        <Illustration name={illustration} />
+      ) : (
+        <View style={[styles.circle, { backgroundColor: colors.primarySurface }]}>
+          <Ionicons name={icon} size={32} color={colors.primary} />
+        </View>
+      )}
       <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
       {!!subtitle && <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
       {actionLabel && onAction && <PrimaryButton label={actionLabel} onPress={onAction} style={styles.action} />}

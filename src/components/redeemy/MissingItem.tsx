@@ -1,9 +1,10 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { NotFoundScreen } from '@/components/redeemy/NotFoundScreen';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { featureRoute } from '@/lib/exitScreen';
 import { useSyncStore, type Feature } from '@/stores/syncStore';
 import { useUIStore } from '@/stores/uiStore';
+import { TicketLoader } from './brand/TicketLoader';
 
 interface Props {
   feature: Feature;
@@ -24,7 +25,7 @@ export function MissingItem({ feature, message }: Props) {
   if (confirmed || offline) return <NotFoundScreen message={message} fallback={featureRoute[feature]} />;
   return (
     <View style={[styles.loading, { backgroundColor: colors.background }]}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <TicketLoader />
     </View>
   );
 }
