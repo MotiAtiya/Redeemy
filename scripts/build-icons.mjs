@@ -147,7 +147,7 @@ for (const [w, h, dpr, bar] of IPHONES) {
       // A box of the screen's size, not the window: headless Chrome keeps its
       // window at least 500px wide, which put the ticket right of the middle.
       html: '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}' + splashCss +
-        `.screen{position:relative;width:${w}px;height:${h}px;overflow:hidden}.screen #splash{position:absolute;top:${bar}px;animation:none}` +
+        `.screen{position:relative;width:${w}px;height:${h}px;overflow:hidden}.screen #splash{position:absolute;top:${bar}px;animation:none}.screen #splash .check{animation:none;stroke-dashoffset:105}` +
         // Behind the status bar: the colour at the top of the opening screen
         '.screen{background:#41806f}@media (prefers-color-scheme: dark){.screen{background:#0d1f1e}}' +
         `</style></head><body><div class="screen">${splashMarkup}</div></body></html>`,

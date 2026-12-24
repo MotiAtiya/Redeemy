@@ -123,6 +123,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
     document.body.style.backgroundColor = pageColor;
     resampleBarColors();
   }, [pageColor]);
+  // index.html says "light dark" so the browser's blank page before the first paint follows the
+  // phone; once the app runs, its own theme decides (form controls, scrollbars, default text)
+  useEffect(() => {
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+  }, [isDark]);
   useEffect(() => setThemeColor(themeMode === 'system' ? null : colors.background), [themeMode, colors.background]);
 
   return (

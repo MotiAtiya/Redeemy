@@ -8,6 +8,8 @@
     <!-- Private family site: keep it out of search engines. -->
     <meta name="robots" content="noindex, nofollow" />
     <meta name="format-detection" content="telephone=no" />
+    <!-- The browser's own background before the page paints: dark in dark mode, not white -->
+    <meta name="color-scheme" content="light dark" />
 
     <!-- Link previews. scripts/build-vercel.mjs serves /invite/* a copy with the invite image and title. -->
     <meta property="og:site_name" content="Redeemy" />
@@ -58,6 +60,7 @@
       html,
       body {
         height: 100%;
+        background-color: #f0fdfa;
       }
       body {
         overflow: hidden;
@@ -67,6 +70,7 @@
         background-color: #f0fdfa;
       }
       @media (prefers-color-scheme: dark) {
+        html,
         body {
           background-color: #0d1f1e;
         }
@@ -90,8 +94,8 @@
       /* splash:start */
       /*
        * Opening screen (brand kit, "פתיחה"): the ticket without its ✓, shown
-       * before the code arrives. src/lib/splash.web.ts draws the ✓ and takes it
-       * away. The iPhone startup images
+       * before the code arrives; its ✓ is drawn right away. src/lib/splash.web.ts
+       * takes it away once the app is ready and the ✓ is done. The iPhone startup images
        * (public/splash/, scripts/build-icons.mjs) are the same picture.
        */
       #splash {
@@ -105,28 +109,48 @@
         gap: 4px;
         background: linear-gradient(#41806f, #2f6a5c);
         color: #ffffff;
-        --ticket: #ffffff;
         --hole: #387466;
         transition: opacity 0.2s ease-out;
         /* If the app never starts, do not hide the page behind it forever */
         animation: splash-gone 0.2s 15s forwards;
       }
-      #splash svg {
+      #splash .mark {
+        position: relative;
         width: 132px;
         height: 132px;
         margin: -22px 0 -18px;
+      }
+      #splash .mark img,
+      #splash .mark svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #splash .mark .dark {
+        display: none;
       }
       #splash .word {
         font: 700 30px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         letter-spacing: -0.01em;
       }
+      /* The ✓ is drawn as soon as the page shows, while the app loads behind it */
       #splash .check {
         stroke-dasharray: 100 110;
-        stroke-dashoffset: 105;
+        animation: splash-check 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both;
       }
-      #splash.draw .check {
-        stroke-dashoffset: 0;
-        transition: stroke-dashoffset 0.3s cubic-bezier(0.65, 0, 0.35, 1);
+      @keyframes splash-check {
+        from {
+          stroke-dashoffset: 105;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .check {
+          animation: none;
+        }
       }
       #splash.out {
         opacity: 0;
@@ -136,8 +160,13 @@
         #splash {
           background: #0d1f1e;
           color: #f0fdfa;
-          --ticket: #7dbdb1;
           --hole: #0d1f1e;
+        }
+        #splash .mark .light {
+          display: none;
+        }
+        #splash .mark .dark {
+          display: block;
         }
       }
       @keyframes splash-gone {
@@ -167,13 +196,15 @@
   <body>
     <noscript>יש להפעיל JavaScript כדי להשתמש באפליקציה. JavaScript is required to run this app.</noscript>
     <div id="splash" aria-hidden="true">
-      <svg viewBox="0 0 100 100">
-        <g transform="rotate(-10 50 50)">
-          <path fill="var(--ticket)" d="M24 30H76A6 6 0 0 1 82 36V43A7 7 0 0 0 82 57V64A6 6 0 0 1 76 70H24A6 6 0 0 1 18 64V57A7 7 0 0 0 18 43V36A6 6 0 0 1 24 30Z" />
-          <path fill="none" stroke="var(--hole)" stroke-width="2.5" stroke-dasharray="3 3.5" stroke-linecap="round" d="M66 35.5V64.5" />
-          <path class="check" fill="none" stroke="var(--hole)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M32 50.5L39.5 58L53 44.5" />
-        </g>
-      </svg>
+      <!-- An image, not inline SVG: Safari paints a page only once it has text or an image, and
+           without one the iPhone faded its startup image into a blank white page first. -->
+      <div class="mark">
+        <img class="light" alt="" width="132" height="132" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg transform='rotate(-10 50 50)'%3E%3Cpath fill='%23FFFFFF' d='M24 30H76A6 6 0 0 1 82 36V43A7 7 0 0 0 82 57V64A6 6 0 0 1 76 70H24A6 6 0 0 1 18 64V57A7 7 0 0 0 18 43V36A6 6 0 0 1 24 30Z'/%3E%3Cpath fill='none' stroke='%23387466' stroke-width='2.5' stroke-dasharray='3 3.5' stroke-linecap='round' d='M66 35.5V64.5'/%3E%3C/g%3E%3C/svg%3E" />
+        <img class="dark" alt="" width="132" height="132" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg transform='rotate(-10 50 50)'%3E%3Cpath fill='%237DBDB1' d='M24 30H76A6 6 0 0 1 82 36V43A7 7 0 0 0 82 57V64A6 6 0 0 1 76 70H24A6 6 0 0 1 18 64V57A7 7 0 0 0 18 43V36A6 6 0 0 1 24 30Z'/%3E%3Cpath fill='none' stroke='%230D1F1E' stroke-width='2.5' stroke-dasharray='3 3.5' stroke-linecap='round' d='M66 35.5V64.5'/%3E%3C/g%3E%3C/svg%3E" />
+        <svg viewBox="0 0 100 100">
+          <path class="check" transform="rotate(-10 50 50)" fill="none" stroke="var(--hole)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M32 50.5L39.5 58L53 44.5" />
+        </svg>
+      </div>
       <div class="word">Redeemy</div>
     </div>
     <div id="root"></div>
