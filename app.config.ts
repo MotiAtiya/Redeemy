@@ -33,6 +33,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.redeemy.app',
     versionCode: 1,
     icon: './assets/images/icon.png',
+    adaptiveIcon: {
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+      backgroundColor: '#387466',
+    },
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
   },
   web: {
@@ -48,9 +54,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#5F9E8F',
-        image: './assets/images/icon.png',
-        imageWidth: 200,
+        backgroundColor: '#387466',
+        image: './assets/images/splash-icon.png',
+        imageWidth: 240,
       },
     ],
     'expo-font',
@@ -59,8 +65,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-notifications',
       {
-        icon: './assets/images/icon.png',
-        color: '#5F9E8F',
+        icon: './assets/images/notification-icon.png',
+        color: '#387466',
         sounds: [],
       },
     ],

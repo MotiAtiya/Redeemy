@@ -156,6 +156,7 @@ A document vault, not only things that expire. `src/constants/documentTypes.ts` 
 
 - `npm run typecheck`, `npm run test:ci`
 - Trying the app without touching real data: `firebase emulators:start --only auth,firestore,storage --project redeemy-39e9b`, then `FIREBASE_EMULATOR_HOST=localhost npx expo start --web`, then `node scripts/seed-emulator.mjs [--items]` (test account and sample items; the sign-in is in the script).
+- App icon: one drawing (the tilted ticket with a ✓) in `scripts/build-icons.mjs`. `npm run build:icons` writes `assets/brand/*.svg` and every PNG (iPhone, Android adaptive + notification, splash, in-app logos, favicon, web manifest) with headless Chrome. Never edit the PNGs by hand.
 - `npm run test:rules` — security rules on the local emulator. Run it after every change in `firebase/*.rules`, and deploy rules before the app that needs them.
 
 ---
