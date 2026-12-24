@@ -37,7 +37,7 @@ Stored at 12:00 local (`atNoon`, applied by `stripUndefined`/`buildUpdatePayload
 - **Browser version** — the same app through react-native-web. Platform differences live in `.web.ts(x)` files next to the native file, never in copies of a screen
 - **react-i18next** — `he.json` + `en.json` under `src/locales/`
 - **TypeScript strict mode**
-- **Colors**: always via `useAppTheme()` hook (supports dark mode). Never hardcode colors.
+- **Colors**: always via `useAppTheme()` hook (supports dark mode). Never hardcode colors. The device scheme comes from `useSystemScheme` (in the browser react-native-web's `useColorScheme` misses switches); `AppFrame.web.tsx` keeps the `theme-color` tags (behind the clock) in step.
 - All async data operations live in `src/lib/` (e.g. `firestoreCredits.ts`, `firestoreSubscriptions.ts`). Screens never import Firebase SDK directly.
 
 ---
@@ -149,6 +149,7 @@ A document vault, not only things that expire. `src/constants/documentTypes.ts` 
 - `server/sendReminders.ts` runs once a day, reuses `computeReminders` in Israel time, and sends through `web-push` to the browsers in `pushSubscriptions`. `public/sw.js` shows the notification; it caches nothing.
 - The site is https://redeemy.vercel.app (Vercel project `redeemy`). Every push to its production branch, `web-version`, deploys it. After merging to `main`, change the production branch in Vercel.
 - On iPhone, push works only after the site was added to the home screen. The hour setting applies to phones only.
+- Storage CORS: the browser reads photo bytes (share, download, ZIP export) only because the bucket allows the site: `firebase/storage-cors.json`, applied with `gcloud storage buckets update gs://redeemy-39e9b.firebasestorage.app --cors-file=firebase/storage-cors.json`. A new domain must be added there.
 - Server settings: `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `CRON_SECRET`, `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` (the site's own URL).
 
 ## Checks

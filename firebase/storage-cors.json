@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://redeemy.vercel.app", "http://localhost:8081"],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length"],
+    "maxAgeSeconds": 3600
+  }
+]

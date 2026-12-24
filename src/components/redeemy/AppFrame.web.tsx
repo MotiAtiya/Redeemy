@@ -1,8 +1,10 @@
 import { useEffect, type ComponentType, type ReactNode } from 'react';
 import { I18nManager, StyleSheet, View, useWindowDimensions, type ViewProps } from 'react-native';
+import { darkColors, lightColors } from '@/constants/colors';
 import { MAX_CONTENT_WIDTH } from '@/constants/layout';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import '@/lib/popStateGuard.web';
+import { useSettingsStore } from '@/stores/settingsStore';
 
 // react-native-web supports `dir`; React Native's types do not list it.
 const DirectionView = View as unknown as ComponentType<ViewProps & { dir: 'rtl' | 'ltr' }>;
@@ -60,6 +62,29 @@ function useNoFocusZoomOnIOS() {
 }
 
 /**
+ * The colour behind the clock and battery. An iPhone home-screen app does not
+ * notice a changed content attribute, only new elements, so the tags are
+ * replaced. Following the device there is one per scheme, and the phone
+ * itself picks between them the moment the device switches.
+ */
+function setThemeColor(forced: string | null): void {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.remove());
+  const tags: { media?: string; content: string }[] = forced
+    ? [{ content: forced }]
+    : [
+        { media: '(prefers-color-scheme: light)', content: lightColors.background },
+        { media: '(prefers-color-scheme: dark)', content: darkColors.background },
+      ];
+  for (const { media, content } of tags) {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    if (media) meta.media = media;
+    meta.content = content;
+    document.head.appendChild(meta);
+  }
+}
+
+/**
  * Web root: tells react-native-web which way start/end point, centres the app
  * on wide screens, and carries the theme out to the page around it.
  */
@@ -72,12 +97,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useVisibleViewport();
   useNoFocusZoomOnIOS();
 
+  const themeMode = useSettingsStore((s) => s.themeMode);
   useEffect(() => {
     document.body.style.backgroundColor = pageColor;
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', colors.background);
-  }, [pageColor, colors.background]);
+  }, [pageColor]);
+  useEffect(() => setThemeColor(themeMode === 'system' ? null : colors.background), [themeMode, colors.background]);
 
   return (
     <DirectionView dir={I18nManager.isRTL ? 'rtl' : 'ltr'} style={styles.page}>
