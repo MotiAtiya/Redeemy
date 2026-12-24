@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { registerNotificationCategories } from '@/lib/notifications';
@@ -21,13 +20,12 @@ import { exitScreen } from '@/lib/exitScreen';
 import { textStart } from '@/lib/textStart';
 import { useTranslation } from 'react-i18next';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { IconButton } from '@/components/redeemy/IconButton';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import { QuickStart } from '@/components/redeemy/onboarding/QuickStart';
+import { LogoTicket } from '@/components/redeemy/brand/Logo';
 
-const logoLight = require('../../assets/images/logo-light.png');
-const logoDark = require('../../assets/images/logo-dark.png');
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -68,7 +66,6 @@ export default function OnboardingScreen() {
   const push = usePushToggle();
   const colors = useAppTheme();
   const isRTL = I18nManager.isRTL;
-  const isDark = useIsDark();
   const familyId = useSettingsStore((s) => s.familyId);
   const hasOnboarded = useSettingsStore((s) => s.hasOnboarded);
   const setHasOnboarded = useSettingsStore((s) => s.setHasOnboarded);
@@ -155,7 +152,7 @@ export default function OnboardingScreen() {
   const pushNote = push.failed ? 'failed' : pushBlocked ? push.state : null;
 
   function renderPicture(icon?: IconName) {
-    if (!icon) return <Image source={isDark ? logoDark : logoLight} style={styles.logo} contentFit="contain" />;
+    if (!icon) return <LogoTicket size={180} style={styles.logo} />;
     return (
       <View style={[styles.iconCircle, { backgroundColor: colors.primarySurface }]}>
         <Ionicons name={icon} size={52} color={colors.primary} />
@@ -318,7 +315,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 40,
   },
-  logo: { width: 120, height: 120, borderRadius: 28, marginBottom: 40 },
+  // The ticket fills only the middle of its box
+  logo: { marginTop: -36, marginBottom: 4 },
   title: {
     fontSize: 26,
     fontWeight: '700',

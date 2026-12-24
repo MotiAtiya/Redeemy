@@ -19,15 +19,12 @@ import {
   isAppleAuthAvailable,
   mapFirebaseAuthError,
 } from '@/lib/auth';
-import { Image } from 'expo-image';
-import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { FormField } from '@/components/redeemy/FormField';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import type { AppColors } from '@/constants/colors';
 import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
-
-const logoLight = require('../../../assets/images/logo-light.png');
-const logoDark = require('../../../assets/images/logo-dark.png');
+import { LogoTicket, Wordmark } from '@/components/redeemy/brand/Logo';
 
 function makeStyles(colors: AppColors) {
   return StyleSheet.create({
@@ -35,9 +32,9 @@ function makeStyles(colors: AppColors) {
     flex: { flex: 1 },
     container: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 24 },
     header: { alignItems: 'center', marginBottom: 40 },
-    logoImage: { width: 90, height: 90, borderRadius: 20 },
-    appName: { fontSize: 26, fontWeight: '700', color: colors.textPrimary, marginTop: 12 },
-    tagline: { fontSize: 14, color: colors.textSecondary, marginTop: 4 },
+    // The ticket fills only the middle of its box
+    logo: { marginTop: -18, marginBottom: -12 },
+    tagline: { fontSize: 14, color: colors.textSecondary, marginTop: 8 },
     form: { width: '100%' },
     title: { fontSize: 24, fontWeight: '600', color: colors.textPrimary, marginBottom: 24, alignSelf: 'flex-start' },
     fieldContainer: { marginBottom: 16 },
@@ -72,7 +69,6 @@ function makeStyles(colors: AppColors) {
 export default function SignInScreen() {
   const router = useRouter();
   const colors = useAppTheme();
-  const isDark = useIsDark();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
 
@@ -165,12 +161,8 @@ export default function SignInScreen() {
           showsVerticalScrollIndicator={false}
         >
         <View style={styles.header}>
-          <Image
-            source={isDark ? logoDark : logoLight}
-            style={styles.logoImage}
-            contentFit="contain"
-          />
-          <Text style={styles.appName}>Redeemy</Text>
+          <LogoTicket size={116} style={styles.logo} />
+          <Wordmark fontSize={34} />
           <Text style={styles.tagline}>{t('auth.tagline')}</Text>
         </View>
 

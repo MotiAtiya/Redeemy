@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Image } from 'expo-image';
 import { Avatar } from '@/components/redeemy/Avatar';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -22,18 +21,17 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore, type DateFormat, type CurrencyCode, CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 import { useFamilyStore } from '@/stores/familyStore';
 import { useOccasionListsStore } from '@/stores/occasionListsStore';
-import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { openStoreReview } from '@/lib/storeReview';
 import { useRemindersOn } from '@/hooks/usePush';
 import { useExportData } from '@/hooks/useExportData';
 
-const logoLight = require('../../assets/images/logo-light.png');
-const logoDark = require('../../assets/images/logo-dark.png');
 import { saveLanguage, resolveLanguage, applyRTL, restartApp, type AppLanguage } from '@/lib/i18n';
 import i18n from '@/lib/i18n';
 import { ChoiceSheet } from '@/components/redeemy/ChoiceSheet';
 import { RowSeparator, SectionTitle, SettingsCard, SettingsRow, SwitchRow } from '@/components/redeemy/SettingsList';
 import { ScreenHeader } from '@/components/redeemy/ScreenHeader';
+import { LogoTicket, Wordmark } from '@/components/redeemy/brand/Logo';
 import { exitScreen } from '@/lib/exitScreen';
 import { enableVaultLock, forgetVaultLock, unlockVault, vaultLockSupported } from '@/lib/vaultLock';
 import { showToast } from '@/stores/toastStore';
@@ -64,11 +62,8 @@ function makeStyles(colors: AppColors) {
     displayName: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, alignSelf: 'flex-start' },
     email: { fontSize: 13, color: colors.textSecondary, marginTop: 1, alignSelf: 'flex-start' },
     aboutAppName: {
-      fontSize: 20,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      textAlign: 'center',
-      marginBottom: 4,
+      marginTop: 2,
+      marginBottom: 8,
     },
     aboutTagline: {
       fontSize: 14,
@@ -86,11 +81,10 @@ function makeStyles(colors: AppColors) {
       paddingVertical: 28,
       paddingHorizontal: 16,
     },
-    aboutLogoImage: {
-      width: 88,
-      height: 88,
-      borderRadius: 20,
-      marginBottom: 14,
+    // The ticket fills only the middle of its box
+    aboutLogo: {
+      marginTop: -18,
+      marginBottom: -12,
     },
   });
 }
@@ -105,7 +99,6 @@ function openSupportMail() {
 export default function SettingsScreen() {
   const router = useRouter();
   const colors = useAppTheme();
-  const isDark = useIsDark();
   const isRTL = I18nManager.isRTL;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
@@ -344,8 +337,8 @@ export default function SettingsScreen() {
 
         <SectionTitle>{t('more.sections.about')}</SectionTitle>
         <SettingsCard style={styles.aboutHeader}>
-          <Image source={isDark ? logoDark : logoLight} style={styles.aboutLogoImage} contentFit="contain" />
-          <Text style={styles.aboutAppName}>Redeemy</Text>
+          <LogoTicket size={100} holeColor={colors.surface} style={styles.aboutLogo} />
+          <Wordmark fontSize={28} style={styles.aboutAppName} />
           <Text style={styles.aboutTagline}>{t('more.about.tagline')}</Text>
           <Text style={styles.aboutVersion}>{t('more.about.version', { version: `\u2066${Constants.expoConfig?.version ?? ''}\u2069` })}</Text>
         </SettingsCard>
