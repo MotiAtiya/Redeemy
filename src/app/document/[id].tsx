@@ -51,6 +51,7 @@ function DocumentDetailScreen() {
         title: `${typeLabel} · ${document.ownerName}`,
         detail: expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry'),
         code: document.notes?.trim() || undefined,
+        fileName: [typeLabel, document.ownerName].filter(Boolean).join(' - '),
       }}
       onEdit={() => router.push(`/add-document?documentId=${document.id}`)}
       deletion={{

@@ -536,7 +536,10 @@
     "addPhoto": "הוספת תמונה",
     "removePhoto": "הסרת תמונה {{number}}",
     "photoNumber": "תמונה {{number}} מתוך {{total}}",
+    "photoNumberShort": "תמונה {{number}}",
     "savePhoto": "שמירת התמונה",
+    "sharePhoto": "שיתוף התמונה",
+    "downloadPhoto": "הורדת התמונה",
     "rotatePhoto": "סיבוב התמונה",
     "stepNumber": "שלב {{number}} מתוך {{total}}",
     "removeFilter": "הסרת הסינון {{name}}",
@@ -567,12 +570,18 @@
     "openLink": "פתיחת הקישור",
     "copyLink": "העתקת הקישור"
   },
+  "photoName": {
+    "credit": "זיכוי {{store}} {{amount}}",
+    "warranty": "אחריות {{name}}"
+  },
   "image": {
     "openError": "לא ניתן לפתוח את התמונה. נסו תמונה אחרת.",
     "savedTitle": "נשמר",
     "savedMessage": "התמונה נשמרה בגלריה.",
     "saveError": "לא ניתן לשמור את התמונה. נסו שוב.",
-    "permissionDenied": "אפשרו ל-Redeemy גישה לתמונות בהגדרות המכשיר."
+    "permissionDenied": "אפשרו ל-Redeemy גישה לתמונות בהגדרות המכשיר.",
+    "shareReadyTitle": "התמונה מוכנה",
+    "shareReady": "הקישו שוב על השיתוף."
   },
   "toasts": {
     "created": {

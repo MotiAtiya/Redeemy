@@ -7,8 +7,9 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
-import { downloadImageToLibrary } from '@/lib/imageDownload';
+import { canShareImages, downloadImageToLibrary, prepareImage, shareImage } from '@/lib/imageDownload';
 import type { DocumentImage } from '@/lib/imageUpload';
+import { photoFileName } from '@/lib/photoFileName';
 import { textStart } from '@/lib/textStart';
 import type { Rotation } from '@/lib/zoom';
 import { IconButton } from './IconButton';
@@ -21,6 +22,8 @@ export interface PhotoCaption {
   detail?: string;
   /** A voucher code, a policy number: large, with a copy button. */
   code?: string;
+  /** The name a saved or shared photo gets, e.g. "זיכוי זארה ₪250" (made safe by photoFileName). */
+  fileName: string;
 }
 
 interface Props {
@@ -28,8 +31,6 @@ interface Props {
   /** The photo to open on; null while the viewer is closed. */
   openAt: number | null;
   onClose: () => void;
-  /** Start of the file name when a photo is saved. */
-  filenamePrefix: string;
   caption?: PhotoCaption;
 }
 
@@ -41,7 +42,7 @@ const KEEP_AWAKE_TAG = 'photo-viewer';
  * the next photo, swipe down to close. The screen stays on while it is open, so
  * it does not go dark while the cashier scans.
  */
-export function PhotoViewer({ images, openAt, onClose, filenamePrefix, caption }: Props) {
+export function PhotoViewer({ images, openAt, onClose, caption }: Props) {
   const { t } = useTranslation();
   const colors = useAppTheme();
   const isDark = useIsDark();
@@ -49,7 +50,8 @@ export function PhotoViewer({ images, openAt, onClose, filenamePrefix, caption }
   const isOpen = openAt !== null && images.length > 0;
   const [index, setIndex] = useState(0);
   const [rotation, setRotation] = useState<Rotation>(0);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<'share' | 'file' | null>(null);
+  const [canShare] = useState(canShareImages);
   const [copied, setCopied] = useState(false);
   const count = images.length;
   const isRTL = I18nManager.isRTL;
@@ -85,18 +87,34 @@ export function PhotoViewer({ images, openAt, onClose, filenamePrefix, caption }
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, count, isRTL]);
 
-  async function save() {
+  // The photo on screen is fetched ahead, so the share sheet opens right after the tap
+  const currentUrl = isOpen ? images[index]?.url : undefined;
+  useEffect(() => {
+    if (currentUrl && canShare) prepareImage(currentUrl);
+  }, [currentUrl, canShare]);
+
+  async function save(via: 'share' | 'file') {
     const url = images[index]?.url;
-    if (!url) return;
-    setSaving(true);
-    await downloadImageToLibrary({
-      url,
-      filenamePrefix,
-      onPermissionDenied: () => Alert.alert(t('common.error'), t('image.permissionDenied')),
-      onSuccess: () => Alert.alert(t('image.savedTitle'), t('image.savedMessage')),
-      onError: () => Alert.alert(t('common.error'), t('image.saveError')),
+    if (!url || saving) return;
+    setSaving(via);
+    const filename = photoFileName(caption?.fileName ?? 'Redeemy', {
+      number: index + 1,
+      total: count,
+      label: t('common.photoNumberShort', { number: index + 1 }),
     });
-    setSaving(false);
+    const onError = () => Alert.alert(t('common.error'), t('image.saveError'));
+    if (via === 'share') {
+      await shareImage({ url, filename, onError, onTryAgain: () => Alert.alert(t('image.shareReadyTitle'), t('image.shareReady')) });
+    } else {
+      await downloadImageToLibrary({
+        url,
+        filename,
+        onPermissionDenied: () => Alert.alert(t('common.error'), t('image.permissionDenied')),
+        onSuccess: () => Alert.alert(t('image.savedTitle'), t('image.savedMessage')),
+        onError,
+      });
+    }
+    setSaving(null);
   }
 
   async function copyCode() {
@@ -137,13 +155,23 @@ export function PhotoViewer({ images, openAt, onClose, filenamePrefix, caption }
                 color={colors.textSecondary}
                 onPress={() => setRotation((turn) => ((turn + 90) % 360) as Rotation)}
               />
+              {canShare && (
+                <IconButton
+                  icon="share-outline"
+                  label={t('common.sharePhoto')}
+                  size={22}
+                  color={colors.textSecondary}
+                  onPress={() => save('share')}
+                  loading={saving === 'share'}
+                />
+              )}
               <IconButton
-                icon={Platform.OS === 'web' ? 'share-outline' : 'download-outline'}
-                label={t('common.savePhoto')}
+                icon="arrow-down-circle-outline"
+                label={t(Platform.OS === 'web' ? 'common.downloadPhoto' : 'common.savePhoto')}
                 size={22}
                 color={colors.textSecondary}
-                onPress={save}
-                loading={saving}
+                onPress={() => save('file')}
+                loading={saving === 'file'}
               />
             </>
           }

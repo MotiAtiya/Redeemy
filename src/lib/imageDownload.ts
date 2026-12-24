@@ -1,33 +1,46 @@
+import { Platform, Share } from 'react-native';
 import * as MediaLibrary from 'expo-media-library';
 import * as FileSystem from 'expo-file-system/legacy';
 
 /**
- * Downloads a remote image to the device's media library. The caller decides
- * what to do on each branch via the callbacks — the helper itself does not
- * touch the UI (no Alert / no toast / no translations).
+ * Saving and sharing a photo. The helpers never touch the UI (no Alert, no
+ * toast, no translations): outcomes come back through the callbacks.
  *
- * Returns nothing; outcomes are reported through the provided callbacks.
- *   onPermissionDenied → user said no to MediaLibrary access
+ *   onPermissionDenied → the user said no to photo library access
  *   onSuccess          → image saved
  *   onError            → any other failure (network, IO, …)
  *
- * Used by every detail-screen image carousel; the file naming prefix is
- * cosmetic (it's the cached temp filename — the saved gallery entry uses the
- * library's own naming).
+ * The share sheet shows the file name (saving to Files, a mail attachment);
+ * the gallery names its photos itself.
  */
 interface DownloadOptions {
   /** Remote URL to download from. */
   url: string;
-  /** Cosmetic prefix for the temp filename, e.g. 'redeemy-doc'. */
-  filenamePrefix?: string;
+  /** The file name without extension (photoFileName): what the photo is of. */
+  filename: string;
   onPermissionDenied: () => void;
   onSuccess: () => void;
   onError: (error: unknown) => void;
 }
 
+interface ShareOptions {
+  url: string;
+  filename: string;
+  onError: (error: unknown) => void;
+  /** Browser only: the share sheet could not open in time; the photo is ready now, so a second tap works. */
+  onTryAgain: () => void;
+}
+
+async function toCache(url: string, filename: string): Promise<string> {
+  // A Hebrew name with spaces, as part of a file:// address
+  const { uri } = await FileSystem.downloadAsync(url, `${FileSystem.cacheDirectory}${encodeURIComponent(filename)}.jpg`);
+  return uri;
+}
+
+/** Saves the photo straight into the device's gallery. */
 export async function downloadImageToLibrary({
   url,
-  filenamePrefix = 'redeemy',
+  filename,
   onPermissionDenied,
   onSuccess,
   onError,
@@ -38,12 +51,29 @@ export async function downloadImageToLibrary({
       onPermissionDenied();
       return;
     }
-    const filename = `${filenamePrefix}-${Date.now()}.jpg`;
-    const localUri = FileSystem.cacheDirectory + filename;
-    const { uri } = await FileSystem.downloadAsync(url, localUri);
-    await MediaLibrary.saveToLibraryAsync(uri);
+    await MediaLibrary.saveToLibraryAsync(await toCache(url, filename));
     onSuccess();
   } catch (error) {
     onError(error);
   }
 }
+
+/**
+ * The system share sheet with the photo itself. iPhone only for now: React
+ * Native's Share sends only text on Android; sharing a file there needs
+ * expo-sharing, so a new store build.
+ */
+export function canShareImages(): boolean {
+  return Platform.OS === 'ios';
+}
+
+export async function shareImage({ url, filename, onError }: ShareOptions): Promise<void> {
+  try {
+    await Share.share({ url: await toCache(url, filename) });
+  } catch (error) {
+    onError(error);
+  }
+}
+
+/** Browser only: fetches the photo ahead, so the share sheet opens at once. */
+export function prepareImage(_url: string): void {}

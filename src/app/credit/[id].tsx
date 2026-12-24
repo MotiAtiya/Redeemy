@@ -17,6 +17,7 @@ import { exitScreen } from '@/lib/exitScreen';
 import { expiryBadge } from '@/lib/expiryBadge';
 import { deleteCredit, updateCredit } from '@/lib/firestoreCredits';
 import { formatCurrency } from '@/lib/formatCurrency';
+import { amountForName } from '@/lib/photoFileName';
 import { formatDate } from '@/lib/formatDate';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
@@ -95,6 +96,7 @@ export default function CreditDetailScreen() {
           title: c.storeName,
           detail: [formatCurrency(c.amount, symbol), expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry')].join(' · '),
           code: c.notes?.trim() || undefined,
+          fileName: t('photoName.credit', { store: c.storeName, amount: amountForName(c.amount, symbol) }),
         }}
         onEdit={editForm}
         ended={isRedeemed || hasExpired

@@ -50,7 +50,7 @@ export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit
         onMenu={() => setMenuOpen(true)}
       />
       <ScrollView style={styles.safe} contentContainerStyle={styles.content}>
-        <ItemPhotos images={images} filenamePrefix={`redeemy-${kind}`} caption={photoCaption} />
+        <ItemPhotos images={images} caption={photoCaption} />
         {children}
         <DetailAddedFooter item={item} canDelete={canDelete} />
       </ScrollView>

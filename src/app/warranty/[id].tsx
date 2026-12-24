@@ -93,6 +93,7 @@ function WarrantyDetailScreen() {
         title: product || w.storeName,
         detail: [product ? w.storeName : '', expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry')].filter(Boolean).join(' · '),
         code: w.notes?.trim() || undefined,
+        fileName: t('photoName.warranty', { name: [product, w.storeName].filter(Boolean).join(' - ') }),
       }}
       onEdit={editForm}
       ended={isClosed || hasExpired
