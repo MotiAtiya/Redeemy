@@ -85,6 +85,27 @@ function setThemeColor(forced: string | null): void {
 }
 
 /**
+ * Since iOS 26 Safari ignores theme-color: the bars behind the clock and at
+ * the bottom take the page's colour, sampled when the page loads or when a
+ * fixed element comes or goes, not when a colour changes. A full-width fixed
+ * strip in the new colour at each edge, there for two frames, makes it look again; without
+ * it the bars keep the old theme until the app is reopened.
+ */
+function resampleBarColors(): void {
+  if (!CSS.supports('-webkit-touch-callout', 'none')) return; // iPhone and iPad only
+  const color = getComputedStyle(document.body).backgroundColor;
+  // One at each edge: the clock, and Safari's toolbar at the bottom. 16px: with the
+  // opaque status bar the safe-area inset is 0, and a 0px strip is not sampled.
+  const strips = ['top', 'bottom'].map((edge) => {
+    const strip = document.createElement('div');
+    strip.setAttribute('aria-hidden', 'true');
+    strip.style.cssText = `position:fixed;${edge}:0;left:0;right:0;height:16px;z-index:2147483647;pointer-events:none;background:${color}`;
+    return document.body.appendChild(strip);
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => strips.forEach((strip) => strip.remove())));
+}
+
+/**
  * Web root: tells react-native-web which way start/end point, centres the app
  * on wide screens, and carries the theme out to the page around it.
  */
@@ -100,6 +121,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const themeMode = useSettingsStore((s) => s.themeMode);
   useEffect(() => {
     document.body.style.backgroundColor = pageColor;
+    resampleBarColors();
   }, [pageColor]);
   useEffect(() => setThemeColor(themeMode === 'system' ? null : colors.background), [themeMode, colors.background]);
 

@@ -37,7 +37,7 @@ Stored at 12:00 local (`atNoon`, applied by `stripUndefined`/`buildUpdatePayload
 - **Browser version** — the same app through react-native-web. Platform differences live in `.web.ts(x)` files next to the native file, never in copies of a screen
 - **react-i18next** — `he.json` + `en.json` under `src/locales/`
 - **TypeScript strict mode**
-- **Colors**: always via `useAppTheme()` hook (supports dark mode). Never hardcode colors. The device scheme comes from `useSystemScheme` (in the browser react-native-web's `useColorScheme` misses switches); `AppFrame.web.tsx` keeps the `theme-color` tags (behind the clock) in step.
+- **Colors**: always via `useAppTheme()` hook (supports dark mode). Never hardcode colors. The device scheme comes from `useSystemScheme` (in the browser react-native-web's `useColorScheme` misses switches); `AppFrame.web.tsx` carries the theme to the page: since iOS 26 the bars behind the clock and at the bottom ignore `theme-color` and sample the page, only on load or when a fixed element comes or goes, so a theme change inserts a fixed strip for two frames (`resampleBarColors`).
 - All async data operations live in `src/lib/` (e.g. `firestoreCredits.ts`, `firestoreSubscriptions.ts`). Screens never import Firebase SDK directly.
 
 ---
