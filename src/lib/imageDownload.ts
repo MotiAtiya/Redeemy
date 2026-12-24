@@ -75,5 +75,10 @@ export async function shareImage({ url, filename, onError }: ShareOptions): Prom
   }
 }
 
+/** Whether the download button works here. On phones it saves to the gallery. */
+export function canDownloadImages(): boolean {
+  return true;
+}
+
 /** Browser only: fetches the photo ahead, so the share sheet opens at once. */
 export function prepareImage(_url: string): void {}

@@ -7,7 +7,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
-import { canShareImages, downloadImageToLibrary, prepareImage, shareImage } from '@/lib/imageDownload';
+import { canDownloadImages, canShareImages, downloadImageToLibrary, prepareImage, shareImage } from '@/lib/imageDownload';
 import type { DocumentImage } from '@/lib/imageUpload';
 import { photoFileName } from '@/lib/photoFileName';
 import { textStart } from '@/lib/textStart';
@@ -52,6 +52,7 @@ export function PhotoViewer({ images, openAt, onClose, caption }: Props) {
   const [rotation, setRotation] = useState<Rotation>(0);
   const [saving, setSaving] = useState<'share' | 'file' | null>(null);
   const [canShare] = useState(canShareImages);
+  const [canDownload] = useState(canDownloadImages);
   const [copied, setCopied] = useState(false);
   const count = images.length;
   const isRTL = I18nManager.isRTL;
@@ -165,14 +166,16 @@ export function PhotoViewer({ images, openAt, onClose, caption }: Props) {
                   loading={saving === 'share'}
                 />
               )}
-              <IconButton
-                icon="arrow-down-circle-outline"
-                label={t(Platform.OS === 'web' ? 'common.downloadPhoto' : 'common.savePhoto')}
-                size={22}
-                color={colors.textSecondary}
-                onPress={() => save('file')}
-                loading={saving === 'file'}
-              />
+              {canDownload && (
+                <IconButton
+                  icon="arrow-down-circle-outline"
+                  label={t(Platform.OS === 'web' ? 'common.downloadPhoto' : 'common.savePhoto')}
+                  size={22}
+                  color={colors.textSecondary}
+                  onPress={() => save('file')}
+                  loading={saving === 'file'}
+                />
+              )}
             </>
           }
         />

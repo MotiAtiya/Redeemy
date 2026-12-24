@@ -1,4 +1,5 @@
 import type {
+  canDownloadImages as NativeCanDownload,
   canShareImages as NativeCanShare,
   downloadImageToLibrary as NativeDownload,
   prepareImage as NativePrepare,
@@ -41,6 +42,14 @@ function toFile(blob: Blob, filename: string): File {
 export const canShareImages: typeof NativeCanShare = () =>
   typeof navigator.canShare === 'function' &&
   navigator.canShare({ files: [new File([], 'photo.jpg', { type: 'image/jpeg' })] });
+
+/**
+ * An iPhone home-screen app has no downloads: the file opens in a preview
+ * instead. There the share sheet's "Save Image" and "Save to Files" do it,
+ * so the button is left out. In Safari itself a download goes to Files.
+ */
+export const canDownloadImages: typeof NativeCanDownload = () =>
+  (navigator as Navigator & { standalone?: boolean }).standalone !== true;
 
 function openLink(href: string, attributes: Partial<HTMLAnchorElement>): void {
   const link = document.createElement('a');
