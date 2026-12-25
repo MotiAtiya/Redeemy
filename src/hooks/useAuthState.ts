@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocFromCache } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { clearOfflineCache, markOfflineCacheInUse } from '@/lib/offlineCache';
 import { clearAllLocalStores } from '@/lib/userDataCleanup';
@@ -26,6 +26,33 @@ function clearSignedOutUser(): void {
   });
 }
 
+type UserDoc = { hasOnboarded?: boolean; displayName?: string; photoURL?: string };
+
+/**
+ * The user's /users/{uid} document. A returning user whose copy kept on this
+ * device says they finished onboarding is answered from it at once: the
+ * server is asked only otherwise (a new user or device), since opening the
+ * connection and reading took seconds on every start. Null if there is none
+ * or the server could not be reached.
+ */
+async function readUserDoc(uid: string): Promise<UserDoc | null> {
+  const ref = doc(db, 'users', uid);
+  try {
+    const cached = await getDocFromCache(ref);
+    const data = cached.exists() ? (cached.data() as UserDoc) : null;
+    if (data?.hasOnboarded) return data;
+  } catch {
+    // Not kept on this device
+  }
+  try {
+    const snap = await getDoc(ref);
+    return snap.exists() ? (snap.data() as UserDoc) : null;
+  } catch {
+    // Network/permission error: treated as not onboarded (safer than skipping onboarding)
+    return null;
+  }
+}
+
 /**
  * Listens to Firebase onAuthStateChanged and keeps authStore in sync.
  * Call once at the root layout — never in leaf screens.
@@ -35,8 +62,9 @@ function clearSignedOutUser(): void {
  * user skips onboarding, and a brand-new OAuth account on a device that has
  * leftover hasOnboarded=true from a previous user still gets onboarding shown.
  *
- * The Firestore read happens BEFORE setAuthStatus(AUTHENTICATED) so AuthGate
- * always reads the correct hasOnboarded value when it decides where to redirect.
+ * The document is read BEFORE setAuthStatus(AUTHENTICATED) so AuthGate
+ * always reads the correct hasOnboarded value when it decides where to redirect;
+ * see readUserDoc for why this is quick for a returning user.
  */
 export function useAuthState() {
   const authStatus = useAuthStore((s) => s.authStatus);
@@ -68,15 +96,7 @@ export function useAuthState() {
 
       // Resolve onboarding + displayName from /users/{uid} BEFORE flipping
       // authStatus, so AuthGate runs once with consistent values.
-      type UserDoc = { hasOnboarded?: boolean; displayName?: string; photoURL?: string };
-      let docData: UserDoc | null = null;
-      try {
-        const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
-        if (snap.exists()) docData = snap.data() as UserDoc;
-      } catch {
-        // Network/permission error — fall through with null docData; user
-        // will be treated as not onboarded (safer than skipping onboarding).
-      }
+      const docData = await readUserDoc(firebaseUser.uid);
       if (!active || latestUid !== firebaseUser.uid) return;
 
       setHasOnboarded(!!docData?.hasOnboarded);

@@ -152,6 +152,31 @@ describe('signing in and out', () => {
     expect(useSettingsStore.getState().hasOnboarded).toBe(true);
   });
 
+  test('a returning user opens from the copy on the device, without waiting for the server', async () => {
+    const firestore = jest.requireMock('firebase/firestore');
+    const { getDoc, getDocFromCache } = firestore;
+    firestore.getDocFromCache = getDoc;
+    firestore.getDoc = () => new Promise(() => {});
+    fake.data = { 'users/r': { hasOnboarded: true, displayName: 'Rina' } };
+    render(<Gate />);
+    await step(() => mockAuthCallback({ uid: 'r', displayName: null }));
+    firestore.getDoc = getDoc;
+    firestore.getDocFromCache = getDocFromCache;
+    expect(useAuthStore.getState()).toMatchObject({ currentUser: { uid: 'r', displayName: 'Rina' }, authStatus: AuthStatus.AUTHENTICATED });
+    expect(useSettingsStore.getState().hasOnboarded).toBe(true);
+  });
+
+  test('a copy on the device without onboarding still asks the server', async () => {
+    const firestore = jest.requireMock('firebase/firestore');
+    const { getDocFromCache } = firestore;
+    firestore.getDocFromCache = async () => ({ exists: () => true, data: () => ({}) });
+    fake.data = { 'users/s': { hasOnboarded: true } };
+    render(<Gate />);
+    await step(() => mockAuthCallback({ uid: 's' }));
+    firestore.getDocFromCache = getDocFromCache;
+    expect(useSettingsStore.getState().hasOnboarded).toBe(true);
+  });
+
   test('a missing user document is created at sign-in', async () => {
     render(<Gate />);
     await step(() => mockAuthCallback({ uid: 'n', email: 'n@x.co', displayName: 'Noa', photoURL: null }));

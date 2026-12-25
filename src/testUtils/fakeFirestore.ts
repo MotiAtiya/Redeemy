@@ -118,6 +118,8 @@ export const firestoreMock = {
   deleteField: () => DELETE,
   getDoc,
   getDocFromServer: getDoc,
+  // Nothing is kept on the device unless a test says so
+  getDocFromCache: async (ref: any) => { throw new Error(`${ref.path} is not cached`); },
   getDocs: async (q: any) => runQuery(q),
   setDoc: (ref: any, data: Data, options?: any) => write('set', ref.path, data, !!options?.merge),
   updateDoc: (ref: any, data: Data) => write('update', ref.path, data),
