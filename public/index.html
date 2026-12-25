@@ -164,14 +164,20 @@
       /* splash:end */
       /*
        * While the opening screen is up (classes set in <head>, removed by
-       * hideSplash): the page behind it in its bottom colour, so nothing light
-       * shows before it paints; in the home-screen app it is as tall as the
-       * part under the status bar, which the iPhone gets wrong for the first
-       * frames, so the ticket stays where the startup image has it.
+       * hideSplash): Safari paints the page's background a moment before the
+       * opening screen, so the background is the opening screen's own
+       * gradient, over the same height (below it, its bottom colour); a plain
+       * colour showed as a flash. In the home-screen app the opening screen
+       * is as tall as the part under the status bar, which the iPhone gets
+       * wrong for the first frames, so the ticket stays where the startup
+       * image has it.
        */
-      html.splashing,
+      html.splashing {
+        background: #2f6a5c linear-gradient(#41806f, #2f6a5c) no-repeat;
+        background-size: 100% var(--splash-h, 100%);
+      }
       html.splashing body {
-        background-color: #2f6a5c;
+        background: transparent;
       }
       html.splash-fit #splash {
         bottom: auto;
