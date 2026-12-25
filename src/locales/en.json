@@ -491,6 +491,7 @@
     "off": "Off",
     "continue": "Continue",
     "save": "Save",
+    "saving": "Saving…",
     "choosePhotoSource": "How do you want to add the photo?",
     "exitForm": {
       "title": "Exit form?",

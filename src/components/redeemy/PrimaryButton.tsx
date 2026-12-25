@@ -12,11 +12,13 @@ interface Props {
   variant?: 'primary' | 'outline' | 'danger' | 'dangerOutline';
   disabled?: boolean;
   loading?: boolean;
+  /** Said next to the loader while loading ("שומרים…"); the label itself when missing. */
+  loadingLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
 /** The wide button at the bottom of a screen, sheet or form. */
-export function PrimaryButton({ label, onPress, icon, variant = 'primary', disabled = false, loading = false, style }: Props) {
+export function PrimaryButton({ label, onPress, icon, variant = 'primary', disabled = false, loading = false, loadingLabel, style }: Props) {
   const colors = useAppTheme();
   const isOutline = variant === 'outline' || variant === 'dangerOutline';
   const accent = variant === 'danger' || variant === 'dangerOutline' ? colors.danger : colors.primary;
@@ -39,7 +41,10 @@ export function PrimaryButton({ label, onPress, icon, variant = 'primary', disab
       aria-busy={loading}
     >
       {loading ? (
-        <TicketLoader size="small" color={color} />
+        <>
+          <TicketLoader size="small" color={color} />
+          <Text style={[styles.text, isOutline && styles.outlineText, { color }]}>{loadingLabel ?? label}</Text>
+        </>
       ) : (
         <>
           {icon && <Ionicons name={icon} size={20} color={color} />}

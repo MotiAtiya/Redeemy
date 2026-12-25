@@ -304,6 +304,7 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
           onPress={count > 0 ? save : onDone}
           variant={count > 0 ? 'primary' : 'outline'}
           loading={saving}
+          loadingLabel={t('common.saving')}
         />
         {onFamilyCode && (
           <TouchableOpacity style={styles.link} onPress={onFamilyCode} accessibilityRole="button">

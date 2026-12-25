@@ -71,7 +71,7 @@ export function StepFormScreen({ title, form, canContinue, continueLabel, saveLa
             ? <StepProgressBar totalSteps={form.stepCount} currentStep={form.index} />
             : <View style={styles.noProgress} />}
           <View pointerEvents={settledStep === form.step ? 'auto' : 'none'}>
-            <PrimaryButton label={label} onPress={form.isSummary ? onSave : form.goNext} disabled={!canContinue} loading={saving} />
+            <PrimaryButton label={label} onPress={form.isSummary ? onSave : form.goNext} disabled={!canContinue} loading={saving} loadingLabel={t('common.saving')} />
           </View>
         </View>
       </Animated.View>
