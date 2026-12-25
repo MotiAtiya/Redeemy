@@ -19,6 +19,10 @@ export function hideSplash(): void {
   const limit = new Promise((resolve) => setTimeout(resolve, CHECK_WAIT_LIMIT_MS));
   void Promise.race([checkDone, limit]).then(() => {
     splash.classList.add('out');
-    setTimeout(() => splash.remove(), FADE_MS);
+    setTimeout(() => {
+      splash.remove();
+      // The page behind it in the app's own colours again (index.html)
+      document.documentElement.classList.remove('splashing', 'splash-fit');
+    }, FADE_MS);
   });
 }

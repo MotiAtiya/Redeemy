@@ -124,11 +124,12 @@ function sharePage(content) {
 
 
 // iPhone startup images for the home-screen app: the opening screen of
-// public/index.html (its #splash styles and markup), at each screen size, in
-// light and dark. iOS picks one by the media query written into index.html.
-// The home-screen app's page starts under the opaque status bar, so the
-// picture is centred in the part below it (the bar's height, last), or the
-// ticket would jump when the page takes over.
+// public/index.html (its #splash styles and markup), at each screen size.
+// One per size, in the brand teal for light and dark alike: with a light and a
+// dark one, iOS showed the dark one to a light phone. The home-screen app's
+// page starts under the opaque status bar, so the picture is centred in the
+// part below it (the bar's height, last), or the ticket would jump when the
+// page takes over; index.html is told the same heights (splash-fit).
 const IPHONES = [
   // CSS width × height, pixel ratio, status bar
   [440, 956, 3, 62], [402, 874, 3, 62], [420, 912, 3, 62], [430, 932, 3, 59], [393, 852, 3, 59], [428, 926, 3, 47],
@@ -140,16 +141,16 @@ const splashCss = indexHtml.match(/\/\* splash:start \*\/([\s\S]*?)\/\* splash:e
 const splashMarkup = indexHtml.match(/<div id="splash"[\s\S]*?<div class="word">Redeemy<\/div>\s*<\/div>/)?.[0];
 if (!splashCss || !splashMarkup) throw new Error('public/index.html: #splash styles or markup not found');
 for (const [w, h, dpr, bar] of IPHONES) {
-  for (const scheme of ['light', 'dark']) {
+  {
     OUT.push({
-      file: `public/splash/${w * dpr}x${h * dpr}-${scheme}.png`,
-      width: w, height: h, dpr, scheme,
+      file: `public/splash/${w * dpr}x${h * dpr}.png`,
+      width: w, height: h, dpr,
       // A box of the screen's size, not the window: headless Chrome keeps its
       // window at least 500px wide, which put the ticket right of the middle.
       html: '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}' + splashCss +
         `.screen{position:relative;width:${w}px;height:${h}px;overflow:hidden}.screen #splash{position:absolute;top:${bar}px;animation:none}.screen #splash .check{animation:none;stroke-dashoffset:105}` +
         // Behind the status bar: the colour at the top of the opening screen
-        '.screen{background:#41806f}@media (prefers-color-scheme: dark){.screen{background:#0d1f1e}}' +
+        '.screen{background:#41806f}' +
         `</style></head><body><div class="screen">${splashMarkup}</div></body></html>`,
     });
   }
@@ -194,13 +195,30 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 
-/** Lists the startup images in public/index.html, between its startup-images markers. */
+/**
+ * Lists the startup images in public/index.html, between its startup-images
+ * markers, with the script that marks the opening screen's time (splashing)
+ * and, in the home-screen app, gives it the height under the status bar.
+ */
 function writeStartupImageLinks() {
-  const links = IPHONES.flatMap(([w, h, dpr]) => ['light', 'dark'].map((scheme) =>
-    `    <link rel="apple-touch-startup-image" media="screen and (device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait) and (prefers-color-scheme: ${scheme})" href="/splash/${w * dpr}x${h * dpr}-${scheme}.png" />`));
+  const links = IPHONES.map(([w, h, dpr]) =>
+    `    <link rel="apple-touch-startup-image" media="screen and (device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)" href="/splash/${w * dpr}x${h * dpr}.png" />`);
+  const bars = Object.fromEntries(IPHONES.map(([, h, dpr, bar]) => [`${h}x${dpr}`, bar]));
+  links.push(
+    '    <script>',
+    '      (function () {',
+    "        var root = document.documentElement;",
+    "        root.classList.add('splashing');",
+    `        var bar = navigator.standalone && ${JSON.stringify(bars)}[screen.height + 'x' + window.devicePixelRatio];`,
+    "        if (!bar) return;",
+    "        root.classList.add('splash-fit');",
+    "        root.style.setProperty('--splash-h', screen.height - bar + 'px');",
+    '      })();',
+    '    </script>',
+  );
   const html = readFileSync(INDEX_HTML, 'utf8').replace(
     /(<!-- startup-images:start[^>]*-->\n)[\s\S]*?(\s*<!-- startup-images:end -->)/,
-    (_, start, end) => start + links.join('\n') + end,
+    (_, start, end) => start + links.join('\n') + '\n    ' + end.trim(),
   );
   writeFileSync(INDEX_HTML, html);
 }
