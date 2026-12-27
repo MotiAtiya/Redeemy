@@ -32,6 +32,10 @@ import { getSavedLanguage, resolveLanguage, initI18n, applyRTL, restartApp } fro
 import { TicketLoader } from '@/components/redeemy/brand/TicketLoader';
 import { hideSplash } from '@/lib/splash';
 
+// The forms. In the browser they stay over the screen they came from: on a wide window
+// StepFormScreen draws them as a dialog with that screen dimmed around it.
+const FORM_PRESENTATION = Platform.OS === 'web' ? 'transparentModal' : 'modal';
+
 // One-time module-level setup
 configureGoogleSignIn();
 
@@ -177,17 +181,17 @@ export default function RootLayout() {
         <Stack.Screen name="auth/forgot-password" options={{ headerShown: false }} />
         <Stack.Screen
           name="add-credit"
-          options={{ headerShown: false, presentation: 'modal' }}
+          options={{ headerShown: false, presentation: FORM_PRESENTATION }}
         />
         <Stack.Screen
           name="add-warranty"
-          options={{ headerShown: false, presentation: 'modal' }}
+          options={{ headerShown: false, presentation: FORM_PRESENTATION }}
         />
         <Stack.Screen name="credit/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="warranty/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="store/[name]" options={{ headerShown: false }} />
         <Stack.Screen name="subscription/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="add-subscription" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="add-subscription" options={{ headerShown: false, presentation: FORM_PRESENTATION }} />
         <Stack.Screen name="stores" options={{ headerShown: false }} />
         <Stack.Screen name="account" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
@@ -198,9 +202,9 @@ export default function RootLayout() {
         <Stack.Screen name="family/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="family/join" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-        <Stack.Screen name="add-occasion" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="add-occasion" options={{ headerShown: false, presentation: FORM_PRESENTATION }} />
         <Stack.Screen name="occasion/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="add-document" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="add-document" options={{ headerShown: false, presentation: FORM_PRESENTATION }} />
         <Stack.Screen name="document/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="occasion-lists/index" options={{ headerShown: false }} />
         <Stack.Screen name="occasion-lists/create" options={{ headerShown: false }} />

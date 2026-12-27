@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ListScreen } from '@/components/redeemy/ListScreen';
@@ -8,6 +8,8 @@ import { useListFilter } from '@/hooks/useListFilter';
 import { getWarrantyDisplayName, isWarrantyExpired, warrantyMatchesSearch } from '@/lib/warrantyUtils';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
+import { useListPane } from '@/components/redeemy/ListPane';
+import { useListViewState } from '@/stores/listViewStore';
 
 type SortKey = 'expiry' | 'productName' | 'storeName' | 'recent';
 
@@ -31,10 +33,11 @@ function compare(a: Warranty, b: Warranty, sortKey: SortKey, language: string | 
 export function WarrantiesList({ title, top }: { title?: string; top?: ReactNode }) {
   const router = useRouter();
   const { t, i18n: { language } } = useTranslation();
+  const { open } = useListPane();
   const warranties = useWarrantiesStore((s) => s.warranties);
   const isLoading = useWarrantiesStore((s) => s.isLoading);
-  const [sortKey, setSortKey] = useState<SortKey>('expiry');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey] = useListViewState<SortKey>('warranties.sort', 'expiry');
+  const [searchQuery, setSearchQuery] = useListViewState('warranties.search', '');
 
   const active = useMemo(
     () => warranties.filter((w) => w.status === WarrantyStatus.ACTIVE && !isWarrantyExpired(w)),
@@ -44,7 +47,7 @@ export function WarrantiesList({ title, top }: { title?: string; top?: ReactNode
     () => [...new Set(active.map((w) => w.productType).filter((type) => !!type) as string[])],
     [active],
   );
-  const [productType, toggleProductType] = useListFilter(productTypes);
+  const [productType, toggleProductType] = useListFilter('warranties.productType', productTypes);
   const items = useMemo(
     () => active
       .filter((w) => (!productType || w.productType === productType) && warrantyMatchesSearch(w, searchQuery, language))
@@ -76,7 +79,7 @@ export function WarrantiesList({ title, top }: { title?: string; top?: ReactNode
         allLabel: t('warranties.filter.all'),
       }}
       items={items}
-      renderItem={(warranty) => <WarrantyCard warranty={warranty} onPress={() => router.push(`/warranty/${warranty.id}`)} />}
+      renderItem={(warranty) => <WarrantyCard warranty={warranty} onPress={() => open(`/warranty/${warranty.id}`)} />}
       isLoading={isLoading}
       hasItems={active.length > 0}
       noResults={t('warranties.noResults')}

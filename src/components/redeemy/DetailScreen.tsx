@@ -13,13 +13,14 @@ import { DetailAddedFooter } from './DetailAddedFooter';
 import { DetailFooter, EndedNote } from './DetailFooter';
 import { DetailScreenHeader } from './DetailScreenHeader';
 import { ItemPhotos } from './ItemPhotos';
+import { MasterDetail, useMasterDetail } from './MasterDetail';
 import type { PhotoCaption } from './PhotoViewer';
 import { PrimaryButton } from './PrimaryButton';
 
 interface Props {
   feature: Feature;
   kind: ItemKind;
-  item: { userId: string; createdAt: unknown; familyId?: string | null; listId?: string; createdBy?: string; createdByName?: string };
+  item: { id: string; userId: string; createdAt: unknown; familyId?: string | null; listId?: string; createdBy?: string; createdByName?: string };
   images?: DocumentImage[];
   /** What the photos are of, shown with them full screen. */
   photoCaption?: PhotoCaption;
@@ -33,7 +34,10 @@ interface Props {
   children: ReactNode;
 }
 
-/** The frame of the five detail screens: header, menu, photos, content and footer. */
+/**
+ * The frame of the five detail screens: header, menu, photos, content and footer.
+ * On a desktop browser window the feature's list stays beside it (MasterDetail).
+ */
 export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit, ended, deletion, footer, children }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
@@ -41,15 +45,16 @@ export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit
   const [menuOpen, setMenuOpen] = useState(false);
   const fallback = featureRoute[feature];
   const restoreLabel = ended ? t(`${kind}.action.restore`) : '';
+  const besideList = useMasterDetail();
 
-  return (
+  const screen = (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <DetailScreenHeader
         title={t(`detail.titles.${kind}`)}
         onBack={() => exitScreen(fallback)}
         onMenu={() => setMenuOpen(true)}
       />
-      <ScrollView style={styles.safe} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.safe} contentContainerStyle={[styles.content, besideList && styles.paneContent]}>
         <ItemPhotos images={images} caption={photoCaption} />
         {children}
         <DetailAddedFooter item={item} canDelete={canDelete} />
@@ -84,9 +89,13 @@ export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit
       />
     </SafeAreaView>
   );
+
+  return besideList ? <MasterDetail feature={feature} selectedId={item.id}>{screen}</MasterDetail> : screen;
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 16, gap: 12, paddingBottom: 32 },
+  // Beside the list: a readable width, not the whole window
+  paneContent: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 24 },
 });

@@ -1,10 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, I18nManager, Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, I18nManager, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useContentWidth } from '@/hooks/useContentWidth';
+import { useIsWide } from '@/hooks/useLayoutSize';
 import { useKeyboardPadding } from '@/hooks/useKeyboardPadding';
+import { MAX_CONTENT_WIDTH } from '@/constants/layout';
 import type { StepForm } from '@/hooks/useStepForm';
 import { IconButton } from './IconButton';
 import { PrimaryButton } from './PrimaryButton';
@@ -29,12 +31,19 @@ interface Props {
   children: ReactNode;
 }
 
-/** The frame of the five add / edit forms: header, animated step, progress and the main button. */
+/**
+ * The frame of the five add / edit forms: header, animated step, progress and the main button.
+ * Full screen on a phone; on a wide browser window a dialog over the screen it was opened from,
+ * closed by its X, by Escape or by a click beside it (each asks first when something changed).
+ */
 export function StepFormScreen({ title, form, canContinue, continueLabel, saveLabel, onSave, saving, overlay, children }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const contentWidth = useContentWidth();
   const keyboardPadding = useKeyboardPadding();
+  const isWide = useIsWide();
+  const windowHeight = useWindowDimensions().height;
+  const { close } = form;
 
   // "Save" appears exactly where "Continue" was. Ignore taps until the new step
   // has settled, so a double tap doesn't save without showing the summary.
@@ -44,20 +53,60 @@ export function StepFormScreen({ title, form, canContinue, continueLabel, saveLa
     return () => clearTimeout(timer);
   }, [form.step]);
 
+  // On a computer's keyboard Escape closes the dialog, and Enter does what the main button
+  // does, like a form on any site: not in a multi-line field, not on a focused button (Enter
+  // presses that one). Heard first, because react-native-web's fields keep keys to themselves,
+  // and decided once the event is over: a field (onSubmitEditing) or a sheet over the form
+  // that took the key cancels it.
+  const dialogRef = useRef<View>(null);
+  const press = form.isSummary ? onSave : form.goNext;
+  const ready = canContinue && !saving && settledStep === form.step;
+  useEffect(() => {
+    if (!isWide || Platform.OS !== 'web') return;
+    function onKey(event: KeyboardEvent) {
+      const dialog = dialogRef.current as unknown as HTMLElement | null;
+      // Another window over the form (crop, a sheet) has the keys
+      const covered = Array.from(document.querySelectorAll('[aria-modal="true"]')).some((el) => el !== dialog);
+      if (event.key === 'Escape') {
+        setTimeout(() => { if (!event.defaultPrevented && !covered) close(); }, 0);
+        return;
+      }
+      if (covered) return;
+      if (!ready || event.key !== 'Enter' || event.isComposing) return;
+      if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && target !== document.body) {
+        if (!dialog?.contains(target)) return;
+        if (target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+        if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.getAttribute('role') === 'button') return;
+      }
+      setTimeout(() => { if (!event.defaultPrevented) press(); }, 0);
+    }
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [isWide, ready, press, close]);
+
   const label = form.isSummary ? saveLabel : form.isVisit ? t('common.confirm') : (continueLabel ?? t('common.continue'));
 
-  return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.surface }]} edges={['top']}>
+  const backButton = (
+    <IconButton
+      icon={form.isStart ? 'close' : I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'}
+      label={t(form.isStart ? 'common.close' : 'common.back')}
+      onPress={form.goBack}
+    />
+  );
+
+  const content = (
+    <>
       {overlay}
       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
-        <IconButton
-          icon={form.isStart ? 'close' : I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'}
-          label={t(form.isStart ? 'common.close' : 'common.back')}
-          onPress={form.goBack}
-        />
+        {/* A dialog keeps its X at the end; back appears only once there is a step to go back to */}
+        {isWide ? (form.isStart ? <View style={styles.headerEnd} /> : backButton) : backButton}
         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
-        {/* As wide as the button, to keep the title in the middle */}
-        <View style={styles.headerEnd} />
+        {isWide
+          ? <IconButton icon="close" label={t('common.close')} onPress={close} />
+          // As wide as the button, to keep the title in the middle
+          : <View style={styles.headerEnd} />}
       </View>
 
       <Animated.View style={[styles.fill, { paddingBottom: keyboardPadding }]}>
@@ -75,9 +124,35 @@ export function StepFormScreen({ title, form, canContinue, continueLabel, saveLa
           </View>
         </View>
       </Animated.View>
+    </>
+  );
+
+  if (isWide) {
+    return (
+      <View style={styles.scrim}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
+        <View
+          ref={dialogRef}
+          style={[styles.dialog, { height: Math.min(DIALOG_MAX_HEIGHT, windowHeight - 48), backgroundColor: colors.surface }]}
+          role="dialog"
+          aria-modal
+          aria-label={title}
+        >
+          {content}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.surface }]} edges={['top']}>
+      {content}
     </SafeAreaView>
   );
 }
+
+/** Tall enough for the longest step without scrolling on a laptop screen. */
+const DIALOG_MAX_HEIGHT = 760;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -94,4 +169,19 @@ const styles = StyleSheet.create({
   headerEnd: { width: 24 },
   footer: { paddingHorizontal: 20, paddingBottom: Platform.OS === 'ios' ? 12 : 16, borderTopWidth: 1 },
   noProgress: { height: 12 },
+  // Over the whole window, the sidebar too (a dialog is only drawn on the web)
+  scrim: {
+    position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10,
+    alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'rgba(15,23,42,0.42)',
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    borderRadius: 20,
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 24 },
+    shadowOpacity: 0.28,
+    shadowRadius: 64,
+  },
 });

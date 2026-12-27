@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useCanHover } from '@/hooks/useCanHover';
+import { isImageFile, isPdfFile, useFileDrop } from '@/hooks/useFileDrop';
+import type { FormFiles } from '@/hooks/useFormFiles';
 import { MAX_PHOTOS, type FormPhotos } from '@/hooks/useFormPhotos';
 import { FormStep } from './FormStep';
 import { IconButton } from './IconButton';
@@ -12,14 +15,32 @@ interface Props {
   title: string;
   /** From useFormPhotos. */
   photos: FormPhotos;
+  /** From useFormFiles, when the step takes PDFs too: a dropped PDF goes there. */
+  files?: FormFiles;
   children?: ReactNode;
 }
 
-export function PhotoPickerStep({ title, photos, children }: Props) {
+export function PhotoPickerStep({ title, photos, files, children }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const { items, add, remove } = photos;
-  const addArea = [styles.addArea, { borderColor: colors.border, backgroundColor: colors.surface }];
+  const withMouse = useCanHover();
+
+  // In the browser: a photo or PDF dragged onto the page, or pasted
+  const dragging = useFileDrop((dropped) => {
+    const image = dropped.find(isImageFile);
+    const pdfs = dropped.filter(isPdfFile);
+    const takesPdfs = !!files?.canAdd && pdfs.length > 0;
+    if (image && photos.room > 0) void photos.addFile(image);
+    if (takesPdfs) void files.addFiles(pdfs);
+    if (!(image && photos.room > 0) && !takesPdfs) {
+      Alert.alert(t('common.dropNotAdded'), t(files?.canAdd ? 'common.dropKindsFiles' : 'common.dropKinds'));
+    }
+  });
+  const addArea = [
+    styles.addArea,
+    { borderColor: dragging ? colors.primary : colors.border, backgroundColor: dragging ? colors.primarySurface : colors.surface },
+  ];
 
   return (
     <FormStep title={title}>
@@ -34,7 +55,9 @@ export function PhotoPickerStep({ title, photos, children }: Props) {
         >
           <Ionicons name="camera-outline" size={36} color={colors.primary} />
           <Text style={[styles.addText, { color: colors.primary }]}>{t('common.addPhoto')}</Text>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('common.photosHint')}</Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>
+            {dragging ? t('common.dropHere') : withMouse ? t('common.photosDropHint') : t('common.photosHint')}
+          </Text>
         </TouchableOpacity>
       ) : (
         <View style={styles.row}>

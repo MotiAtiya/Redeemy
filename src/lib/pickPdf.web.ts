@@ -21,6 +21,15 @@ async function readPdf(file: File): Promise<PickedPdf | 'tooLarge' | 'notPdf'> {
   return { type: 'local', uri: URL.createObjectURL(file), name, size: file.size, ...preview };
 }
 
+/** PDFs dragged onto the form or pasted. */
+export async function readPdfs(files: File[], max: number): Promise<PickPdfResult> {
+  const read = await Promise.all(files.slice(0, max).map(readPdf));
+  return {
+    files: read.filter((r): r is PickedPdf => typeof r !== 'string'),
+    errors: read.filter((r): r is 'tooLarge' | 'notPdf' => typeof r === 'string'),
+  };
+}
+
 /** Opens the browser's file chooser for up to `max` PDFs. null when nothing was chosen. */
 export function pickPdf(max: number): Promise<PickPdfResult | null> {
   return new Promise((resolve) => {
@@ -37,11 +46,7 @@ export function pickPdf(max: number): Promise<PickPdfResult | null> {
     input.addEventListener('change', async () => {
       const chosen = Array.from(input.files ?? []).slice(0, max);
       if (chosen.length === 0) return done(null);
-      const read = await Promise.all(chosen.map(readPdf));
-      done({
-        files: read.filter((r): r is PickedPdf => typeof r !== 'string'),
-        errors: read.filter((r): r is 'tooLarge' | 'notPdf' => typeof r === 'string'),
-      });
+      done(await readPdfs(chosen, max));
     });
     // Safari only opens the chooser for an input that is in the page
     document.body.appendChild(input);

@@ -265,3 +265,8 @@ export async function openGallery(): Promise<PickedImage | null> {
     return null;
   }
 }
+
+/** Files are dragged or pasted only in the browser (photoPicker.web.ts). */
+export async function imageFromFile(_file: Blob): Promise<PickedImage | null> {
+  return null;
+}

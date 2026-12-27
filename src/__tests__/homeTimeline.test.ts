@@ -1,4 +1,4 @@
-import { buildHomeEntries, buildWeekStrip, groupHomeEntries, LATER_LIMIT, type HomeLists } from '@/lib/homeTimeline';
+import { buildHomeEntries, buildMonthGrid, buildWeekStrip, groupHomeEntries, LATER_LIMIT, type HomeLists } from '@/lib/homeTimeline';
 import { chargesSkipped, computeSavings } from '@/lib/savings';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import type { Document } from '@/types/documentTypes';
@@ -100,6 +100,31 @@ describe('buildWeekStrip', () => {
     expect(strip.map((d) => d.tone)).toEqual([null, 'danger', null, null, null, 'accent', null]);
     expect(strip[1].count).toBe(2);
     expect(strip[0].date.getDate()).toBe(15);
+  });
+});
+
+describe('buildMonthGrid', () => {
+  it('fills whole weeks from Sunday around this month, with the same marks as the week', () => {
+    const entries = buildHomeEntries(lists({ credits: [credit({ expirationDate: on(5, 16) })] }), NOW);
+    const { month, days } = buildMonthGrid(entries, NOW);
+    expect(month.getMonth()).toBe(5);
+    // 1 June 2026 is a Monday: from Sunday 31 May to Saturday 4 July
+    expect(days).toHaveLength(35);
+    expect(days[0].date.getDate()).toBe(31);
+    expect(days[0].inMonth).toBe(false);
+    expect(days[34].date.getDate()).toBe(4);
+    const today = days.find((d) => d.offset === 0)!;
+    expect(today.date.getDate()).toBe(15);
+    expect(days.find((d) => d.offset === 1)!.tone).toBe('danger');
+    // Days already gone carry nothing
+    expect(days.filter((d) => d.offset < 0).every((d) => d.count === 0)).toBe(true);
+  });
+
+  it('moves to a later month', () => {
+    const { month, days } = buildMonthGrid([], NOW, 2);
+    expect(month.getMonth()).toBe(7);
+    expect(days.filter((d) => d.inMonth)).toHaveLength(31);
+    expect(days[0].date.getDay()).toBe(0);
   });
 });
 

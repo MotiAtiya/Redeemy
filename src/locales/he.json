@@ -570,7 +570,12 @@
     "linkPlaceholder": "הדביקו כתובת, למשל www.example.co.il",
     "invalidLink": "זו לא כתובת אתר. בדקו שהעתקתם את כולה",
     "openLink": "פתיחת הקישור",
-    "copyLink": "העתקת הקישור"
+    "copyLink": "העתקת הקישור",
+    "dropHere": "שחררו כאן להוספה",
+    "photosDropHint": "לא חובה. עד 3 תמונות, אפשר גם לגרור לכאן או להדביק",
+    "dropNotAdded": "הקובץ לא נוסף",
+    "dropKinds": "אפשר להוסיף כאן תמונות, עד 3.",
+    "dropKindsFiles": "אפשר להוסיף כאן תמונות וקובצי PDF, עד 3 מכל סוג."
   },
   "photoName": {
     "credit": "זיכוי {{store}} {{amount}}",
@@ -1594,6 +1599,10 @@
       "title": "כאן יופיע כל מה שמתקרב",
       "subtitle": "זיכויים שעומדים לפוג, מנויים שמתחדשים, מסמכים שצריך לחדש וימי הולדת — הכל במקום אחד.",
       "action": "הוספה ראשונה"
+    },
+    "calendar": {
+      "prev": "החודש הקודם",
+      "next": "החודש הבא"
     }
   },
   "privacy": {
@@ -1893,5 +1902,29 @@
     "eventCount_two": "שני אירועים",
     "eventCount_many": "{{count}} אירועים",
     "eventCount_other": "{{count}} אירועים"
+  },
+  "sidebar": {
+    "add": "הוספה",
+    "members_one": "חבר אחד",
+    "members_two": "שני חברים",
+    "members_many": "{{count}} חברים",
+    "members_other": "{{count}} חברים"
+  },
+  "masterDetail": {
+    "pick": {
+      "credits": "בחרו זיכוי מהרשימה",
+      "subscriptions": "בחרו מנוי מהרשימה",
+      "occasions": "בחרו אירוע מהרשימה",
+      "warranties": "בחרו אחריות מהרשימה",
+      "documents": "בחרו מסמך מהרשימה"
+    },
+    "pickBody": "הוא ייפתח כאן, והרשימה תישאר לידו."
+  },
+  "search": {
+    "title": "חיפוש",
+    "placeholder": "מה מחפשים? חנות, מוצר, שם, מסמך…",
+    "hint": "חיפוש בזיכויים, במנויים, באירועים, באחריויות ובמסמכים",
+    "none": "לא נמצא דבר עבור: {{query}}",
+    "past": "לא פעיל"
   }
 }

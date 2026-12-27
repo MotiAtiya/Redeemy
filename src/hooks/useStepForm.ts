@@ -66,6 +66,8 @@ export function useStepForm<S extends string>({ steps, isEditing, values, saving
     showsProgress: !isVisit && !isEditing,
     goBack,
     goNext,
+    /** Leaves the form from any step (the close button and Escape of a dialog on a wide window). */
+    close: () => exitScreen(fallback),
     openStep: (target: S) => show('forward', target, [...returnPath, step]),
     /** On a visit: goes on to another step that the answer turned out to need, then back as before. */
     continueTo: (target: S) => show('forward', target, returnPath),

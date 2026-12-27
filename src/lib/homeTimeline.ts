@@ -165,14 +165,38 @@ export interface StripDay {
 
 const TONE_WEIGHT: Record<Tone, number> = { danger: 4, warning: 3, accent: 2, neutral: 1, success: 0 };
 
+/** What falls on the day `offset` days from today: overdue entries count as today, past days have none. */
+function markDay(entries: HomeEntry[], now: Date, offset: number): StripDay {
+  const onDay = offset < 0 ? [] : entries.filter((e) => Math.max(e.days, 0) === offset);
+  const tone = onDay.reduce<Tone | null>(
+    (loudest, e) => (!loudest || TONE_WEIGHT[e.tone] > TONE_WEIGHT[loudest] ? e.tone : loudest),
+    null,
+  );
+  return { date: addDays(now, offset), offset, tone, count: onDay.length };
+}
+
 /** The seven days from today, each with a dot for what falls on it. Overdue documents count as today. */
 export function buildWeekStrip(entries: HomeEntry[], now: Date = new Date()): StripDay[] {
-  return Array.from({ length: WEEK_DAYS }, (_, offset) => {
-    const onDay = entries.filter((e) => Math.max(e.days, 0) === offset);
-    const tone = onDay.reduce<Tone | null>(
-      (loudest, e) => (!loudest || TONE_WEIGHT[e.tone] > TONE_WEIGHT[loudest] ? e.tone : loudest),
-      null,
-    );
-    return { date: addDays(now, offset), offset, tone, count: onDay.length };
+  return Array.from({ length: WEEK_DAYS }, (_, offset) => markDay(entries, now, offset));
+}
+
+export interface MonthDay extends StripDay {
+  /** False for the days of the months before and after that fill its first and last week. */
+  inMonth: boolean;
+}
+
+/**
+ * The calendar month `monthOffset` months from today's (the wide home screen's
+ * calendar), in whole weeks from Sunday, each day marked as in the week strip.
+ */
+export function buildMonthGrid(entries: HomeEntry[], now: Date = new Date(), monthOffset = 0): { month: Date; days: MonthDay[] } {
+  const month = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1, 12);
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0, 12);
+  const first = calendarDaysUntil(month, now) - month.getDay();
+  const end = calendarDaysUntil(last, now) + (6 - last.getDay());
+  const days = Array.from({ length: end - first + 1 }, (_, i) => {
+    const mark = markDay(entries, now, first + i);
+    return { ...mark, inMonth: mark.date.getMonth() === month.getMonth() };
   });
+  return { month, days };
 }

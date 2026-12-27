@@ -259,7 +259,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
         );
       case 'photo':
         return (
-          <PhotoPickerStep title={t(canPickPdf || files.items.length > 0 ? 'addDocument.step.files' : 'addDocument.step.photo')} photos={photos}>
+          <PhotoPickerStep title={t(canPickPdf || files.items.length > 0 ? 'addDocument.step.files' : 'addDocument.step.photo')} photos={photos} files={files}>
             <FilePickerSection files={files} />
             <LinkField label={t('addDocument.link')} value={link} onChange={setLink} />
           </PhotoPickerStep>

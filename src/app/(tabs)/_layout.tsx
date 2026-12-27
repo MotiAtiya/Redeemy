@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useIsWide } from '@/hooks/useLayoutSize';
 import { lockVault } from '@/stores/vaultStore';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
@@ -16,9 +17,12 @@ function tabIcon(name: IoniconsName) {
 export default function TabLayout() {
   const colors = useAppTheme();
   const { t } = useTranslation();
+  // A wide browser window has the sidebar (AppFrame) instead
+  const isWide = useIsWide();
 
   return (
     <Tabs
+      tabBar={isWide ? () => null : undefined}
       // The vault locks again as soon as another tab is chosen
       screenListeners={({ route }) => ({
         focus: () => {

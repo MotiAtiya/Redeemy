@@ -16,7 +16,7 @@ export function itemImages(item?: { images?: DocumentImage[]; imageUrl?: string;
 export function useFormPhotos(before: DocumentImage[]) {
   const { t } = useTranslation();
   const [items, setItems] = useState<FormPhoto[]>(() => before.map((image) => ({ type: 'existing', image })));
-  const { fromCamera, fromGallery, cropOverlay } = usePhotoPicker({
+  const { fromCamera, fromGallery, fromFile, cropOverlay } = usePhotoPicker({
     maxPhotos: MAX_PHOTOS,
     currentCount: items.length,
     onAdd: (uri) => setItems((prev) => (prev.length < MAX_PHOTOS ? [...prev, { type: 'local', uri }] : prev)),
@@ -34,6 +34,9 @@ export function useFormPhotos(before: DocumentImage[]) {
     before,
     items,
     add,
+    /** A photo dragged onto the form or pasted. */
+    addFile: fromFile,
+    room: MAX_PHOTOS - items.length,
     remove: (index: number) => setItems((prev) => prev.filter((_, i) => i !== index)),
     cropOverlay,
   };

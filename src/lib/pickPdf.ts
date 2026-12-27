@@ -12,3 +12,8 @@ export const canPickPdf = false;
 export async function pickPdf(_max: number): Promise<PickPdfResult | null> {
   return null;
 }
+
+/** Files are dragged or pasted only in the browser (pickPdf.web.ts). */
+export async function readPdfs(_files: Blob[], _max: number): Promise<PickPdfResult | null> {
+  return null;
+}

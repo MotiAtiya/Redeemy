@@ -5,6 +5,8 @@ import { DocumentsList } from '@/components/redeemy/vault/DocumentsList';
 import { VaultGate } from '@/components/redeemy/vault/VaultGate';
 import { VaultSwitch, type VaultPart } from '@/components/redeemy/vault/VaultSwitch';
 import { WarrantiesList } from '@/components/redeemy/vault/WarrantiesList';
+import { MasterDetail, useMasterDetail } from '@/components/redeemy/MasterDetail';
+import { useIsWide } from '@/hooks/useLayoutSize';
 import { isWarrantyExpired } from '@/lib/warrantyUtils';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
@@ -30,12 +32,15 @@ export default function VaultScreen() {
     { value: 'warranties' as const, label: t('vault.warranties', { count: warrantyCount }) },
   ], [t, documentCount, warrantyCount]);
 
-  const top = <VaultSwitch label={t('vault.title')} parts={parts} selected={part} onSelect={setPart} />;
+  // A wide window lists warranties and documents apart in the sidebar: no switch, each its own title
+  const isWide = useIsWide();
+  const besideItem = useMasterDetail();
+  const top = isWide ? undefined : <VaultSwitch label={t('vault.title')} parts={parts} selected={part} onSelect={setPart} />;
   return (
     <VaultGate>
-      {part === 'documents'
-        ? <DocumentsList title={t('vault.title')} top={top} />
-        : <WarrantiesList title={t('vault.title')} top={top} />}
+      {besideItem ? <MasterDetail feature={part} /> : part === 'documents'
+        ? <DocumentsList title={isWide ? t('tabs.documents') : t('vault.title')} top={top} />
+        : <WarrantiesList title={isWide ? t('tabs.warranties') : t('vault.title')} top={top} />}
     </VaultGate>
   );
 }

@@ -3,8 +3,7 @@ import { View, Text, TouchableOpacity, Modal, StyleSheet, Platform } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { sheetWidth } from '@/constants/layout';
-import { SheetBackdrop } from './SheetBackdrop';
+import { SheetPanel, useSheetAnimation } from './SheetPanel';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
@@ -30,6 +29,7 @@ export function ActionModal({ visible, onClose, actions }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const chosen = useRef<(() => void) | null>(null);
+  const animation = useSheetAnimation();
 
   function choose(action: () => void) {
     chosen.current = action;
@@ -48,14 +48,12 @@ export function ActionModal({ visible, onClose, actions }: Props) {
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={animation}
       onRequestClose={onClose}
       onDismiss={runChosen}
       aria-label={t('common.moreActions')}
     >
-      <SheetBackdrop onPress={onClose} />
-      <View style={[styles.sheet, sheetWidth, { backgroundColor: colors.surface }]}>
-        <View style={[styles.handle, { backgroundColor: colors.separator }]} />
+      <SheetPanel onClose={onClose} style={styles.sheet} handle>
         {actions.map((action) => action && (
           <TouchableOpacity key={action.label} style={styles.button} onPress={() => choose(action.onPress)} accessibilityRole="button">
             <Ionicons name={action.icon} size={22} color={action.color} />
@@ -69,26 +67,13 @@ export function ActionModal({ visible, onClose, actions }: Props) {
         >
           <Text style={[styles.cancelText, { color: colors.textPrimary }]}>{t('common.cancel')}</Text>
         </TouchableOpacity>
-      </View>
+      </SheetPanel>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 16,
-    paddingBottom: 36,
-    gap: 4,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 12,
-  },
+  sheet: { padding: 16, paddingBottom: 36, gap: 4 },
   button: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 10 },
   label: { fontSize: 16 },
   cancelButton: { alignItems: 'center', padding: 14, marginTop: 8, borderRadius: 10 },

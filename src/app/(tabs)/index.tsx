@@ -11,10 +11,13 @@ import { LoadError, useLoadFailed } from '@/components/redeemy/LoadError';
 import { ReminderBanner } from '@/components/redeemy/ReminderBanner';
 import { AddSheet } from '@/components/redeemy/home/AddSheet';
 import { HomeRow } from '@/components/redeemy/home/HomeRow';
+import { MonthCalendar } from '@/components/redeemy/home/MonthCalendar';
 import { SavingsChip } from '@/components/redeemy/home/SavingsChip';
 import { WeekStrip } from '@/components/redeemy/home/WeekStrip';
 import { useHomeEntry } from '@/components/redeemy/home/useHomeEntry';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useCanHover } from '@/hooks/useCanHover';
+import { useLayoutSize } from '@/hooks/useLayoutSize';
 import { formatHebrewDayMonth } from '@/lib/hebrewDate';
 import { buildHomeEntries, buildWeekStrip, groupHomeEntries } from '@/lib/homeTimeline';
 import { computeSavings } from '@/lib/savings';
@@ -46,6 +49,11 @@ export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const viewOf = useHomeEntry();
+  const size = useLayoutSize();
+  // The sidebar has the add button and settings; a desktop window has room for a second column
+  const hasSidebar = size !== 'phone';
+  const twoColumns = size === 'desktop';
+  const hoverActions = useCanHover() && size !== 'phone';
 
   const credits = useCreditsStore((s) => s.credits);
   const subscriptions = useSubscriptionsStore((s) => s.subscriptions);
@@ -116,7 +124,7 @@ export default function HomeScreen() {
     return (
       <>
         {loadFailed ? <LoadError /> : <ReminderBanner />}
-        {entries.length > 0 && <WeekStrip days={strip} selected={selectedDay} onSelect={setSelectedDay} />}
+        {entries.length > 0 && !twoColumns && <WeekStrip days={strip} selected={selectedDay} onSelect={setSelectedDay} />}
 
         {quietWeek && (
           <View style={[styles.quiet, { backgroundColor: colors.primarySurface }]}>
@@ -141,26 +149,13 @@ export default function HomeScreen() {
                 expanded={expanded === entry.key}
                 dimmed={selectedDay !== null && Math.max(entry.days, 0) !== selectedDay}
                 onToggle={() => setExpanded((key) => (key === entry.key ? null : entry.key))}
+                hoverActions={hoverActions}
               />
             ))}
           </View>
         ))}
 
-        {quietWeek && suggestion && (
-          <TouchableOpacity
-            style={[styles.suggestion, { borderColor: colors.border }]}
-            onPress={() => router.push(suggestion.href)}
-            accessibilityRole="button"
-          >
-            <View style={[styles.suggestionIcon, { backgroundColor: colors.primarySurface }]}>
-              <Ionicons name={suggestion.icon} size={20} color={colors.primary} />
-            </View>
-            <View style={styles.fill}>
-              <Text style={[styles.suggestionKicker, { color: colors.primary }]}>{t('home.suggest.kicker')}</Text>
-              <Text style={[styles.suggestionText, { color: colors.textPrimary }]}>{t(`home.suggest.${suggestion.feature}`)}</Text>
-            </View>
-          </TouchableOpacity>
-        )}
+        {quietWeek && !twoColumns && renderSuggestion()}
 
         <Text style={[styles.footer, { color: colors.textTertiary }]}>
           {entries.length > 0 ? t('home.footer') : t('home.nothingSoon')}
@@ -169,27 +164,69 @@ export default function HomeScreen() {
     );
   }
 
+  function renderSuggestion() {
+    return suggestion && (
+      <TouchableOpacity
+        style={[styles.suggestion, { borderColor: colors.border }]}
+        onPress={() => router.push(suggestion.href)}
+        accessibilityRole="button"
+      >
+        <View style={[styles.suggestionIcon, { backgroundColor: colors.primarySurface }]}>
+          <Ionicons name={suggestion.icon} size={20} color={colors.primary} />
+        </View>
+        <View style={styles.fill}>
+          <Text style={[styles.suggestionKicker, { color: colors.primary }]}>{t('home.suggest.kicker')}</Text>
+          <Text style={[styles.suggestionText, { color: colors.textPrimary }]}>{t(`home.suggest.${suggestion.feature}`)}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.fill}>
+        <Text style={[styles.dateLine, { color: colors.textSecondary }]}>{dateLine}</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t('home.title')}</Text>
+      </View>
+      {!hasSidebar && (
+        <IconButton
+          icon="settings-outline"
+          label={t('more.title')}
+          size={24}
+          color={colors.textSecondary}
+          onPress={() => router.push('/settings')}
+        />
+      )}
+    </View>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View style={styles.fill}>
-            <Text style={[styles.dateLine, { color: colors.textSecondary }]}>{dateLine}</Text>
-            <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t('home.title')}</Text>
+      <ScrollView contentContainerStyle={[styles.content, twoColumns && styles.wideContent]} showsVerticalScrollIndicator={false}>
+        {twoColumns && hasAnything ? (
+          <View style={styles.columns}>
+            <View style={styles.main}>
+              {header}
+              {renderBody()}
+            </View>
+            <View style={styles.side}>
+              {entries.length > 0 && (
+                <MonthCalendar entries={entries} now={now} selected={selectedDay} onSelect={setSelectedDay} />
+              )}
+              <SavingsChip savings={savings} />
+              {quietWeek && renderSuggestion()}
+            </View>
           </View>
-          <IconButton
-            icon="settings-outline"
-            label={t('more.title')}
-            size={24}
-            color={colors.textSecondary}
-            onPress={() => router.push('/settings')}
-          />
-        </View>
-        <SavingsChip savings={savings} />
-        {renderBody()}
+        ) : (
+          <>
+            {header}
+            <SavingsChip savings={savings} />
+            {renderBody()}
+          </>
+        )}
       </ScrollView>
 
-      {hasAnything && (
+      {hasAnything && !hasSidebar && (
         <TouchableOpacity
           style={[styles.fab, { backgroundColor: colors.primary }]}
           onPress={() => setAdding(true)}
@@ -207,6 +244,10 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { flexGrow: 1, paddingBottom: 110 },
+  wideContent: { paddingTop: 16, paddingBottom: 40, paddingHorizontal: 16 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  main: { flex: 1, minWidth: 0 },
+  side: { width: 340, gap: 16, paddingTop: 12 },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
   dateLine: { fontSize: 13, fontWeight: '500', alignSelf: 'flex-start' },

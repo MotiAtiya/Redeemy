@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { sheetWidth } from '@/constants/layout';
 import { textStart } from '@/lib/textStart';
-import { SheetBackdrop } from './SheetBackdrop';
+import { SheetPanel } from './SheetPanel';
 import {
   hebrewDayLabel,
   hebrewMonthLabel,
@@ -109,8 +108,7 @@ export function HebrewDatePicker({ value, onChange }: Props) {
         onRequestClose={() => setOpen(null)}
         aria-label={open ? t(`addOccasion.hebrewInput.${open}`) : undefined}
       >
-        <SheetBackdrop onPress={() => setOpen(null)} />
-        <View style={[styles.sheet, sheetWidth, { backgroundColor: colors.surface }]}>
+        <SheetPanel onClose={() => setOpen(null)} style={styles.sheet}>
           {open && (
             <>
               <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{t(`addOccasion.hebrewInput.${open}`)}</Text>
@@ -140,7 +138,7 @@ export function HebrewDatePicker({ value, onChange }: Props) {
               </ScrollView>
             </>
           )}
-        </View>
+        </SheetPanel>
       </Modal>
     </View>
   );
@@ -152,13 +150,7 @@ const styles = StyleSheet.create({
   fieldName: { fontSize: 12, fontWeight: '500' },
   fieldValue: { fontSize: 18, fontWeight: '600' },
   problem: { fontSize: 14, lineHeight: 20, marginTop: 10, ...textStart },
-  sheet: {
-    maxHeight: '70%',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 20,
-  },
+  sheet: { maxHeight: '70%', paddingHorizontal: 16, paddingTop: 20 },
   title: { fontSize: 17, fontWeight: '700', marginBottom: 12, marginHorizontal: 4, alignSelf: 'flex-start' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingBottom: 40 },

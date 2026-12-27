@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { DocumentCard } from '@/components/redeemy/DocumentCard';
@@ -9,6 +9,8 @@ import { getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentU
 import { matchesSearch } from '@/lib/search';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import type { Document } from '@/types/documentTypes';
+import { useListPane } from '@/components/redeemy/ListPane';
+import { useListViewState } from '@/stores/listViewStore';
 
 type SortKey = 'expiration' | 'name' | 'type';
 
@@ -24,10 +26,11 @@ const COMPARE: Record<SortKey, (a: Document, b: Document) => number> = {
 export function DocumentsList({ title, top }: { title?: string; top?: ReactNode }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { open } = useListPane();
   const documents = useDocumentsStore((s) => s.documents);
   const isLoading = useDocumentsStore((s) => s.isLoading);
-  const [sortKey, setSortKey] = useState<SortKey>('expiration');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey] = useListViewState<SortKey>('documents.sort', 'expiration');
+  const [searchQuery, setSearchQuery] = useListViewState('documents.search', '');
 
   // Filter by category: with this many types, a chip per type would be too many
   const categories = useMemo(
@@ -35,7 +38,7 @@ export function DocumentsList({ title, top }: { title?: string; top?: ReactNode 
       .filter((category) => documents.some((d) => documentTypeInfo(d.type).category === category)),
     [documents],
   );
-  const [category, toggleCategory] = useListFilter(categories);
+  const [category, toggleCategory] = useListFilter('documents.category', categories);
   const items = useMemo(
     () => documents
       .filter((d) =>
@@ -68,7 +71,7 @@ export function DocumentsList({ title, top }: { title?: string; top?: ReactNode 
         allLabel: t('documents.filter.all'),
       }}
       items={items}
-      renderItem={(document) => <DocumentCard document={document} onPress={() => router.push(`/document/${document.id}`)} />}
+      renderItem={(document) => <DocumentCard document={document} onPress={() => open(`/document/${document.id}`)} />}
       isLoading={isLoading}
       hasItems={documents.length > 0}
       noResults={t('documents.noResults')}

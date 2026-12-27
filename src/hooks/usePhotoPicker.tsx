@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CropModal } from '@/components/redeemy/CropModal';
-import { openCamera, openGallery, type PickedImage } from '@/lib/photoPicker';
+import { imageFromFile, openCamera, openGallery, type PickedImage } from '@/lib/photoPicker';
 
 interface Options {
   /** Cap on how many photos the host screen accepts. */
@@ -18,6 +18,8 @@ interface PhotoPicker {
   fromCamera: () => Promise<void>;
   /** Open the photo gallery, then route through the crop modal. */
   fromGallery: () => Promise<void>;
+  /** A photo dragged onto the form or pasted (browser), then the crop modal. */
+  fromFile: (file: File) => Promise<void>;
   /** JSX to render — non-null only while the crop modal is active. */
   cropOverlay: ReactNode;
 }
@@ -59,6 +61,16 @@ export function usePhotoPicker({ maxPhotos, currentCount, onAdd }: Options): Pho
     }
   }, [atLimit, reportFailure]);
 
+  const fromFile = useCallback(async (file: File) => {
+    if (atLimit) return;
+    try {
+      const picked = await imageFromFile(file);
+      if (picked) setCropImage(picked);
+    } catch {
+      reportFailure();
+    }
+  }, [atLimit, reportFailure]);
+
   const handleCropDone = useCallback((uri: string) => {
     onAdd(uri);
     setCropImage(null);
@@ -78,5 +90,5 @@ export function usePhotoPicker({ maxPhotos, currentCount, onAdd }: Options): Pho
     />
   ) : null;
 
-  return { fromCamera, fromGallery, cropOverlay };
+  return { fromCamera, fromGallery, fromFile, cropOverlay };
 }

@@ -11,6 +11,7 @@ import { expiryBadge } from '@/lib/expiryBadge';
 import i18n, { initI18n } from '@/lib/i18n';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
+import { useListViewStore } from '@/stores/listViewStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
@@ -65,6 +66,7 @@ beforeEach(() => {
   useSubscriptionsStore.setState({ subscriptions: [], isLoading: false });
   useOccasionsStore.setState({ occasions: [], isLoading: false });
   useDocumentsStore.setState({ documents: [], isLoading: false });
+  useListViewStore.setState({ values: {} });
 });
 afterEach(() => jest.useRealTimers());
 

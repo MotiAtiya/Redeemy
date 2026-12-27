@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { ListSkeleton } from './brand/ListSkeleton';
 import type { IllustrationName } from './brand/Illustration';
 import { FilterChips } from './FilterChips';
 import { IconButton } from './IconButton';
+import { CardSelectedContext, useListPane } from './ListPane';
 import { LoadError, useLoadFailed } from './LoadError';
 import { ReminderBanner } from './ReminderBanner';
 import { SearchBar } from './SearchBar';
@@ -57,6 +58,15 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
   const { t } = useTranslation();
   const [sortOpen, setSortOpen] = useState(false);
   const loadFailed = useLoadFailed(features);
+  const { pane, selectedId } = useListPane();
+
+  // Beside an item the list is drawn again for each item opened: it comes back where it was
+  const listRef = useRef<FlatList<T>>(null);
+  const scrollKey = `${features.join()}:${title}`;
+  useEffect(() => {
+    const offset = scrollOffsets.get(scrollKey);
+    if (pane && offset) requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset, animated: false }));
+  }, [pane, scrollKey]);
 
   function renderEmpty() {
     if (hasItems) return <EmptyState icon="search-outline" title={noResults} />;
@@ -74,6 +84,10 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
         <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{title}</Text>
         <View style={styles.actions}>
           {headerAction}
+          {/* No room for the round button beside an open item */}
+          {pane && hasItems && (
+            <IconButton icon="add" label={empty.action} size={24} color={colors.primary} onPress={onAdd} />
+          )}
           {hasItems && (
             <IconButton
               icon="swap-vertical-outline"
@@ -99,17 +113,23 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
       )}
 
       <FlatList
+        ref={listRef}
         style={styles.list}
         contentContainerStyle={[styles.listContent, items.length === 0 && styles.listContentEmpty]}
         data={items}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => renderItem(item)}
+        renderItem={({ item }) => (
+          <CardSelectedContext.Provider value={pane && item.id === selectedId}>{renderItem(item)}</CardSelectedContext.Provider>
+        )}
+        onScroll={(event) => scrollOffsets.set(scrollKey, event.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={100}
+        initialNumToRender={pane ? 60 : 10}
         ListEmptyComponent={renderEmpty}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       />
 
-      {hasItems && (
+      {hasItems && !pane && (
         <TouchableOpacity
           style={[styles.fab, { backgroundColor: colors.primary }]}
           onPress={onAdd}
@@ -123,6 +143,9 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
     </SafeAreaView>
   );
 }
+
+/** How far down each list was, so a list drawn again beside another item comes back there. */
+const scrollOffsets = new Map<string, number>();
 
 function FilterRow<F extends string>({ filter }: { filter: ListFilter<F> }) {
   if (filter.values.length < 2) return null;

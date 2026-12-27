@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
+import { useContext, type ReactNode } from 'react';
+import { Pressable, StyleSheet, type PressableStateCallbackType } from 'react-native';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { CardSelectedContext } from './ListPane';
 
 interface Props {
   onPress: () => void;
@@ -9,21 +10,31 @@ interface Props {
   children: ReactNode;
 }
 
-/** The shell of a card in a list. */
+/** react-native-web adds `hovered` to a Pressable's state; React Native's types do not list it. */
+type PressState = PressableStateCallbackType & { hovered?: boolean };
+
+/** The shell of a card in a list. Marked when it is the item open beside the list (desktop browser). */
 export function BaseCard({ onPress, accessibilityLabel, children }: Props) {
   const colors = useAppTheme();
   const isDark = useIsDark();
+  const selected = useContext(CardSelectedContext);
+  // Shadows don't show on a dark page, so the edge is drawn there
+  const edge = selected ? colors.primary : isDark ? colors.separator : 'transparent';
   return (
-    <TouchableOpacity
-      // Shadows don't show on a dark page, so the edge is drawn there
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.separator : 'transparent' }]}
+    <Pressable
+      style={({ pressed, hovered }: PressState) => [
+        styles.card,
+        { backgroundColor: selected ? colors.primarySurface : colors.surface, borderColor: edge },
+        hovered && !selected && [styles.hovered, { borderColor: colors.separator }],
+        pressed && styles.pressed,
+      ]}
       onPress={onPress}
-      activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      aria-current={selected ? 'true' : undefined}
     >
       {children}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
@@ -44,4 +55,6 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 84,
   },
+  hovered: { shadowOpacity: 0.12, shadowRadius: 10 },
+  pressed: { opacity: 0.75 },
 });

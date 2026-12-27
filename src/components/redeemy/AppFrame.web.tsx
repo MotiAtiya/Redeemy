@@ -1,10 +1,16 @@
 import { useEffect, type ComponentType, type ReactNode } from 'react';
 import { I18nManager, StyleSheet, View, useWindowDimensions, type ViewProps } from 'react-native';
+import { usePathname } from 'expo-router';
 import { darkColors, lightColors } from '@/constants/colors';
 import { MAX_CONTENT_WIDTH } from '@/constants/layout';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
+import { useLayoutSize } from '@/hooks/useLayoutSize';
+import { COLUMN_MAX_WIDTH, WIDE_MAX_WIDTH, isWideScreen, showsSidebar } from '@/lib/layout';
 import '@/lib/popStateGuard.web';
+import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { AuthStatus } from '@/types/userTypes';
+import { AppSidebar } from './AppSidebar';
 
 // react-native-web supports `dir`; React Native's types do not list it.
 const DirectionView = View as unknown as ComponentType<ViewProps & { dir: 'rtl' | 'ltr' }>;
@@ -106,15 +112,23 @@ function resampleBarColors(): void {
 }
 
 /**
- * Web root: tells react-native-web which way start/end point, centres the app
- * on wide screens, and carries the theme out to the page around it.
+ * Web root: tells react-native-web which way start/end point, lays the app out
+ * for the window (lib/layout.ts), and carries the theme out to the page around it.
+ *
+ * On a tablet or desktop width a signed-in user gets the sidebar beside the
+ * screens. On a desktop home, the lists and the items use the room; everything
+ * else, and every screen on a tablet, stays one readable column. Narrower, or before signing in, the app is the phone column,
+ * centred, with a darker page around it where there is room.
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   const colors = useAppTheme();
   const isDark = useIsDark();
-  // On a wide window the app is a column; a darker page around it shows where it ends
+  const size = useLayoutSize();
+  const pathname = usePathname();
+  const signedIn = useAuthStore((s) => s.authStatus === AuthStatus.AUTHENTICATED);
+  const sidebar = size !== 'phone' && signedIn && showsSidebar(pathname);
   const isWide = useWindowDimensions().width > MAX_CONTENT_WIDTH + 100;
-  const pageColor = isWide ? (isDark ? '#081514' : '#E4EFEB') : colors.background;
+  const pageColor = isWide && !sidebar ? (isDark ? '#081514' : '#E4EFEB') : colors.background;
   useVisibleViewport();
   useNoFocusZoomOnIOS();
 
@@ -131,20 +145,29 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => setThemeColor(themeMode === 'system' ? null : colors.background), [themeMode, colors.background]);
 
   return (
-    <DirectionView dir={I18nManager.isRTL ? 'rtl' : 'ltr'} style={styles.page}>
-      <View style={[styles.column, isWide && [styles.wideColumn, { borderColor: colors.separator }]]}>{children}</View>
+    <DirectionView dir={I18nManager.isRTL ? 'rtl' : 'ltr'} style={[styles.page, sidebar && styles.row]}>
+      {/* The same elements around the screens either way: a different tree would start the app over */}
+      {sidebar && <AppSidebar compact={size === 'tablet'} />}
+      <View style={styles.main}>
+        <View
+          style={
+            sidebar
+              ? [styles.column, { maxWidth: size === 'desktop' && isWideScreen(pathname) ? WIDE_MAX_WIDTH : COLUMN_MAX_WIDTH }]
+              : [styles.column, styles.phoneColumn, isWide && [styles.wideColumn, { borderColor: colors.separator }]]
+          }
+        >
+          {children}
+        </View>
+      </View>
     </DirectionView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  column: {
-    flex: 1,
-    width: '100%',
-    maxWidth: MAX_CONTENT_WIDTH,
-    alignSelf: 'center',
-    overflow: 'hidden',
-  },
+  row: { flexDirection: 'row' },
+  main: { flex: 1, minWidth: 0 },
+  column: { flex: 1, width: '100%', alignSelf: 'center', overflow: 'hidden' },
+  phoneColumn: { maxWidth: MAX_CONTENT_WIDTH },
   wideColumn: { borderStartWidth: 1, borderEndWidth: 1 },
 });

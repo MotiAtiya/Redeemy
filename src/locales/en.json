@@ -540,7 +540,12 @@
     "linkPlaceholder": "Paste an address, e.g. www.example.com",
     "invalidLink": "That isn't a web address. Check you copied all of it",
     "openLink": "Open link",
-    "copyLink": "Copy link"
+    "copyLink": "Copy link",
+    "dropHere": "Drop to add",
+    "photosDropHint": "Optional. Up to 3 photos; you can also drag them here or paste",
+    "dropNotAdded": "Nothing was added",
+    "dropKinds": "Photos can be added here, up to 3.",
+    "dropKindsFiles": "Photos and PDF files can be added here, up to 3 of each."
   },
   "photoName": {
     "credit": "{{store}} credit {{amount}}",
@@ -1540,6 +1545,10 @@
       "title": "Everything coming up shows here",
       "subtitle": "Credits about to expire, subscriptions renewing, documents to renew and birthdays — all in one place.",
       "action": "Add the first one"
+    },
+    "calendar": {
+      "prev": "Previous month",
+      "next": "Next month"
     }
   },
   "privacy": {
@@ -1809,5 +1818,27 @@
     "memberCount_other": "{{count}} members",
     "eventCount_one": "One occasion",
     "eventCount_other": "{{count}} occasions"
+  },
+  "sidebar": {
+    "add": "Add",
+    "members_one": "1 member",
+    "members_other": "{{count}} members"
+  },
+  "masterDetail": {
+    "pick": {
+      "credits": "Pick a credit from the list",
+      "subscriptions": "Pick a subscription from the list",
+      "occasions": "Pick an occasion from the list",
+      "warranties": "Pick a warranty from the list",
+      "documents": "Pick a document from the list"
+    },
+    "pickBody": "It opens here, with the list beside it."
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search stores, products, names, documents…",
+    "hint": "Search credits, subscriptions, occasions, warranties and documents",
+    "none": "Nothing found for: {{query}}",
+    "past": "inactive"
   }
 }

@@ -63,3 +63,8 @@ export async function openGallery(): Promise<PickedImage | null> {
   const result = await ImagePicker.launchImageLibraryAsync(OPTIONS);
   return result.canceled ? null : prepare(result.assets[0].uri);
 }
+
+/** A photo dragged onto the form or pasted, prepared like a picked one. */
+export function imageFromFile(file: File): Promise<PickedImage> {
+  return prepare(URL.createObjectURL(file));
+}
