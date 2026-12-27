@@ -106,6 +106,7 @@ export function quickSubscriptionDetails(
   const day = startOfDay(today);
   return subscriptionDetails(
     {
+      kind: 'subscription',
       serviceName,
       category: category ?? getCategoryForService(serviceName) ?? 'other',
       currency,
@@ -119,6 +120,7 @@ export function quickSubscriptionDetails(
       term: 'open',
       termEnd: day,
       reviewMonths: DEFAULT_REVIEW_MONTHS,
+      perk: 'none',
     },
     undefined,
     reminderDays,

@@ -12,6 +12,7 @@ import type { Badge } from '@/components/redeemy/StatusBadge';
 import { SubscriptionRenewalPrompt } from '@/components/redeemy/SubscriptionRenewalPrompt';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
 import { useItemAction } from '@/hooks/useItemAction';
+import { isClub, isPerkMonth, perkMonth } from '@/lib/clubs';
 import { calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { logEvent } from '@/lib/eventLog';
 import { exitScreen } from '@/lib/exitScreen';
@@ -65,6 +66,10 @@ export default function SubscriptionDetailScreen() {
       : isAnnual && isManual ? normalizeTimestamp(sub.nextBillingDate) : undefined
     : undefined;
   const registrationDate = normalizeTimestamp(sub.registrationDate);
+  const club = isClub(sub);
+  const perk = perkMonth(sub);
+  // Club texts where they differ: a membership, not a service
+  const cancelKey = club ? 'club.cancel' : 'subscription.cancel';
 
   function editForm() {
     router.push(`/add-subscription?subscriptionId=${sub.id}`);
@@ -86,10 +91,10 @@ export default function SubscriptionDetailScreen() {
   }
 
   function confirmCancel() {
-    Alert.alert(t('subscription.cancel.title'), t('subscription.cancel.message', { name: sub.serviceName }), [
+    Alert.alert(t(`${cancelKey}.title`), t(`${cancelKey}.message`, { name: sub.serviceName }), [
       // "Cancel" next to "mark as cancelled" would say two things
       { text: t('common.goBack'), style: 'cancel' },
-      { text: t('subscription.cancel.confirm'), style: 'destructive', onPress: markCancelled },
+      { text: t(`${cancelKey}.confirm`), style: 'destructive', onPress: markCancelled },
     ]);
   }
 
@@ -114,6 +119,7 @@ export default function SubscriptionDetailScreen() {
     <DetailScreen
       feature="subscriptions"
       kind="subscription"
+      title={club ? t('club.detailTitle') : undefined}
       item={sub}
       onEdit={editForm}
       // The old dates are over, so coming back means answering them again
@@ -125,7 +131,7 @@ export default function SubscriptionDetailScreen() {
       }}
       footer={
         <PrimaryButton
-          label={t('subscription.cancel.confirm')}
+          label={t(`${cancelKey}.confirm`)}
           icon="close-circle-outline"
           variant="dangerOutline"
           onPress={confirmCancel}
@@ -136,10 +142,12 @@ export default function SubscriptionDetailScreen() {
       <HeroCard
         icon={SUBSCRIPTION_CATEGORIES.find((c) => c.id === sub.category)?.icon ?? 'repeat-outline'}
         name={sub.serviceName}
-        main={sub.isFree ? t('subscription.detail.free') : isOnTrial ? t('subscription.detail.freeTrialBilling') : price(getCurrentAmountAgorot(sub))}
+        main={sub.isFree
+          ? t(club ? 'club.noFee' : 'subscription.detail.free')
+          : isOnTrial ? t('subscription.detail.freeTrialBilling') : price(getCurrentAmountAgorot(sub))}
         isAmount={!sub.isFree && !isOnTrial}
-        mainNote={sub.isFree || isOnTrial ? undefined : t(isAnnual ? 'subscription.detail.perYear' : 'subscriptionCard.perMonth')}
-        detail={isAnnual && !sub.isFree && !isOnTrial
+        mainNote={sub.isFree || isOnTrial ? undefined : t(club ? 'club.fee' : isAnnual ? 'subscription.detail.perYear' : 'subscriptionCard.perMonth')}
+        detail={isAnnual && !club && !sub.isFree && !isOnTrial
           ? t('addSubscription.price.perMonth', { amount: price(Math.round(getCurrentAmountAgorot(sub) / 12)) })
           : undefined}
         badge={isActive ? getBadge() : null}
@@ -150,6 +158,15 @@ export default function SubscriptionDetailScreen() {
       )}
 
       <DetailCard>
+        {!!perk && (
+          <DetailRow
+            icon="gift-outline"
+            label={t('club.perkLabel')}
+            value={t(isPerkMonth(sub) ? `club.perkValueNow_${sub.perkType}` : `club.perkValue_${sub.perkType}`, {
+              month: t(`home.month.${perk - 1}`),
+            })}
+          />
+        )}
         {regularPriceFrom && (
           <DetailRow
             icon="pricetag-outline"
@@ -158,7 +175,7 @@ export default function SubscriptionDetailScreen() {
           />
         )}
         {nextCharge && (
-          <DetailRow icon="calendar-outline" label={t('subscription.detail.nextBilling')} value={date(nextCharge)} />
+          <DetailRow icon="calendar-outline" label={t(club ? 'club.renews' : 'subscription.detail.nextBilling')} value={date(nextCharge)} />
         )}
         {commitmentEnd && (
           <DetailRow
@@ -185,7 +202,7 @@ export default function SubscriptionDetailScreen() {
         {registrationDate && (
           <DetailRow icon="log-in-outline" label={t('subscription.detail.registrationDate')} value={date(registrationDate)} />
         )}
-        {!!sub.link && <LinkRow label={t('subscription.detail.link')} url={sub.link} />}
+        {!!sub.link && <LinkRow label={t(club ? 'club.link' : 'subscription.detail.link')} url={sub.link} />}
         {!!sub.notes && <NotesRow label={t('subscription.detail.notes')} notes={sub.notes} />}
       </DetailCard>
     </DetailScreen>

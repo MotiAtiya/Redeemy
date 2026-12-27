@@ -1,17 +1,20 @@
 import { useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, I18nManager } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
+import { IconButton } from '@/components/redeemy/IconButton';
 import { LinkRow } from '@/components/redeemy/LinkRow';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
 import { RemainingAmountSheet } from '@/components/redeemy/RemainingAmountSheet';
 import { RedeemAnimation } from '@/components/redeemy/brand/RedeemAnimation';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useItemAction } from '@/hooks/useItemAction';
+import { findClubForStore, isPerkMonth, perkMonth } from '@/lib/clubs';
 import { hasDayPassed, normalizeTimestamp } from '@/lib/dateUtils';
 import { logEvent } from '@/lib/eventLog';
 import { exitScreen } from '@/lib/exitScreen';
@@ -22,6 +25,7 @@ import { amountForName } from '@/lib/photoFileName';
 import { formatDate } from '@/lib/formatDate';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
+import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import { CreditStatus } from '@/types/creditTypes';
 
 export default function CreditDetailScreen() {
@@ -29,7 +33,9 @@ export default function CreditDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const colors = useAppTheme();
   const credit = useCreditsStore((s) => s.credits.find((c) => c.id === id));
+  const subscriptions = useSubscriptionsStore((s) => s.subscriptions);
   const { removeCredit, updateCredit: updateInStore } = useCreditsStore.getState();
   const { busy, run } = useItemAction();
   const [askingRemaining, setAskingRemaining] = useState(false);
@@ -43,6 +49,9 @@ export default function CreditDetailScreen() {
   const expirationDate = normalizeTimestamp(c.expirationDate);
   const hasExpired = c.status === CreditStatus.EXPIRED || (!!expirationDate && hasDayPassed(expirationDate));
   const isRedeemed = c.status === CreditStatus.REDEEMED;
+  // The user's club at this store: worth knowing at the till
+  const club = findClubForStore(subscriptions, c.storeName);
+  const clubPerk = club && perkMonth(club);
 
   function editForm() {
     router.push(`/add-credit?creditId=${c.id}`);
@@ -145,6 +154,27 @@ export default function CreditDetailScreen() {
             label={t('credit.detail.expires')}
             value={expirationDate ? formatDate(expirationDate, dateFormat) : t('credit.detail.noExpiry')}
           />
+          {club && (
+            <DetailRow
+              icon="pricetag-outline"
+              label={t('club.memberHere')}
+              value={clubPerk
+                ? t(isPerkMonth(club) ? `club.memberPerkNow_${club.perkType}` : `club.memberPerk_${club.perkType}`, {
+                    name: club.serviceName,
+                    month: t(`home.month.${clubPerk - 1}`),
+                  })
+                : club.serviceName}
+              action={
+                <IconButton
+                  icon={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'}
+                  label={t('club.open')}
+                  size={20}
+                  color={colors.textTertiary}
+                  onPress={() => router.push(`/subscription/${club.id}`)}
+                />
+              }
+            />
+          )}
           {!!c.notes && <NotesRow label={t('credit.detail.notes')} notes={c.notes} />}
           {!!c.link && <LinkRow label={t('credit.detail.link')} url={c.link} />}
         </DetailCard>

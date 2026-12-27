@@ -443,6 +443,12 @@
     "cannotDelete": "כדי למחוק צריך חיבור לאינטרנט. נסו שוב כשתהיו מחוברים."
   },
   "reminders": {
+    "clubPerk": {
+      "title": "הטבות החודש",
+      "body_birthday": "החודש יש הטבת יום הולדת במועדון של {{name}}",
+      "body_anniversary": "החודש יש הטבת יום נישואין במועדון של {{name}}",
+      "bodyMany": "החודש יש הטבות במועדונים: {{names}}"
+    },
     "credit": {
       "title": "זיכוי עומד לפוג",
       "body_one": "הזיכוי של {{storeName}} ({{amount}}) פג מחר",
@@ -941,7 +947,14 @@
     "title": "הוספת מנוי",
     "titleEdit": "עריכת מנוי",
     "serviceNamePlaceholder": "לדוגמה: Spotify, Netflix",
+    "kind": {
+      "subscription": "מנוי",
+      "subscriptionDesc": "שירות שמשלמים עליו או משתמשים בו: סטרימינג, סלולר, חדר כושר",
+      "club": "מועדון לקוחות",
+      "clubDesc": "חברות ברשת או בחנות: הנחות, הטבת יום הולדת, דמי חבר"
+    },
     "step": {
+      "kind": "מה מוסיפים?",
       "serviceName": "שם השירות",
       "category": "קטגוריה",
       "billing": "איך משלמים?",
@@ -957,7 +970,7 @@
       "annual": "פעם בשנה",
       "annualDesc": "לדוגמה: אנטי וירוס, אחסון בענן",
       "free": "בחינם",
-      "freeDesc": "מועדון לקוחות או שירות ללא תשלום"
+      "freeDesc": "שירות ללא תשלום"
     },
     "price": {
       "sub": "המחיר הרגיל. אם יש עכשיו ניסיון או מבצע, תוכלו להוסיף אותו במסך הבא.",
@@ -997,13 +1010,11 @@
       }
     },
     "review": {
-      "label": "להזכיר לי לבדוק אם המנוי עדיין משתלם, כל",
-      "option_one": "חודש",
-      "option_two": "חודשיים",
-      "option_many": "{{count}} חודשים",
-      "option_other": "{{count}} חודשים"
+      "label": "להזכיר לי לבדוק אם המנוי עדיין משתלם",
+      "none": "ללא תזכורת"
     },
     "summary": {
+      "kind": "סוג",
       "service": "שירות",
       "now": "עכשיו",
       "trial": "ניסיון חינם עד {{date}}",
@@ -1025,6 +1036,84 @@
     },
     "notesPlaceholder": "פרטי המנוי, פרטי חשבון…",
     "link": "קישור לניהול המנוי"
+  },
+  "addClub": {
+    "title": "הוספת מועדון",
+    "titleEdit": "עריכת מועדון",
+    "step": {
+      "name": "באיזו חנות או רשת?",
+      "billing": "יש דמי חבר?",
+      "price": "כמה ועד מתי?",
+      "term": "מה קורה כשהחברות נגמרת?",
+      "perk": "יש הטבה בחודש מיוחד?"
+    },
+    "billing": {
+      "free": "בלי דמי חבר",
+      "freeDesc": "בחינם, או ששילמתם פעם אחת וזהו",
+      "annual": "יש דמי חבר",
+      "annualDesc": "משלמים שוב כשהחברות נגמרת, למשל כל שנה"
+    },
+    "price": {
+      "fee": "דמי חבר",
+      "sub": "כמה שילמתם על החברות, ועד מתי היא בתוקף.",
+      "validUntil": "החברות בתוקף עד"
+    },
+    "term": {
+      "open": "מתחדשת אוטומטית",
+      "openDesc": "דמי החבר נגבים שוב בלי לשאול",
+      "fixed": "נגמרת אם לא מחדשים",
+      "fixedDesc": "בתאריך הזה נשאל אם חידשתם"
+    },
+    "perk": {
+      "sub": "ברשתות רבות יש הנחה או מתנה בחודש יום ההולדת או יום הנישואין. נזכיר לכם ב-1 לחודש.",
+      "none": "אין",
+      "noneDesc": "או שלא ידוע לי על הטבה כזו",
+      "birthday": "חודש יום ההולדת",
+      "birthdayDesc": "הנחה או מתנה בחודש שבו נולדתם",
+      "anniversary": "חודש יום הנישואין",
+      "anniversaryDesc": "הנחה או מתנה בחודש החתונה",
+      "month": "באיזה חודש?"
+    },
+    "summary": {
+      "name": "מועדון",
+      "fee": "{{price}} · בתוקף עד {{date}}",
+      "term": "בסוף התקופה",
+      "perk": "הטבה",
+      "perk_birthday": "חודש יום ההולדת · {{month}}",
+      "perk_anniversary": "חודש יום הנישואין · {{month}}"
+    },
+    "review": {
+      "label": "להזכיר לי על המועדון הזה"
+    },
+    "link": "קישור למועדון (אתר או אפליקציה)",
+    "notesPlaceholder": "מספר חבר, איך מזדהים בקופה…"
+  },
+  "club": {
+    "detailTitle": "פרטי המועדון",
+    "fee": "דמי חבר",
+    "noFee": "ללא דמי חבר",
+    "renews": "חידוש החברות",
+    "link": "המועדון באינטרנט",
+    "perkLabel": "הטבה",
+    "perkValue_birthday": "בחודש יום ההולדת · {{month}}",
+    "perkValue_anniversary": "בחודש יום הנישואין · {{month}}",
+    "perkValueNow_birthday": "הטבת יום הולדת החודש, עד סוף {{month}}",
+    "perkValueNow_anniversary": "הטבת יום נישואין החודש, עד סוף {{month}}",
+    "perkIn_birthday": "הטבת יום הולדת ב{{month}}",
+    "perkIn_anniversary": "הטבת יום נישואין ב{{month}}",
+    "perkNow_birthday": "הטבת יום הולדת החודש",
+    "perkNow_anniversary": "הטבת יום נישואין החודש",
+    "memberHere": "יש לכם מועדון כאן",
+    "memberPerk_birthday": "{{name}} · הטבת יום הולדת ב{{month}}",
+    "memberPerk_anniversary": "{{name}} · הטבת יום נישואין ב{{month}}",
+    "memberPerkNow_birthday": "{{name}} · הטבת יום הולדת החודש!",
+    "memberPerkNow_anniversary": "{{name}} · הטבת יום נישואין החודש!",
+    "open": "פתיחת המועדון",
+    "cancel": {
+      "title": "לסמן שיצאתם מהמועדון?",
+      "message": "{{name}} יעבור להיסטוריה. הסימון כאן לא מבטל את החברות מול הרשת.",
+      "confirm": "יצאתי מהמועדון"
+    }
   },
   "occasions": {
     "title": "אירועים",
@@ -1553,7 +1642,9 @@
       "credit": "הזיכוי פג {{when}}",
       "warranty": "האחריות נגמרת {{when}}",
       "document": "התוקף נגמר {{when}}",
-      "documentExpired": "פג תוקף — כדאי לחדש"
+      "documentExpired": "פג תוקף — כדאי לחדש",
+      "perk_birthday": "הטבת יום הולדת · עד סוף החודש",
+      "perk_anniversary": "הטבת יום נישואין · עד סוף החודש"
     },
     "action": {
       "open": "פתיחה",

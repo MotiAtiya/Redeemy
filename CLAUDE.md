@@ -104,6 +104,12 @@ N = `subscriptionReminderDays` from settings (default: 3). A second reminder com
 
 **Critical rule:** a monthly subscription must NEVER remind before individual billing days. `billingDayOfMonth` never drives a reminder.
 
+"No review" is `noReviewReminder: true` (never `freeReviewReminderMonths: 0`: the code takes at least 1, so that would remind every month).
+
+### Customer clubs (מועדוני לקוחות)
+
+A club is a subscription in the `loyalty` category that is free or paid until a date (`isClub` in `lib/clubs.ts`, pure, tested): older free ones in that category open as clubs too. The form's first question is subscription or club (`kind`); a club asks the store (`StoreAutocomplete`), the fee (free / until a date, stored as annual), what happens at its end, and a benefit month: `perkType` (`birthday` | `anniversary`) + `perkMonth` (1–12, calendar month only, suggested from the latest club with the same benefit). New clubs default to no periodic review. `computeReminders` sends one reminder on the 1st of each benefit month for all its clubs (`club-perks:{month}`); home shows each club during its month, until the month's last day; a credit's screen says when the user has a club at that store (`findClubForStore`: same name, or one is the first words of the other).
+
 ---
 
 ## Occasions — Key Concepts

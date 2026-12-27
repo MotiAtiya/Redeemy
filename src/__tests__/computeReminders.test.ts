@@ -140,6 +140,41 @@ describe('subscriptions', () => {
     const s = sub({ isFree: true, freeReviewReminderMonths: 1, registrationDate: new Date(2026, 4, 31) });
     expect(summary(run({ subscriptions: [s] }))).toEqual([['subscription:s:review', '2026-6-30 9:30']]);
   });
+  it('has no review when the user chose none', () => {
+    expect(run({ subscriptions: [sub({ isFree: true, noReviewReminder: true })] })).toEqual([]);
+    expect(run({ subscriptions: [sub({ noReviewReminder: true })] })).toEqual([]);
+  });
+});
+
+describe('club benefits', () => {
+  const club = (o: Partial<Subscription> = {}) =>
+    sub({ category: 'loyalty', isFree: true, noReviewReminder: true, perkType: 'birthday', perkMonth: 9, ...o });
+
+  it('reminds on the 1st of the benefit month, opening the club', () => {
+    const [r] = run({ subscriptions: [club({ serviceName: 'Fox' })] });
+    expect(summary([r])).toEqual([['club-perks:9', '2026-9-1 9:30']]);
+    expect(r.url).toBe('/subscription/s');
+    expect(r.body).toContain('reminders.clubPerk.body_birthday');
+    expect(r.body).toContain('Fox');
+  });
+  it('sends one reminder for all the clubs of a month', () => {
+    const r = run({ subscriptions: [
+      club({ id: 'a', serviceName: 'Fox' }),
+      club({ id: 'b', serviceName: 'Castro', perkType: 'anniversary' }),
+      club({ id: 'c', serviceName: 'ACE', perkMonth: 2 }),
+    ] });
+    expect(summary(r)).toEqual([['club-perks:9', '2026-9-1 9:30'], ['club-perks:2', '2027-2-1 9:30']]);
+    expect(r[0].body).toBe('reminders.clubPerk.bodyMany {"names":"Castro, Fox"}');
+    expect(r[0].url).toBe('/subscriptions');
+  });
+  it('moves to next year once this month\'s reminder time has passed', () => {
+    const june = club({ perkMonth: 6 });
+    expect(summary(run({ subscriptions: [june] }, {}, new Date(2026, 5, 1, 8)))).toEqual([['club-perks:6', '2026-6-1 9:30']]);
+    expect(summary(run({ subscriptions: [june] }, {}, new Date(2026, 5, 1, 10)))).toEqual([['club-perks:6', '2027-6-1 9:30']]);
+  });
+  it('has nothing for a club that was left, or one without a benefit', () => {
+    expect(run({ subscriptions: [club({ status: SubscriptionStatus.CANCELLED }), club({ perkType: undefined })] })).toEqual([]);
+  });
 });
 
 describe('occasions', () => {

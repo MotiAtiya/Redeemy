@@ -431,6 +431,12 @@
     "cannotDelete": "Deleting needs an internet connection. Try again when you're online."
   },
   "reminders": {
+    "clubPerk": {
+      "title": "This month's club perks",
+      "body_birthday": "There's a birthday perk at the {{name}} club this month",
+      "body_anniversary": "There's an anniversary perk at the {{name}} club this month",
+      "bodyMany": "Club perks this month: {{names}}"
+    },
     "credit": {
       "title": "Credit expiring soon",
       "body_one": "Your {{storeName}} credit ({{amount}}) expires tomorrow",
@@ -897,7 +903,14 @@
     "title": "Add Subscription",
     "titleEdit": "Edit Subscription",
     "serviceNamePlaceholder": "e.g. Spotify, Netflix",
+    "kind": {
+      "subscription": "Subscription",
+      "subscriptionDesc": "A service you pay for or use: streaming, phone, gym",
+      "club": "Loyalty club",
+      "clubDesc": "Membership at a store or chain: discounts, a birthday perk, a fee"
+    },
     "step": {
+      "kind": "What are you adding?",
       "serviceName": "Service name",
       "category": "Category",
       "billing": "How do you pay?",
@@ -913,7 +926,7 @@
       "annual": "Once a year",
       "annualDesc": "E.g. antivirus, cloud storage",
       "free": "Free",
-      "freeDesc": "A loyalty club or a service at no cost"
+      "freeDesc": "A service at no cost"
     },
     "price": {
       "sub": "The regular price. If there's a trial or a discount now, you'll add it on the next screen.",
@@ -953,11 +966,11 @@
       }
     },
     "review": {
-      "label": "Remind me to check if it's still worth it, every",
-      "option_one": "month",
-      "option_other": "{{count}} months"
+      "label": "Remind me to check if it's still worth it",
+      "none": "No reminder"
     },
     "summary": {
+      "kind": "Type",
       "service": "Service",
       "now": "Now",
       "trial": "Free trial until {{date}}",
@@ -979,6 +992,84 @@
     },
     "notesPlaceholder": "Subscription details, account info…",
     "link": "Link to manage the subscription"
+  },
+  "addClub": {
+    "title": "Add Club",
+    "titleEdit": "Edit Club",
+    "step": {
+      "name": "Which store or chain?",
+      "billing": "Is there a membership fee?",
+      "price": "How much and until when?",
+      "term": "What happens when the membership ends?",
+      "perk": "A perk in a special month?"
+    },
+    "billing": {
+      "free": "No fee",
+      "freeDesc": "Free, or paid once and that's it",
+      "annual": "There's a fee",
+      "annualDesc": "Paid again when the membership ends, e.g. every year"
+    },
+    "price": {
+      "fee": "Membership fee",
+      "sub": "What you paid for the membership, and until when it's valid.",
+      "validUntil": "Membership valid until"
+    },
+    "term": {
+      "open": "Renews automatically",
+      "openDesc": "The fee is charged again without asking",
+      "fixed": "Ends unless you renew it",
+      "fixedDesc": "On that date we'll ask whether you renewed"
+    },
+    "perk": {
+      "sub": "Many chains give a discount or a gift in your birthday or anniversary month. We'll remind you on the 1st.",
+      "none": "None",
+      "noneDesc": "Or I don't know of one",
+      "birthday": "Birthday month",
+      "birthdayDesc": "A discount or gift in the month you were born",
+      "anniversary": "Anniversary month",
+      "anniversaryDesc": "A discount or gift in your wedding month",
+      "month": "Which month?"
+    },
+    "summary": {
+      "name": "Club",
+      "fee": "{{price}} · valid until {{date}}",
+      "term": "When it ends",
+      "perk": "Perk",
+      "perk_birthday": "Birthday month · {{month}}",
+      "perk_anniversary": "Anniversary month · {{month}}"
+    },
+    "review": {
+      "label": "Remind me about this club"
+    },
+    "link": "Link to the club (site or app)",
+    "notesPlaceholder": "Member number, how to identify at the till…"
+  },
+  "club": {
+    "detailTitle": "Club details",
+    "fee": "membership",
+    "noFee": "No fee",
+    "renews": "Membership renews",
+    "link": "The club online",
+    "perkLabel": "Perk",
+    "perkValue_birthday": "In the birthday month · {{month}}",
+    "perkValue_anniversary": "In the anniversary month · {{month}}",
+    "perkValueNow_birthday": "Birthday perk this month, until the end of {{month}}",
+    "perkValueNow_anniversary": "Anniversary perk this month, until the end of {{month}}",
+    "perkIn_birthday": "Birthday perk in {{month}}",
+    "perkIn_anniversary": "Anniversary perk in {{month}}",
+    "perkNow_birthday": "Birthday perk this month",
+    "perkNow_anniversary": "Anniversary perk this month",
+    "memberHere": "You're a club member here",
+    "memberPerk_birthday": "{{name}} · birthday perk in {{month}}",
+    "memberPerk_anniversary": "{{name}} · anniversary perk in {{month}}",
+    "memberPerkNow_birthday": "{{name}} · birthday perk this month!",
+    "memberPerkNow_anniversary": "{{name}} · anniversary perk this month!",
+    "open": "Open the club",
+    "cancel": {
+      "title": "Mark that you left the club?",
+      "message": "{{name}} will move to history. This doesn't end the membership with the store.",
+      "confirm": "I left the club"
+    }
   },
   "occasions": {
     "title": "Events",
@@ -1499,7 +1590,9 @@
       "credit": "Expires {{when}}",
       "warranty": "Warranty ends {{when}}",
       "document": "Expires {{when}}",
-      "documentExpired": "Expired — time to renew"
+      "documentExpired": "Expired — time to renew",
+      "perk_birthday": "Birthday perk · until the end of the month",
+      "perk_anniversary": "Anniversary perk · until the end of the month"
     },
     "action": {
       "open": "Open",

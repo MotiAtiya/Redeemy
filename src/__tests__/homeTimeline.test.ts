@@ -76,6 +76,13 @@ describe('buildHomeEntries', () => {
   it('leaves out what is more than four months away', () => {
     expect(keys({ documents: [doc({ expirationDate: on(11, 1) })] })).toEqual([]);
   });
+
+  it('shows a club benefit during its month only, until the month ends', () => {
+    const club = (perkMonth: number) =>
+      sub({ id: `club${perkMonth}`, category: 'loyalty', isFree: true, noReviewReminder: true, perkType: 'birthday', perkMonth });
+    expect(keys({ subscriptions: [club(6), club(7)] })).toEqual(['subscription:club6:perk@15']);
+    expect(keys({ subscriptions: [{ ...club(6), status: SubscriptionStatus.CANCELLED }] })).toEqual([]);
+  });
 });
 
 describe('groupHomeEntries', () => {

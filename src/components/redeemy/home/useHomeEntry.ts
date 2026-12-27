@@ -94,11 +94,14 @@ export function useHomeEntry() {
       }
       case 'subscription': {
         const s = entry.item;
+        const isPerk = entry.reason === 'perk';
         return {
           title: s.serviceName,
-          detail: t(`subscriptionCard.${SUBSCRIPTION_KEYS[entry.reason]}`, { time: when(entry.days) }),
-          icon: KIND_ICONS.subscription,
-          amount: money(getRegularAmountAgorot(s), s.currency),
+          detail: entry.reason === 'perk'
+            ? t(`home.detail.perk_${s.perkType}`)
+            : t(`subscriptionCard.${SUBSCRIPTION_KEYS[entry.reason]}`, { time: when(entry.days) }),
+          icon: isPerk ? 'gift-outline' : KIND_ICONS.subscription,
+          amount: isPerk ? undefined : money(getRegularAmountAgorot(s), s.currency),
           actions: [
             open(`/subscription/${s.id}`),
             ...link('manage', t('home.action.manage'), s.link, 'open-outline'),

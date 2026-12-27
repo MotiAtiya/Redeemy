@@ -48,6 +48,11 @@ export interface Subscription {
   registrationDate?: Date;
   // Free subscription review
   freeReviewReminderMonths?: number;   // remind user to review free sub every N months
+  /** The user chose no periodic review. Older apps don't know it and remind every 6 months. */
+  noReviewReminder?: boolean;
+  // Customer club (category 'loyalty', see lib/clubs): a benefit in one month of the year
+  perkType?: 'birthday' | 'anniversary';
+  perkMonth?: number;              // 1–12, the calendar month of the benefit
   // Classification
   category: string;                // matches subscriptionCategories id
   status: SubscriptionStatus;

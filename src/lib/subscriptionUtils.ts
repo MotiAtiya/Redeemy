@@ -119,7 +119,7 @@ export function getNextReminderInfo(sub: Subscription): ReminderInfo | null {
       type: sub.specialPeriodType === 'discounted' ? 'discounted' : 'trial',
     };
   }
-  if (sub.isFree) return { days: daysLeftUntil(getNextReviewDate(sub)), type: 'review' };
+  if (sub.isFree) return sub.noReviewReminder ? null : { days: daysLeftUntil(getNextReviewDate(sub)), type: 'review' };
 
   const isManual = sub.renewalType === 'manual';
   if (sub.billingCycle === SubscriptionBillingCycle.ANNUAL) {

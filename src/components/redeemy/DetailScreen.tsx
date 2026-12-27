@@ -20,6 +20,8 @@ import { PrimaryButton } from './PrimaryButton';
 interface Props {
   feature: Feature;
   kind: ItemKind;
+  /** The header, when it differs from the kind's (a club is a kind of subscription). */
+  title?: string;
   item: { id: string; userId: string; createdAt: unknown; familyId?: string | null; listId?: string; createdBy?: string; createdByName?: string };
   images?: DocumentImage[];
   /** What the photos are of, shown with them full screen. */
@@ -38,7 +40,7 @@ interface Props {
  * The frame of the five detail screens: header, menu, photos, content and footer.
  * On a desktop browser window the feature's list stays beside it (MasterDetail).
  */
-export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit, ended, deletion, footer, children }: Props) {
+export function DetailScreen({ feature, kind, title, item, images, photoCaption, onEdit, ended, deletion, footer, children }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const canDelete = useCanDelete(item);
@@ -50,7 +52,7 @@ export function DetailScreen({ feature, kind, item, images, photoCaption, onEdit
   const screen = (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <DetailScreenHeader
-        title={t(`detail.titles.${kind}`)}
+        title={title ?? t(`detail.titles.${kind}`)}
         onBack={() => exitScreen(fallback)}
         onMenu={() => setMenuOpen(true)}
       />

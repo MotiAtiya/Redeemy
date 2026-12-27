@@ -4,6 +4,7 @@ import {
   type Subscription,
 } from '@/types/subscriptionTypes';
 import type { CurrencyCode } from '@/constants/currencySymbols';
+import { CLUB_CATEGORY, isClub, type PerkType } from './clubs';
 import { addMonths, calendarDaysUntil, normalizeTimestamp, startOfDay } from './dateUtils';
 import {
   getNextBillingDate,
@@ -32,12 +33,24 @@ export type Offer = 'regular' | 'trial' | 'discount';
  */
 export type Term = 'open' | 'commitment' | 'fixed';
 
-export const REVIEW_MONTHS = [3, 6, 12];
+/**
+ * A service, or a customer club. A club is free or has a membership fee until a
+ * date (billing 'annual', offer 'regular'), and may have a benefit month.
+ */
+export type Kind = 'subscription' | 'club';
+export type Perk = PerkType | 'none';
+
+/** 0 = no periodic review. */
+export const NO_REVIEW = 0;
+export const REVIEW_MONTHS = [NO_REVIEW, 3, 6, 12];
 export const DEFAULT_REVIEW_MONTHS = 6;
+/** A club reminds of its dates (benefit month, renewal), not "is it still worth it". */
+export const DEFAULT_CLUB_REVIEW_MONTHS = NO_REVIEW;
 /** Assumed length of a new term when the user says "I renewed". */
 export const DEFAULT_TERM_MONTHS = 12;
 
 export interface SubscriptionForm {
+  kind: Kind;
   serviceName: string;
   category: string;
   currency: CurrencyCode;
@@ -53,7 +66,11 @@ export interface SubscriptionForm {
   discountEnd: Date;
   term: Term;
   termEnd: Date;
+  /** NO_REVIEW for none. */
   reviewMonths: number;
+  perk: Perk;
+  /** 1–12; only with a perk. */
+  perkMonth?: number;
 }
 
 export type SubscriptionDetails = Omit<Subscription, 'id' | 'userId' | 'createdAt' | 'updatedAt'>;
@@ -71,7 +88,10 @@ export function hasPeriodicReview(billing: Billing, term: Term): boolean {
   return billing === 'free' || (billing === 'monthly' && term === 'open');
 }
 
-type StoredAnswers = Pick<SubscriptionForm, 'billing' | 'offer' | 'term' | 'amountAgorot' | 'discountAgorot' | 'reviewMonths'> & {
+type StoredAnswers = Pick<
+  SubscriptionForm,
+  'kind' | 'billing' | 'offer' | 'term' | 'amountAgorot' | 'discountAgorot' | 'reviewMonths' | 'perk' | 'perkMonth'
+> & {
   nextCharge?: Date;
   discountEnd?: Date;
   termEnd?: Date;
@@ -94,12 +114,15 @@ export function answersFromSubscription(sub: Subscription): StoredAnswers {
   else if (termEnd) term = sub.renewalType === 'manual' ? 'fixed' : 'commitment';
 
   return {
+    kind: isClub(sub) ? 'club' : 'subscription',
     billing,
     offer,
     term,
     amountAgorot: getRegularAmountAgorot(sub),
     discountAgorot: offer === 'discount' ? (sub.specialPeriodPriceAgorot ?? 0) : 0,
-    reviewMonths: sub.freeReviewReminderMonths ?? DEFAULT_REVIEW_MONTHS,
+    reviewMonths: sub.noReviewReminder ? NO_REVIEW : sub.freeReviewReminderMonths ?? DEFAULT_REVIEW_MONTHS,
+    perk: sub.perkType && sub.perkMonth ? sub.perkType : 'none',
+    perkMonth: sub.perkType ? sub.perkMonth : undefined,
     nextCharge: billing === 'free' ? undefined : getNextBillingDate(sub),
     discountEnd: offer === 'discount' ? normalizeTimestamp(sub.trialEndsDate) : undefined,
     termEnd,
@@ -120,12 +143,17 @@ export function subscriptionDetails(
   existing: Subscription | undefined,
   reminderDays: number,
 ): SubscriptionDetails {
-  const { billing } = form;
+  const isClubKind = form.kind === 'club';
+  // A club is free or paid until a date, at its regular price
+  const billing: Billing = isClubKind && form.billing === 'monthly' ? 'free' : form.billing;
+  const offer: Offer = isClubKind ? 'regular' : form.offer;
+  const hasPerk = isClubKind && form.perk !== 'none' && !!form.perkMonth;
+  const review = hasPeriodicReview(billing, form.term);
   const isFree = billing === 'free';
   const isMonthly = billing === 'monthly';
   const isAnnual = billing === 'annual';
-  const isTrial = !isFree && form.offer === 'trial';
-  const isDiscount = !isFree && form.offer === 'discount';
+  const isTrial = !isFree && offer === 'trial';
+  const isDiscount = !isFree && offer === 'discount';
 
   const before = existing && answersFromSubscription(existing);
   const sameCharge =
@@ -140,7 +168,8 @@ export function subscriptionDetails(
 
   return {
     serviceName: form.serviceName.trim(),
-    category: form.category,
+    // The club category on a free or yearly service would make it a club
+    category: isClubKind ? CLUB_CATEGORY : form.category === CLUB_CATEGORY && billing !== 'monthly' ? 'other' : form.category,
     notes: form.notes.trim() || undefined,
     currency: isFree ? undefined : form.currency,
     // Saving an ended subscription brings it back
@@ -180,6 +209,10 @@ export function subscriptionDetails(
     commitmentMonths: hasTermEnd ? (existing?.commitmentMonths ?? DEFAULT_TERM_MONTHS) : undefined,
     renewalType: isAnnual || hasTermEnd ? (form.term === 'fixed' ? 'manual' : 'auto') : undefined,
 
-    freeReviewReminderMonths: hasPeriodicReview(billing, form.term) ? form.reviewMonths : undefined,
+    freeReviewReminderMonths: review && form.reviewMonths !== NO_REVIEW ? form.reviewMonths : undefined,
+    noReviewReminder: review && form.reviewMonths === NO_REVIEW ? true : undefined,
+
+    perkType: hasPerk ? (form.perk as PerkType) : undefined,
+    perkMonth: hasPerk ? form.perkMonth : undefined,
   };
 }

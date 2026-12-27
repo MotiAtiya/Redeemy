@@ -11,6 +11,7 @@ import type { ListReminderLevel } from '@/types/occasionListTypes';
 import type { Document } from '@/types/documentTypes';
 import { documentTypeInfo } from '@/constants/documentTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
+import { clubsByPerkMonth } from '@/lib/clubs';
 import { addMonths, calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
 import { getNextOccasionDates } from '@/lib/hebrewDate';
@@ -204,6 +205,7 @@ export function computeReminders(
 
     const end = s.isFree ? null : termEnd(s, now);
     if (!end) {
+      if (s.noReviewReminder) continue;
       const months = Math.max(1, s.freeReviewReminderMonths ?? 6);
       const anchor = normalizeTimestamp(s.registrationDate) ?? normalizeTimestamp(s.createdAt);
       if (!anchor) continue;
@@ -222,6 +224,17 @@ export function computeReminders(
     if (manual || settings.subscriptionLastDayAlert || days === 1) {
       add(`subscription:${s.id}:last`, at(end, 1), title, body(1), url);
     }
+  }
+
+  // One reminder on the 1st of each month with club benefits, for all of them
+  for (const [month, clubs] of clubsByPerkMonth(saved(items.subscriptions))) {
+    let first = new Date(now.getFullYear(), month - 1, 1);
+    if (at(first) <= now) first = new Date(now.getFullYear() + 1, month - 1, 1);
+    const [only] = clubs;
+    const body = clubs.length === 1
+      ? t(`reminders.clubPerk.body_${only.perkType}`, { name: only.serviceName })
+      : t('reminders.clubPerk.bodyMany', { names: clubs.map((c) => c.serviceName).join(', ') });
+    add(`club-perks:${month}`, at(first), t('reminders.clubPerk.title'), body, clubs.length === 1 ? `/subscription/${only.id}` : '/subscriptions');
   }
 
   for (const o of saved(items.occasions)) {

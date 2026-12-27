@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
+import { isClub, isPerkMonth, perkMonth } from '@/lib/clubs';
 import { calendarDaysUntil, normalizeTimestamp, splitDaysLeft } from '@/lib/dateUtils';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
 import {
   getNextChargeDate,
   getNextReminderInfo,
+  getRegularAmountAgorot,
   isSpecialPeriodActive,
   isTrialSubscription,
   normalizeToMonthlyAgorot,
@@ -40,6 +42,8 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
   const needsRenewal = subscriptionNeedsRenewalConfirmation(sub);
   const isOnTrial = isSpecialPeriodActive(sub) && isTrialSubscription(sub);
   const isPriced = !sub.isFree && !isOnTrial;
+  // A club's fee is paid per membership, which may be longer than a year: no monthly figure
+  const club = isClub(sub);
 
   function timeText(days: number): string {
     if (days === 0) return t('subscriptionCard.badgeTimeToday');
@@ -59,11 +63,19 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
       return { text, tone: 'neutral' };
     }
     if (needsRenewal) return { text: t('subscriptionCard.needsRenewal'), tone: 'warning' };
+    if (isPerkMonth(sub)) return { text: t(`club.perkNow_${sub.perkType}`), tone: 'accent' };
     const info = getNextReminderInfo(sub);
     return info && {
       text: t(`subscriptionCard.${BADGE_KEYS[info.type]}`, { time: timeText(info.days) }),
       tone: info.type === 'review' ? 'neutral' : subscriptionTone(info.days),
     };
+  }
+
+  /** A club's benefit month, when it isn't now (then the badge says it). */
+  function getPerk(): string | undefined {
+    const month = perkMonth(sub);
+    if (isPast || !month || isPerkMonth(sub)) return undefined;
+    return t(`club.perkIn_${sub.perkType}`, { month: t(`home.month.${month - 1}`) });
   }
 
   function getNextCharge(): string | undefined {
@@ -80,12 +92,12 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
       item={sub}
       icon={SUBSCRIPTION_CATEGORIES.find((c) => c.id === sub.category)?.icon ?? 'repeat-outline'}
       title={sub.serviceName}
-      subtitle={getNextCharge()}
+      subtitle={getNextCharge() ?? getPerk()}
       badge={getBadge()}
       amount={isPriced
-        ? formatCurrencyCompact(normalizeToMonthlyAgorot(sub), CURRENCY_SYMBOLS[sub.currency ?? 'ILS'])
+        ? formatCurrencyCompact(club ? getRegularAmountAgorot(sub) : normalizeToMonthlyAgorot(sub), CURRENCY_SYMBOLS[sub.currency ?? 'ILS'])
         : t(sub.isFree ? 'subscriptionCard.free' : 'subscriptionCard.trial')}
-      amountNote={isPriced ? t('subscriptionCard.perMonth') : undefined}
+      amountNote={isPriced ? t(club ? 'club.fee' : 'subscriptionCard.perMonth') : undefined}
       isPast={isPast}
       onPress={onPress}
     />

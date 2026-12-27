@@ -19,7 +19,7 @@ beforeEach(() => setToday(2026, 6, 15));
 afterEach(() => jest.useRealTimers());
 
 const form = (o: Partial<SubscriptionForm> = {}): SubscriptionForm => ({
-  serviceName: ' Gym ', category: 'fitness', currency: 'ILS', notes: '', billing: 'monthly', amountAgorot: 10000,
+  kind: 'subscription', perk: 'none', serviceName: ' Gym ', category: 'fitness', currency: 'ILS', notes: '', billing: 'monthly', amountAgorot: 10000,
   offer: 'regular', discountAgorot: 0, nextCharge: day(2026, 7, 1), discountEnd: day(2027, 1, 1), term: 'open',
   termEnd: day(2027, 5, 1), reviewMonths: 6, ...o,
 });
@@ -42,6 +42,12 @@ const cases: [string, Partial<SubscriptionForm>, Partial<Subscription>][] = [
   ['annual on a trial', { billing: 'annual', offer: 'trial' }, { trialEndsDate: day(2026, 7, 1), nextBillingDate: day(2027, 7, 1) }],
   ['annual on a trial that ends', { billing: 'annual', offer: 'trial', term: 'fixed' }, { nextBillingDate: day(2027, 7, 1), renewalType: 'manual' }],
   ['free', { billing: 'free' }, { isFree: true, amountAgorot: 0, currency: undefined, freeReviewReminderMonths: 6, renewalType: undefined }],
+  ['free, with no review', { billing: 'free', reviewMonths: 0 }, { freeReviewReminderMonths: undefined, noReviewReminder: true }],
+  ['a free club with a birthday benefit', { kind: 'club', billing: 'free', reviewMonths: 0, perk: 'birthday', perkMonth: 3 },
+    { category: 'loyalty', isFree: true, noReviewReminder: true, perkType: 'birthday', perkMonth: 3 }],
+  ['a club with a fee until a date', { kind: 'club', billing: 'annual', term: 'fixed', perk: 'anniversary', perkMonth: 9 },
+    { category: 'loyalty', isFree: false, amountAgorot: 10000, nextBillingDate: day(2026, 7, 1), renewalType: 'manual', perkType: 'anniversary', perkMonth: 9 }],
+  ['a club without a benefit', { kind: 'club', billing: 'free', perk: 'none', perkMonth: 3 }, { perkType: undefined, perkMonth: undefined }],
 ];
 
 it.each(cases)('%s: is stored right, and an untouched edit changes nothing', (_name, answers, expected) => {
@@ -49,6 +55,22 @@ it.each(cases)('%s: is stored right, and an untouched edit changes nothing', (_n
   expect(sub).toMatchObject(expected);
   expect(sub.serviceName).toBe('Gym');
   expect(resave(sub)).toEqual(sub);
+});
+
+it('a club is never monthly, on a trial, or out of the club category', () => {
+  expect(save({ kind: 'club', billing: 'monthly', offer: 'trial', category: 'fitness' }))
+    .toMatchObject({ isFree: true, isFreeTrial: false, category: 'loyalty' });
+});
+
+it('a service saved as a subscription leaves the club category', () => {
+  expect(save({ billing: 'free', category: 'loyalty' }).category).toBe('other');
+  // A paid monthly one is not a club anyway
+  expect(save({ category: 'loyalty' }).category).toBe('loyalty');
+});
+
+it('an older free subscription in the club category opens as a club', () => {
+  const old = { ...save({ billing: 'free' }), category: 'loyalty' };
+  expect(answersFromSubscription(old)).toMatchObject({ kind: 'club', perk: 'none', reviewMonths: 6 });
 });
 
 it('the paid year of an annual trial starts when the trial ends', () => {

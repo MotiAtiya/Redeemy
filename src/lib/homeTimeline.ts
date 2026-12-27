@@ -3,6 +3,7 @@ import type { Document } from '@/types/documentTypes';
 import type { Occasion } from '@/types/occasionTypes';
 import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
 import { WarrantyStatus, type Warranty } from '@/types/warrantyTypes';
+import { endOfThisMonth, isPerkMonth } from './clubs';
 import { calendarDaysUntil, normalizeTimestamp, startOfDay } from './dateUtils';
 import { getDocumentExpirationDate } from './documentUtils';
 import { daysUntilOccasion, getNextOccasionDate } from './hebrewDate';
@@ -16,7 +17,8 @@ import { expiryTone, occasionTone, subscriptionTone, type Tone } from './urgency
 
 export type HomeEntry =
   | (Base & { kind: 'credit'; item: Credit })
-  | (Base & { kind: 'subscription'; item: Subscription; reason: ReminderType })
+  /** 'perk': a club's benefit month is on, until its last day. */
+  | (Base & { kind: 'subscription'; item: Subscription; reason: ReminderType | 'perk' })
   | (Base & { kind: 'warranty'; item: Warranty })
   | (Base & { kind: 'document'; item: Document })
   | (Base & { kind: 'occasion'; item: Occasion });
@@ -103,6 +105,10 @@ export function buildHomeEntries(lists: HomeLists, now: Date = new Date()): Home
   for (const sub of lists.subscriptions) {
     const entry = subscriptionEntry(sub, now);
     if (entry) entries.push(entry);
+    if (sub.status === SubscriptionStatus.ACTIVE && isPerkMonth(sub, now)) {
+      const d = day(endOfThisMonth(now), now);
+      entries.push({ kind: 'subscription', key: `subscription:${sub.id}:perk`, item: sub, reason: 'perk', ...d, tone: 'accent' });
+    }
   }
 
   for (const warranty of lists.warranties) {

@@ -397,10 +397,10 @@ export const SUBSCRIPTION_SERVICES: [string, string][] = [
   ['חיסכון חודשי',        'finance'],
   ['תכנית חיסכון',        'finance'],
 
-  // ─── מועדוני לקוחות ───
-  ['Amazon Prime',         'loyalty'],
-  ['מפעל הפיס',            'loyalty'],
-  ['Mifal HaPais',         'loyalty'],
+  // ─── שונות (מועדוני לקוחות נוספים כמועדון, לא מהרשימה הזו) ───
+  ['Amazon Prime',         'entertainment'],
+  ['מפעל הפיס',            'other'],
+  ['Mifal HaPais',         'other'],
 
   // ─── ארגונים מקצועיים ודמי חבר ───
   ['ארגון המורים',         'other'],
