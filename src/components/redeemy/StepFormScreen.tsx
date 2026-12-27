@@ -88,28 +88,20 @@ export function StepFormScreen({ title, form, canContinue, continueLabel, saveLa
 
   const label = form.isSummary ? saveLabel : form.isVisit ? t('common.confirm') : (continueLabel ?? t('common.continue'));
 
-  const backButton = (
-    <IconButton
-      icon={form.isStart ? 'close' : I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'}
-      label={t(form.isStart ? 'common.close' : 'common.back')}
-      onPress={form.goBack}
-    />
-  );
-
   const content = (
     <>
       {overlay}
+      {/* Back at the start once there is a step to go back to; the X at the end on every step */}
       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
-        {/* A dialog keeps its X at the end; back appears only once there is a step to go back to */}
-        {isWide ? (form.isStart ? <View style={styles.headerEnd} /> : backButton) : backButton}
-        <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
-        {isWide
-          ? <IconButton icon="close" label={t('common.close')} onPress={close} />
+        {form.isStart
           // As wide as the button, to keep the title in the middle
-          : <View style={styles.headerEnd} />}
+          ? <View style={styles.headerEnd} />
+          : <IconButton icon={I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'} label={t('common.back')} onPress={form.goBack} />}
+        <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
+        <IconButton icon="close" label={t('common.close')} onPress={close} />
       </View>
 
-      <Animated.View style={[styles.fill, { paddingBottom: keyboardPadding }]}>
+      <Animated.View style={[styles.fill, styles.clip, { paddingBottom: keyboardPadding }]}>
         <Animated.View
           style={[styles.fill, { width: contentWidth, opacity: form.fadeAnim, transform: [{ translateX: form.slideAnim }] }]}
         >
@@ -156,6 +148,9 @@ const DIALOG_MAX_HEIGHT = 760;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // The step slides in from the side. Clipped, not hidden: the browser scrolls a box with
+  // overflow hidden to show a field that takes the focus while still off to the side.
+  clip: { overflow: Platform.OS === 'web' ? ('clip' as 'hidden') : 'hidden' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

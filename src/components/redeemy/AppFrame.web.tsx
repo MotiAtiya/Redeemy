@@ -172,7 +172,10 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   row: { flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
-  column: { flex: 1, width: '100%', alignSelf: 'center', overflow: 'hidden' },
+  // Clipped, not hidden: a box with overflow hidden can still be scrolled, and the browser
+  // scrolls it to show a field that takes the focus while it is off to the side (a form
+  // step sliding in), moving the whole screen sideways for a moment
+  column: { flex: 1, width: '100%', alignSelf: 'center', overflow: 'clip' as 'hidden' },
   phoneColumn: { maxWidth: MAX_CONTENT_WIDTH },
   wideColumn: { borderStartWidth: 1, borderEndWidth: 1 },
 });
