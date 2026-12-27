@@ -57,6 +57,11 @@ describe('searchEverything', () => {
     expect(hits.map((h) => [h.id, h.past])).toEqual([['Shop B', false], ['Shop A', true]]);
   });
 
+  it('names a category it does not know "other"', () => {
+    const hits = searchEverything(lists({ credits: [credit('Shop', { category: 'gone' })], subscriptions: [sub('Shop+', { category: 'gaming' })] }), 'shop', t, 'he');
+    expect(hits.map((h) => h.subtitle)).toEqual([t('category.other'), t('subscriptions.category.other')]);
+  });
+
   it('stops at a limit', () => {
     const many = Array.from({ length: SEARCH_LIMIT + 5 }, (_, i) => credit(`Shop ${i}`));
     expect(searchEverything(lists({ credits: many }), 'shop', t, 'he')).toHaveLength(SEARCH_LIMIT);

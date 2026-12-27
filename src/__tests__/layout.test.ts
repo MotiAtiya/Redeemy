@@ -1,4 +1,4 @@
-import { isWideScreen, layoutSize, showsSidebar, sidebarSection } from '@/lib/layout';
+import { isFormPath, isWideScreen, layoutSize, showsSidebar, sidebarSection } from '@/lib/layout';
 
 describe('layoutSize', () => {
   it('is always phone in the phone app', () => {
@@ -73,9 +73,11 @@ describe('isWideScreen', () => {
     expect(isWideScreen('/document/abc')).toBe(true);
   });
 
-  it('keeps the width under a form, which is a dialog over it', () => {
-    expect(isWideScreen('/add-credit')).toBe(true);
-    expect(isWideScreen('/add-document')).toBe(true);
+  it('knows the forms, whose width is the screen under them', () => {
+    expect(isFormPath('/add-credit')).toBe(true);
+    expect(isFormPath('/add-document')).toBe(true);
+    expect(isFormPath('/credits')).toBe(false);
+    expect(isFormPath('/add-credits')).toBe(false);
   });
 
   it('keeps everything else one column', () => {

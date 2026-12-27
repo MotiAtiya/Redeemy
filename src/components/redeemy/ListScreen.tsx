@@ -14,6 +14,7 @@ import { LoadError, useLoadFailed } from './LoadError';
 import { ReminderBanner } from './ReminderBanner';
 import { SearchBar } from './SearchBar';
 import { SortMenu, type SortOption } from './SortMenu';
+import { listScrollOffsets } from '@/stores/listViewStore';
 import type { Feature } from '@/stores/syncStore';
 
 /** From useListFilter. Shown only when there is something to choose between. */
@@ -64,7 +65,7 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
   const listRef = useRef<FlatList<T>>(null);
   const scrollKey = `${features.join()}:${title}`;
   useEffect(() => {
-    const offset = scrollOffsets.get(scrollKey);
+    const offset = listScrollOffsets.get(scrollKey);
     if (pane && offset) requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset, animated: false }));
   }, [pane, scrollKey]);
 
@@ -121,7 +122,7 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
         renderItem={({ item }) => (
           <CardSelectedContext.Provider value={pane && item.id === selectedId}>{renderItem(item)}</CardSelectedContext.Provider>
         )}
-        onScroll={(event) => scrollOffsets.set(scrollKey, event.nativeEvent.contentOffset.y)}
+        onScroll={(event) => listScrollOffsets.set(scrollKey, event.nativeEvent.contentOffset.y)}
         scrollEventThrottle={100}
         initialNumToRender={pane ? 60 : 10}
         ListEmptyComponent={renderEmpty}
@@ -143,9 +144,6 @@ export function ListScreen<T extends { id: string }, K extends string, F extends
     </SafeAreaView>
   );
 }
-
-/** How far down each list was, so a list drawn again beside another item comes back there. */
-const scrollOffsets = new Map<string, number>();
 
 function FilterRow<F extends string>({ filter }: { filter: ListFilter<F> }) {
   if (filter.values.length < 2) return null;

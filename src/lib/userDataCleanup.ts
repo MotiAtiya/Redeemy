@@ -13,6 +13,7 @@ import { useOccasionListsStore } from '@/stores/occasionListsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useFamilyStore } from '@/stores/familyStore';
+import { resetListViews } from '@/stores/listViewStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 /**
@@ -59,6 +60,7 @@ export function clearAllLocalStores(): void {
   const credits = useCreditsStore.getState();
   credits.setCredits([]);
   credits.setSearchQuery('');
+  resetListViews();
   credits.setError(null);
   credits.setLoading(false);
 

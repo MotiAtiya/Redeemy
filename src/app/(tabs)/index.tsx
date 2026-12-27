@@ -83,6 +83,8 @@ export default function HomeScreen() {
   );
   const sections = useMemo(() => groupHomeEntries(entries), [entries]);
   const strip = useMemo(() => buildWeekStrip(entries, now), [entries, now]);
+  // The calendar marks only what the list beside it shows (it keeps a few of the later ones)
+  const shown = useMemo(() => sections.flatMap((s) => s.entries), [sections]);
   const savings = useMemo(() => computeSavings(credits, subscriptions, now), [credits, subscriptions, now]);
 
   const counts: Record<Feature, number> = {
@@ -211,7 +213,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.side}>
               {entries.length > 0 && (
-                <MonthCalendar entries={entries} now={now} selected={selectedDay} onSelect={setSelectedDay} />
+                <MonthCalendar entries={shown} now={now} selected={selectedDay} onSelect={setSelectedDay} />
               )}
               <SavingsChip savings={savings} />
               {quietWeek && renderSuggestion()}

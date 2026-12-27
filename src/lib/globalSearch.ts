@@ -1,4 +1,6 @@
 import type { TFunction } from 'i18next';
+import { CATEGORIES } from '@/constants/categories';
+import { knownSubscriptionCategory } from '@/constants/subscriptionCategories';
 import { CreditStatus } from '@/types/creditTypes';
 import { SubscriptionStatus } from '@/types/subscriptionTypes';
 import { WarrantyStatus } from '@/types/warrantyTypes';
@@ -36,12 +38,12 @@ export function searchEverything(lists: HomeLists, query: string, t: TFunction, 
 
   for (const c of lists.credits) {
     if (matchesSearch(query, [c.storeName, c.notes])) {
-      hits.push({ feature: 'credits', id: c.id, title: c.storeName, subtitle: t(`category.${c.category}`), href: `/credit/${c.id}`, past: c.status !== CreditStatus.ACTIVE });
+      hits.push({ feature: 'credits', id: c.id, title: c.storeName, subtitle: t(`category.${CATEGORIES.some((x) => x.id === c.category) ? c.category : 'other'}`), href: `/credit/${c.id}`, past: c.status !== CreditStatus.ACTIVE });
     }
   }
   for (const s of lists.subscriptions) {
     if (matchesSearch(query, [s.serviceName, s.notes])) {
-      hits.push({ feature: 'subscriptions', id: s.id, title: s.serviceName, subtitle: t(`subscriptions.category.${s.category}`), href: `/subscription/${s.id}`, past: s.status !== SubscriptionStatus.ACTIVE });
+      hits.push({ feature: 'subscriptions', id: s.id, title: s.serviceName, subtitle: t(`subscriptions.category.${knownSubscriptionCategory(s.category)}`), href: `/subscription/${s.id}`, past: s.status !== SubscriptionStatus.ACTIVE });
     }
   }
   for (const o of lists.occasions) {

@@ -64,13 +64,17 @@ export function sidebarSection(pathname: string, show?: string): SidebarSection 
   return match ? match[1] : null;
 }
 
+/** The five add / edit forms: dialogs over the screen they were opened from. */
+export function isFormPath(pathname: string): boolean {
+  return /^\/add-(credit|subscription|occasion|warranty|document)(\/|$)/.test(pathname);
+}
+
 /**
  * Screens that use the room beside the sidebar; the rest stay one readable column.
- * The forms are dialogs over the screen they came from, which keeps its width under them.
+ * Ask with the screen under a form (`isFormPath`), which keeps its width.
  */
 const WIDE_PREFIXES = [
   '/credits', '/subscriptions', '/occasions', '/vault', '/credit', '/subscription', '/occasion', '/warranty', '/document',
-  '/add-credit', '/add-subscription', '/add-occasion', '/add-warranty', '/add-document',
 ];
 
 export function isWideScreen(pathname: string): boolean {

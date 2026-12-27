@@ -17,6 +17,15 @@ export const useListViewStore = create<ListViewState>()((set) => ({
   set: (key, value) => set((state) => ({ values: { ...state.values, [key]: value } })),
 }));
 
+/** Where each list was scrolled to, so the list beside an item opens where it was left. */
+export const listScrollOffsets = new Map<string, number>();
+
+/** On sign-out: the next person starts with clean lists. */
+export function resetListViews(): void {
+  useListViewStore.setState({ values: {} });
+  listScrollOffsets.clear();
+}
+
 /** Like useState, shared by every copy of a list under the same key. */
 export function useListViewState<T>(key: string, initial: T): [T, (value: T) => void] {
   const stored = useListViewStore((s) => s.values[key]) as T | undefined;

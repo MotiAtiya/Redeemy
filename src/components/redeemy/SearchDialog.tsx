@@ -12,7 +12,9 @@ import { textStart } from '@/lib/textStart';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
+import { useVaultOpen } from '@/stores/vaultStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
 import { SheetPanel } from './SheetPanel';
 
@@ -74,9 +76,14 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   const warranties = useWarrantiesStore((s) => s.warranties);
   const documents = useDocumentsStore((s) => s.documents);
   const occasions = useOccasionsStore((s) => s.occasions);
+  // A locked vault keeps its warranties and documents out of the search too
+  const vaultLocked = useSettingsStore((s) => s.vaultLock) && !useVaultOpen((s) => s.open);
   const hits = useMemo(
-    () => searchEverything({ credits, subscriptions, warranties, documents, occasions }, query, t, language),
-    [credits, subscriptions, warranties, documents, occasions, query, t, language],
+    () => searchEverything(
+      { credits, subscriptions, occasions, warranties: vaultLocked ? [] : warranties, documents: vaultLocked ? [] : documents },
+      query, t, language,
+    ),
+    [credits, subscriptions, warranties, documents, occasions, vaultLocked, query, t, language],
   );
 
   useEffect(() => setHighlight(0), [query]);
@@ -154,6 +161,12 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           {query.trim() ? t('search.none', { query: query.trim() }) : t('search.hint')}
         </Text>
       )}
+      {vaultLocked && (
+        <View style={styles.locked}>
+          <Ionicons name="lock-closed-outline" size={14} color={colors.textSecondary} />
+          <Text style={[styles.lockedText, { color: colors.textSecondary }]}>{t('search.vaultLocked')}</Text>
+        </View>
+      )}
     </SheetPanel>
   );
 }
@@ -169,5 +182,7 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   title: { fontSize: 15, fontWeight: '600', ...textStart },
   subtitle: { fontSize: 13, marginTop: 1, ...textStart },
+  locked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 8, paddingHorizontal: 20 },
+  lockedText: { fontSize: 12 },
   message: { fontSize: 14, textAlign: 'center', paddingVertical: 28, paddingHorizontal: 20 },
 });

@@ -1,11 +1,11 @@
-import { useEffect, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { I18nManager, StyleSheet, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { usePathname } from 'expo-router';
 import { darkColors, lightColors } from '@/constants/colors';
 import { MAX_CONTENT_WIDTH } from '@/constants/layout';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
 import { useLayoutSize } from '@/hooks/useLayoutSize';
-import { COLUMN_MAX_WIDTH, WIDE_MAX_WIDTH, isWideScreen, showsSidebar } from '@/lib/layout';
+import { COLUMN_MAX_WIDTH, WIDE_MAX_WIDTH, isFormPath, isWideScreen, showsSidebar } from '@/lib/layout';
 import '@/lib/popStateGuard.web';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -127,6 +127,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const signedIn = useAuthStore((s) => s.authStatus === AuthStatus.AUTHENTICATED);
   const sidebar = size !== 'phone' && signedIn && showsSidebar(pathname);
+  // A form is a dialog over the screen it came from, which keeps its width under it
+  // (opened straight from a link, the form is over home)
+  const screenUnder = useRef(isFormPath(pathname) ? '/' : pathname);
+  if (!isFormPath(pathname)) screenUnder.current = pathname;
+  const wideScreen = size === 'desktop' && isWideScreen(screenUnder.current);
   const isWide = useWindowDimensions().width > MAX_CONTENT_WIDTH + 100;
   const pageColor = isWide && !sidebar ? (isDark ? '#081514' : '#E4EFEB') : colors.background;
   useVisibleViewport();
@@ -152,7 +157,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <View
           style={
             sidebar
-              ? [styles.column, { maxWidth: size === 'desktop' && isWideScreen(pathname) ? WIDE_MAX_WIDTH : COLUMN_MAX_WIDTH }]
+              ? [styles.column, { maxWidth: wideScreen ? WIDE_MAX_WIDTH : COLUMN_MAX_WIDTH }]
               : [styles.column, styles.phoneColumn, isWide && [styles.wideColumn, { borderColor: colors.separator }]]
           }
         >

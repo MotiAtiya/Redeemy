@@ -1839,6 +1839,7 @@
     "placeholder": "Search stores, products, names, documents…",
     "hint": "Search credits, subscriptions, occasions, warranties and documents",
     "none": "Nothing found for: {{query}}",
-    "past": "inactive"
+    "past": "inactive",
+    "vaultLocked": "The vault is locked: warranties and documents are not searched"
   }
 }
