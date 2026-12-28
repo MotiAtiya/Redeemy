@@ -156,9 +156,9 @@ describe('occasionReminderTimes', () => {
     expect(occasionReminderTimes(birthday, { occasionEarlyReminderDays: 0, occasionOnDayAlert: false })).toEqual([]);
   });
 
-  it('reminds of a Hebrew yahrzeit the evening before, when the candle is lit', () => {
-    expect(occasionReminderTimes(yahrzeit, settings)).toEqual([{ kind: 'before', days: 7 }, { kind: 'eve' }, { kind: 'day' }]);
-    expect(occasionReminderTimes(yahrzeit, { occasionEarlyReminderDays: 1, occasionOnDayAlert: false })).toEqual([{ kind: 'eve' }]);
+  it('reminds of a Hebrew yahrzeit at sunset the evening before, when its day begins', () => {
+    expect(occasionReminderTimes(yahrzeit, settings)).toEqual([{ kind: 'before', days: 7 }, { kind: 'start' }]);
+    expect(occasionReminderTimes(yahrzeit, { occasionEarlyReminderDays: 1, occasionOnDayAlert: false })).toEqual([{ kind: 'start' }]);
     expect(occasionReminderTimes({ ...yahrzeit, useHebrewDate: false }, { occasionEarlyReminderDays: 1, occasionOnDayAlert: false }))
       .toEqual([{ kind: 'before', days: 1 }]);
   });

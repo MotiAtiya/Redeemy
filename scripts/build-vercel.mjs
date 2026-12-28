@@ -60,6 +60,11 @@ writeFileSync(
       { src: '/invite/[^/]+/?', dest: '/invite.html' },
       { src: '/(.*)', dest: '/index.html' },
     ],
-    crons: [{ path: '/api/send-reminders', schedule: '0 5 * * *' }],
+    // Vercel Schedules (beta), free on Hobby (5,000 runs a month; these are about 2,400): every quarter
+    // of an hour by day, every hour at night. A run picks its moment within its quarter.
+    schedules: {
+      'send-reminders': { schedule: '*/15 6-23 * * *', timezone: 'Asia/Jerusalem', path: '/api/send-reminders', requestMethod: 'GET' },
+      'send-reminders-night': { schedule: '0 0-5 * * *', timezone: 'Asia/Jerusalem', path: '/api/send-reminders', requestMethod: 'GET' },
+    },
   }, null, 2),
 );

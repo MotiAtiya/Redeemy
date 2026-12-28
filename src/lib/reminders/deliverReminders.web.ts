@@ -1,4 +1,11 @@
+import { setNextReminder } from '@/lib/push';
 import type { Reminder } from './computeReminders';
 
-/** A browser cannot schedule local notifications; the push job on the server sends them. */
-export async function deliverReminders(_reminders: Reminder[]): Promise<void> {}
+/**
+ * A browser cannot schedule notifications: the server job sends them. It tells
+ * the job when the next one is due (they are sorted), so a change made here is
+ * sent on time without the job loading everyone's items every run.
+ */
+export async function deliverReminders(reminders: Reminder[]): Promise<void> {
+  await setNextReminder(reminders[0]?.date ?? null).catch(() => {});
+}

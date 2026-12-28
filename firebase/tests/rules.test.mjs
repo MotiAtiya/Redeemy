@@ -491,6 +491,9 @@ test('push: each browser registration is private, and follows whoever signs in t
   await deny(getDocs(collection(stranger.db, 'pushSubscriptions')));
   await deny(setDoc(at(stranger), data(stranger, { endpoint: 'https://push.example/2' })));
   await allow(setDoc(at(stranger), data(stranger))); // same browser, next person
+  await allow(updateDoc(at(stranger), { nextAt: new Date() }));
+  await allow(updateDoc(at(stranger), { nextAt: null }));
+  await deny(updateDoc(at(stranger), { nextAt: 'soon' }));
   await deny(getDoc(at(admin)));
   await allow(deleteDoc(at(stranger)));
 });

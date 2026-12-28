@@ -203,9 +203,11 @@ service cloud.firestore {
       function isValidPush() {
         let d = request.resource.data;
         return d.userId == request.auth.uid &&
-          d.keys().hasOnly(['userId', 'endpoint', 'keys', 'language', 'settings', 'updatedAt', 'lastSentDay']) &&
+          d.keys().hasOnly(['userId', 'endpoint', 'keys', 'language', 'settings', 'updatedAt', 'lastSentDay', 'sentUntil', 'nextAt']) &&
           d.endpoint is string && d.endpoint.size() < 2048 && d.endpoint.matches('https://.*') &&
-          d.keys is map && d.settings is map && d.language in ['he', 'en'];
+          d.keys is map && d.settings is map && d.language in ['he', 'en'] &&
+          // When the next reminder is due: the browser says so when its items change
+          (!('nextAt' in d) || d.nextAt == null || d.nextAt is timestamp);
       }
       allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
       allow create: if signedIn() && isValidPush();

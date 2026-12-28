@@ -53,7 +53,7 @@ export default function NotificationSettingsScreen() {
   const colors = useAppTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { t } = useTranslation();
-  // In a browser reminders come from the server, per browser, once a day
+  // In a browser reminders come from the server, which sends them to each browser
   const isWeb = Platform.OS === 'web';
   const push = usePushToggle();
 
@@ -63,6 +63,8 @@ export default function NotificationSettingsScreen() {
   const notificationHour = useSettingsStore((s) => s.notificationHour);
   const notificationMinute = useSettingsStore((s) => s.notificationMinute);
   const setNotificationTime = useSettingsStore((s) => s.setNotificationTime);
+  const shabbatMode = useSettingsStore((s) => s.shabbatMode);
+  const setShabbatMode = useSettingsStore((s) => s.setShabbatMode);
 
   const creditReminderDays = useSettingsStore((s) => s.creditReminderDays);
   const setCreditReminderDays = useSettingsStore((s) => s.setCreditReminderDays);
@@ -185,23 +187,29 @@ export default function NotificationSettingsScreen() {
             onValueChange={handleMasterToggle}
             disabled={isWeb && (push.busy || (push.state !== 'on' && push.state !== 'off'))}
           />
-          {isWeb ? (
+          {isWeb && (
             // Empty until the browser was checked, so no wrong text flashes
             <Text style={[styles.note, styles.pushNote]} aria-live="polite">
               {push.state === null ? ' ' : t(pushNoteKey(push.failed ? 'failed' : push.state))}
             </Text>
-          ) : (
-            <>
-              <RowSeparator />
-              <SettingsRow
-                icon="time-outline"
-                label={t('notificationSettings.notifTime')}
-                value={formatNotifTime(notificationHour, notificationMinute)}
-                onPress={() => setShowNotifTimeSheet(true)}
-                disabled={!notificationsEnabled}
-              />
-            </>
           )}
+          <RowSeparator />
+          <SettingsRow
+            icon="time-outline"
+            label={t('notificationSettings.notifTime')}
+            value={formatNotifTime(notificationHour, notificationMinute)}
+            onPress={() => setShowNotifTimeSheet(true)}
+            disabled={!notificationsEnabled}
+          />
+          <RowSeparator />
+          <SwitchRow
+            icon="flame-outline"
+            label={t('notificationSettings.shabbat.label')}
+            subtitle={t('notificationSettings.shabbat.note')}
+            value={shabbatMode}
+            onValueChange={setShabbatMode}
+            disabled={!notificationsEnabled}
+          />
         </SettingsCard>
 
         <SectionTitle>{t('notificationSettings.autoReminders')}</SectionTitle>

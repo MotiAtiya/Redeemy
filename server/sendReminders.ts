@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore, type DocumentData } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentData } from 'firebase-admin/firestore';
 import i18next from 'i18next';
 import { sendNotification } from 'web-push';
 import { CURRENCY_SYMBOLS, type CurrencyCode } from '../src/constants/currencySymbols';
@@ -11,7 +11,7 @@ import en from '../src/locales/en.json';
 import he from '../src/locales/he.json';
 import { sendDueReminders, type PushDeps, type PushSubscriptionDoc } from './reminderPush';
 
-/* Daily job. The time zone is set by the build (see scripts/build-vercel.mjs). */
+/* Runs every quarter of an hour by day. The time zone is set by the build (see scripts/build-vercel.mjs). */
 
 const SUBSCRIPTIONS = 'pushSubscriptions';
 const SEND_TTL_SECONDS = 12 * 60 * 60;
@@ -90,7 +90,7 @@ async function createDeps(): Promise<PushDeps> {
 
   return {
     loadSubscriptions: async () =>
-      (await db.collection(SUBSCRIPTIONS).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as PushSubscriptionDoc),
+      (await db.collection(SUBSCRIPTIONS).get()).docs.map((d) => toItem(d.id, d.data()) as unknown as PushSubscriptionDoc),
     loadItems: async (userId) => {
       const familyId = await loadFamilyId(userId);
       const [credits, warranties, subscriptions, ownOccasions, documents] = await Promise.all(
@@ -112,7 +112,15 @@ async function createDeps(): Promise<PushDeps> {
       if (!isPushEndpoint(sub.endpoint)) throw Object.assign(new Error('Not a push service'), { statusCode: 410 });
       await sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { vapidDetails, TTL: SEND_TTL_SECONDS });
     },
-    markSent: async (id, day) => { await db.collection(SUBSCRIPTIONS).doc(id).update({ lastSentDay: day }); },
+    markSent: async (id, sentUntil, nextAt) => {
+      const ref = db.collection(SUBSCRIPTIONS).doc(id);
+      await db.runTransaction(async (tx) => {
+        const stored = (await tx.get(ref)).data()?.nextAt?.toDate?.() as Date | undefined;
+        // An earlier one still ahead was written by the browser after this run loaded the items
+        const keep = stored && stored > sentUntil && (!nextAt || stored < nextAt);
+        tx.update(ref, { sentUntil, nextAt: keep ? stored : nextAt, lastSentDay: FieldValue.delete() });
+      });
+    },
     remove: async (id) => { await db.collection(SUBSCRIPTIONS).doc(id).delete(); },
     translate: (language) => {
       const t = i18n.getFixedT(language);

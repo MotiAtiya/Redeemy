@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
-import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { PushState } from './push';
 import type { ReminderSettings } from './reminders/computeReminders';
@@ -39,7 +39,7 @@ async function save(subscription: PushSubscription, userId: string, language: st
   const { endpoint, keys } = subscription.toJSON();
   await setDoc(await docFor(subscription), {
     userId, endpoint, keys, language: language.startsWith('en') ? 'en' : 'he', settings, updatedAt: serverTimestamp(),
-  }, { merge: true }); // keeps the server's "already sent today" mark
+  }, { merge: true }); // keeps the server's marks: what was sent, when the next one is due
 }
 
 function isSupported(): boolean {
@@ -77,6 +77,21 @@ export async function refreshPush(userId: string, language: string, settings: Re
   if (subscription) await save(subscription, userId, language, settings);
 }
 
+let savedNextAt: number | null | undefined;
+
+/**
+ * Tells the server when this browser's next reminder is due, so a change made
+ * here (an occasion that begins tonight) is sent on time. Written only when it changed.
+ */
+export async function setNextReminder(next: Date | null): Promise<void> {
+  const value = next ? next.getTime() : null;
+  if (value === savedNextAt || !isSupported()) return;
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+  await updateDoc(await docFor(subscription), { nextAt: next });
+  savedNextAt = value;
+}
+
 /**
  * Call before sign-out, while the rules still allow deleting the document.
  * Unsubscribing comes first: it works offline, and the server job drops an
@@ -87,6 +102,7 @@ export async function disablePush(): Promise<void> {
   const subscription = await currentSubscription();
   if (!subscription) return;
   const saved = await docFor(subscription);
+  savedNextAt = undefined;
   await subscription.unsubscribe();
   await deleteDoc(saved).catch(() => {});
 }

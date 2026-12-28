@@ -246,7 +246,7 @@ it('keeps both reminders when a Hebrew date falls twice in one Gregorian year', 
         { ...getSettingsForHebrewCase() }, { now: new Date(), language: 'he', t: (k) => k, formatAmount: () => '' },
       );
       expect(new Set(r.map((x) => x.key)).size).toBe(r.length);
-      expect(r).toHaveLength(4); // the eve and the day itself, twice
+      expect(r).toHaveLength(2); // its evening, twice
       return r;
     });
     const sameYear = [0, 2, 4, 6].some((i) => keys[i].date.getFullYear() === keys[i + 1].date.getFullYear());
@@ -325,10 +325,10 @@ describe('the words of each reminder', () => {
     ]);
     expect(read({ occasions: [birthday] }, { occasionEarlyReminderDays: 1 }, 'en')[0][2]).toBe('Tomorrow');
   });
-  it('a yahrzeit by the Hebrew date is reminded of on the eve, not the day before', () => {
+  it('a yahrzeit by the Hebrew date is reminded of once, at sunset when its day begins', () => {
     const yahrzeit = { ...birthday, type: 'yahrzeit', useHebrewDate: true, hebrewDay: 1, hebrewMonth: 6 } as Occasion;
     const keys = read({ occasions: [yahrzeit] }, { occasionEarlyReminderDays: 1 }).slice(0, 2);
-    expect(keys.map(([key]) => key.split(':')[2])).toEqual(['eve', 'today']);
-    expect(keys[0][2]).toBe('מחר. לפי הלוח העברי היום מתחיל כבר הערב');
+    expect(keys.map(([key]) => key.split(':')[2])).toEqual(['start', 'start']); // this year and next
+    expect(keys[0][2]).toBe('יום האזכרה מתחיל עכשיו, עם השקיעה. זה הזמן להדליק נר נשמה');
   });
 });

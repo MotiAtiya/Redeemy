@@ -18,5 +18,6 @@ export function getReminderSettings(): ReminderSettings {
     occasionOnDayAlert: s.occasionOnDayAlert,
     documentReminderDays: s.documentReminderDays,
     documentExpiryAlert: s.documentExpiryAlert,
+    shabbatMode: s.shabbatMode,
   };
 }

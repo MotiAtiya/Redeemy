@@ -249,7 +249,9 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
     const details = (calendar: Calendar) => {
       const sunset = asksSunset(answers.entry, calendar);
       const adarNote = calendar === 'hebrew' && !!hebrewDate && movesToAdarII(type, hebrewDate);
-      if (!sunset && !asksAdarCustom && !adarNote) return null;
+      // Its reminder comes when the Hebrew day begins, in the evening: not what anyone expects
+      const reminderNote = calendar === 'hebrew';
+      if (!sunset && !asksAdarCustom && !adarNote && !reminderNote) return null;
       return (
         <View>
           {sunset && (
@@ -274,6 +276,13 @@ function AddOccasionForm({ occasionId, listId }: { occasionId?: string; listId?:
               />
               <Text style={[secondary, styles.adarNote]}>{t('addOccasion.adar.note')}</Text>
             </>
+          )}
+          {reminderNote && (
+            <Text style={[secondary, (sunset || adarNote || asksAdarCustom) && styles.adarNote]}>
+              {t('addOccasion.reminderNote')}
+              {/* Never a memorial candle reminder on Shabbat or a festival */}
+              {type === 'yahrzeit' && ` ${t('addOccasion.reminderNoteYahrzeit')}`}
+            </Text>
           )}
         </View>
       );

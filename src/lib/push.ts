@@ -8,3 +8,4 @@ export async function getPushState(): Promise<PushState> { return 'unsupported';
 export async function enablePush(_userId: string, _language: string, _settings: ReminderSettings): Promise<PushState> { return 'unsupported'; }
 export async function refreshPush(_userId: string, _language: string, _settings: ReminderSettings): Promise<void> {}
 export async function disablePush(): Promise<void> {}
+export async function setNextReminder(_next: Date | null): Promise<void> {}

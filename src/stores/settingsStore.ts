@@ -45,6 +45,9 @@ interface SettingsStore {
   notificationHour: number;
   notificationMinute: number;
   setNotificationTime: (hour: number, minute: number) => void;
+  /** No reminders on Shabbat and festivals: they come before or after (see computeReminders). */
+  shabbatMode: boolean;
+  setShabbatMode: (on: boolean) => void;
   familyId: string | null;
   setFamilyId: (id: string | null) => void;
   hasOnboarded: boolean;
@@ -95,6 +98,8 @@ export const useSettingsStore = create<SettingsStore>()(
       notificationHour: 9,
       notificationMinute: 0,
       setNotificationTime: (notificationHour, notificationMinute) => set({ notificationHour, notificationMinute }),
+      shabbatMode: false,
+      setShabbatMode: (shabbatMode) => set({ shabbatMode }),
       familyId: null,
       setFamilyId: (familyId) => set({ familyId }),
       hasOnboarded: false,

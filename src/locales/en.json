@@ -504,7 +504,24 @@
     "occasion": {
       "todayBody": "Today!",
       "soonBody": "{{time}}",
-      "eveBody": "Tomorrow. By the Hebrew calendar the day starts this evening"
+      "yahrzeit": {
+        "now": "The yahrzeit begins now, at sunset. Time to light a memorial candle",
+        "in_shabbat": "The yahrzeit begins this evening, as Shabbat comes in. Light the memorial candle before the Shabbat candles",
+        "in_holiday": "The yahrzeit begins this evening, as the holiday comes in. Light the memorial candle before the holiday candles",
+        "out_shabbat": "Shabbat is out and the yahrzeit has begun. Time to light a memorial candle",
+        "out_holiday": "The holiday is out and the yahrzeit has begun. Time to light a memorial candle",
+        "soon": "The yahrzeit begins in the evening, {{time}}, during Shabbat or a holiday. The memorial candle is lit before it comes in, so choose a long one (48 or 72 hours)"
+      },
+      "start": {
+        "now": "By the Hebrew calendar the day begins now, at sunset",
+        "in_shabbat": "By the Hebrew calendar the day begins this evening, as Shabbat comes in",
+        "in_holiday": "By the Hebrew calendar the day begins this evening, as the holiday comes in",
+        "out_shabbat": "Shabbat is out, and by the Hebrew calendar the day has begun",
+        "out_holiday": "The holiday is out, and by the Hebrew calendar the day has begun",
+        "soon": "By the Hebrew calendar the day begins in the evening, {{time}}"
+      },
+      "greeting_birthday": "Time to wish a happy birthday",
+      "greeting_anniversary": "Time to wish a happy anniversary"
     }
   },
   "common": {
@@ -629,6 +646,10 @@
     "title": "Notifications",
     "enable": "Enable Notifications",
     "notifTime": "Notification Time",
+    "shabbat": {
+      "label": "No notifications on Shabbat and holidays",
+      "note": "A reminder that falls on Shabbat or a holiday comes before it begins. One about something that begins as it ends comes after it ends."
+    },
     "autoReminders": "Automatic Reminders",
     "credits": "Credits",
     "warranties": "Warranties",
@@ -655,7 +676,7 @@
       "subtitle": "Show a count on the app icon when credits are about to expire"
     },
     "push": {
-      "daily": "When this is on, reminders reach this device once a day, in the morning.",
+      "daily": "When this is on, reminders reach this device at the time you chose, sometimes a few minutes late.",
       "needsInstall": "On iPhone, first add this site to your home screen: Share button, then \"Add to Home Screen\". Open it from there and turn this on.",
       "denied": "Notifications are blocked for this site. You can allow them in your browser or device settings.",
       "unsupported": "This browser does not support notifications.",
@@ -1191,7 +1212,9 @@
     "sunsetNote": {
       "hebrew": "A Hebrew day starts at sunset, so an evening event belongs to the next Hebrew date.",
       "gregorian": "A Hebrew day starts the evening before, so an evening event was one day earlier in the Gregorian calendar."
-    }
+    },
+    "reminderNote": "By the Hebrew calendar the day begins at sunset, and so does the reminder: it comes the evening before, at sunset.",
+    "reminderNoteYahrzeit": "When it begins as Shabbat or a holiday comes in, the reminder comes an hour before candle lighting; when it begins as one goes out, after it ends."
   },
   "occasion": {
     "notFound": "Event not found",
@@ -1213,7 +1236,7 @@
       "reminderTimes": {
         "before": "{{period}} before",
         "beforeDays": "{{count}} days before",
-        "eve": "The evening before",
+        "start": "The evening before, at sunset",
         "day": "On the day",
         "none": "No reminders",
         "off": "Notifications are off"
