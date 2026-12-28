@@ -27,6 +27,7 @@ import {
   isTrialSubscription,
   subscriptionNeedsRenewalConfirmation,
 } from '@/lib/subscriptionUtils';
+import { formatTimeUntil } from '@/lib/timeLeft';
 import { subscriptionTone } from '@/lib/urgency';
 import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
@@ -110,7 +111,8 @@ export default function SubscriptionDetailScreen() {
     if (!nextCharge) return null;
     const count = calendarDaysUntil(nextCharge);
     return {
-      text: count === 0 ? t('subscriptionCard.renewsToday') : t('subscriptionCard.renewsInDays', { count }),
+      // A club's fee comes with renewing the membership
+      text: t(club ? 'club.renewsIn' : 'subscriptionCard.nextCharge', { time: formatTimeUntil(count, t) }),
       tone: subscriptionTone(count),
     };
   }

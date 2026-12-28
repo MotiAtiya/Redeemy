@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { documentTypeInfo } from '@/constants/documentTypes';
 import { OCCASION_TYPE_ICONS } from '@/constants/occasionTypeIcons';
-import { splitDaysLeft } from '@/lib/dateUtils';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { getOccasionYears } from '@/lib/hebrewDate';
@@ -12,6 +11,7 @@ import type { HomeEntry } from '@/lib/homeTimeline';
 import { getOccasionTitle } from '@/lib/occasionTitle';
 import { openLink } from '@/lib/openLink';
 import { getRegularAmountAgorot, type ReminderType } from '@/lib/subscriptionUtils';
+import { formatTimeUntil } from '@/lib/timeLeft';
 import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
 import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
 
@@ -53,15 +53,8 @@ export function useHomeEntry() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
 
-  /** "היום", "מחר", "בעוד 5 ימים", "בעוד שבועיים". */
-  function when(days: number): string {
-    if (days <= 0) return t('subscriptionCard.badgeTimeToday');
-    if (days < 7) return t('subscriptionCard.badgeTimeDays', { count: days });
-    const { weeks, months } = splitDaysLeft(days);
-    return months === 0
-      ? t('subscriptionCard.badgeTimeWeeks', { count: weeks })
-      : t('subscriptionCard.badgeTimeMonths', { count: months });
-  }
+  /** "היום", "מחר", "בעוד 5 ימים", "בעוד כמעט שנתיים". `alone` when it starts the text. */
+  const when = (days: number, alone = false) => formatTimeUntil(days, t, { capitalize: alone });
 
   function money(agorot: number, currency: string | undefined): string | undefined {
     if (agorot <= 0) return undefined;
@@ -140,7 +133,7 @@ export function useHomeEntry() {
         const years = getOccasionYears(o);
         return {
           title: getOccasionTitle(o, t),
-          detail: years > 0 ? `${when(entry.days)} · ${t('occasions.yearsCount', { count: years })}` : when(entry.days),
+          detail: years > 0 ? `${when(entry.days, true)} · ${t('occasions.yearsCount', { count: years })}` : when(entry.days, true),
           icon: OCCASION_TYPE_ICONS[o.type],
           actions: [open(`/occasion/${o.id}`)],
         };

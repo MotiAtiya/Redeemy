@@ -402,15 +402,34 @@
   "badge": {
     "expired": "Expired",
     "noExpiry": "No expiry",
-    "today": "Last day",
-    "days_one": "1 day left",
-    "days_other": "{{count}}d left",
-    "weeks_one": "1w left",
-    "weeks_other": "{{count}}w left",
-    "months_one": "1mo left",
-    "months_other": "{{count}}mo left",
-    "years_one": "1y left",
-    "years_other": "{{count}}y left"
+    "today": "Last day"
+  },
+  "timeLeft": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "in": "in {{duration}}",
+    "left_one": "{{duration}} left",
+    "left_other": "{{duration}} left",
+    "duration": {
+      "day_one": "1 day",
+      "day_other": "{{count}} days",
+      "week_one": "a week",
+      "week_other": "{{count}} weeks",
+      "month_one": "a month",
+      "month_other": "{{count}} months",
+      "monthAlmost_one": "almost a month",
+      "monthAlmost_other": "almost {{count}} months",
+      "halfYear": "six months",
+      "halfYearAlmost": "almost six months",
+      "year_one": "a year",
+      "year_other": "{{count}} years",
+      "yearOver_one": "over a year",
+      "yearOver_other": "over {{count}} years",
+      "yearHalf_one": "a year and a half",
+      "yearHalf_other": "{{count}} and a half years",
+      "yearAlmost_one": "almost a year",
+      "yearAlmost_other": "almost {{count}} years"
+    }
   },
   "creditCard": {
     "redeemed": "Redeemed {{date}}",
@@ -439,24 +458,21 @@
     },
     "credit": {
       "title": "Credit expiring soon",
-      "body_one": "Your {{storeName}} credit ({{amount}}) expires tomorrow",
-      "body_other": "Your {{storeName}} credit ({{amount}}) expires in {{count}} days",
+      "body": "Your {{storeName}} credit ({{amount}}) expires {{time}}",
       "lastDayTitle": "Last day to redeem!",
-      "lastDayBody": "Your {{storeName}} credit ({{amount}}) expires today"
+      "lastDayBody": "Your {{storeName}} credit ({{amount}}) is valid until the end of today"
     },
     "warranty": {
       "title": "Warranty ending soon",
-      "body_one": "The warranty on {{name}} ends tomorrow. A good time to check everything works.",
-      "body_other": "The warranty on {{name}} ends in {{count}} days. A good time to check everything works.",
+      "body": "The warranty on {{name}} ends {{time}}. A good time to check everything works.",
       "lastDayTitle": "Last day of the warranty",
       "lastDayBody": "The warranty on {{name}} ends today. Something not working? Today you can still claim."
     },
     "document": {
       "title": "Document expiring soon",
-      "body_one": "{{name}}: expires tomorrow",
-      "body_other": "{{name}}: expires in {{count}} days",
-      "lastDayTitle": "Document expires today",
-      "lastDayBody": "{{name}}: expires today",
+      "body": "{{name}}: expires {{time}}",
+      "lastDayTitle": "Last valid day",
+      "lastDayBody": "{{name}}: valid until the end of today",
       "early": {
         "passport": "{{name}}: expires in six months. Many countries only let in passports valid for six more months, so renew it before your next flight.",
         "rental_contract": "{{name}}: the lease ends in 3 months. Time to decide whether to extend, and to give notice in time."
@@ -464,27 +480,29 @@
     },
     "subscription": {
       "renewsTitle": "Subscription renewing soon",
-      "renewsBody_one": "Your {{name}} subscription renews tomorrow. Don't need it? Now is the time to cancel",
-      "renewsBody_other": "Your {{name}} subscription renews in {{count}} days. Don't need it? Now is the time to cancel",
+      "renewsBody": "Your {{name}} subscription renews {{time}}. Don't need it? Now is the time to cancel",
       "endsTitle": "Subscription ending soon",
-      "endsBody_one": "Your {{name}} subscription ends tomorrow and won't renew by itself",
-      "endsBody_other": "Your {{name}} subscription ends in {{count}} days and won't renew by itself",
+      "endsBody": "Your {{name}} subscription ends {{time}} and won't renew by itself",
       "reviewTitle": "Still worth it?",
-      "reviewBody": "Still using {{name}}? Make sure the subscription still works for you",
+      "reviewBody": "Still using {{name}}? Make sure the subscription is still worth it",
       "trialTitle": "Trial ending soon",
-      "trialBody_one": "Your {{name}} trial ends tomorrow, then charges start",
-      "trialBody_other": "Your {{name}} trial ends in {{count}} days, then charges start",
+      "trialBody": "Your {{name}} trial ends {{time}}, then charges start",
       "discountTitle": "Discount ending soon",
-      "discountBody_one": "Your {{name}} discount ends tomorrow, then the regular price applies",
-      "discountBody_other": "Your {{name}} discount ends in {{count}} days, then the regular price applies",
+      "discountBody": "Your {{name}} discount ends {{time}}, then the regular price applies",
       "commitmentTitle": "Commitment ending soon",
-      "commitmentBody_one": "Your {{name}} commitment ends tomorrow. A good time to check the price or cancel",
-      "commitmentBody_other": "Your {{name}} commitment ends in {{count}} days. A good time to check the price or cancel"
+      "commitmentBody": "Your {{name}} commitment ends {{time}}. A good time to check the price or cancel"
+    },
+    "club": {
+      "renewsTitle": "Club membership renewing soon",
+      "renewsBody": "Your {{name}} club membership renews {{time}} and the fee will be charged again. Don't need it? Now is the time to cancel",
+      "endsTitle": "Club membership ending soon",
+      "endsBody": "Your {{name}} club membership ends {{time}}. To stay a member, renew it",
+      "reviewTitle": "Is the club still worth it?",
+      "reviewBody": "Still using the {{name}} club? Make sure it is still worth it"
     },
     "occasion": {
       "todayBody": "Today!",
-      "soonBody_one": "Tomorrow",
-      "soonBody_other": "In {{count}} days",
+      "soonBody": "{{time}}",
       "eveBody": "Tomorrow. By the Hebrew calendar the day starts this evening"
     }
   },
@@ -774,30 +792,17 @@
     "other": "Other"
   },
   "subscriptionCard": {
+    "nextCharge": "Next billing {{time}}",
     "free": "Free",
     "perMonth": "/month",
     "trial": "Trial",
-    "freeTrial": "Free trial — ends in {{days}} days",
     "freeTrialEndsToday": "Free trial — ends today",
     "monthlyAmount": "₪{{amount}}/month",
     "annualAmount": "₪{{amount}}/year (₪{{monthly}}/month)",
-    "renewsToday": "Next billing today",
-    "renewsInDays_one": "Next billing tomorrow",
-    "renewsInDays_other": "Next billing in {{count}} days",
-    "renewsOnDay": "Renews on the {{day}}th each month",
-    "renewsOnDayInDays": "Renews on the {{day}}th — in {{days}} days",
-    "renewsOnDate": "Next billing in {{days}} days — {{date}}",
     "cancelled": "Cancelled",
     "cancelledOn": "Cancelled on {{date}}",
     "expired": "Ended",
     "expiredOn": "Ended on {{date}}",
-    "badgeTimeToday": "today",
-    "badgeTimeDays_one": "tomorrow",
-    "badgeTimeDays_other": "in {{count}} days",
-    "badgeTimeWeeks_one": "in 1 week",
-    "badgeTimeWeeks_other": "in {{count}} weeks",
-    "badgeTimeMonths_one": "in 1 month",
-    "badgeTimeMonths_other": "in {{count}} months",
     "badgeTrialEnds": "Trial ends {{time}}",
     "badgeDiscountEnds": "Discount ends {{time}}",
     "badgeReview": "Reminder {{time}}",
@@ -1049,6 +1054,7 @@
     "fee": "membership",
     "noFee": "No fee",
     "renews": "Membership renews",
+    "renewsIn": "Membership renews {{time}}",
     "link": "The club online",
     "perkLabel": "Perk",
     "perkValue_birthday": "In the birthday month · {{month}}",
@@ -1074,8 +1080,6 @@
   "occasions": {
     "title": "Events",
     "today": "Today!",
-    "daysUntil_one": "Tomorrow",
-    "daysUntil_other": "{{count}} days",
     "yearsCount_one": "1 year",
     "yearsCount_other": "{{count}} years",
     "types": {

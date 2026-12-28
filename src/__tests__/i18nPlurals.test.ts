@@ -36,13 +36,20 @@ describe('plural forms', () => {
   });
 
   it.each([
-    ['occasions.daysUntil', 'עוד יומיים'],
+    ['timeLeft.duration.day', 'יומיים'],
+    ['timeLeft.duration.yearAlmost', 'כמעט שנתיים'],
     ['occasions.yearsCount', 'שנתיים'],
-    ['badge.months', 'נותרו חודשיים'],
     ['stores.activeCredits', 'שני זיכויים פעילים'],
   ])('%s for two', (key, expected) => {
     expect(i18n.t(key, { count: 2 })).toBe(expected);
   });
+});
+
+// "ל-Netflix" is right, "ל-פרטנר" is not: before a Hebrew word the letter joins it.
+// A name may be either, so no Hebrew text puts a prefix letter before a name.
+it('no Hebrew text joins a prefix letter to a name', () => {
+  const texts = flatten(he as Tree).map((key) => key.split('.').reduce<string | Tree>((node, k) => (node as Tree)[k], he as Tree) as string);
+  expect(texts.filter((text) => /(^|[\s"])[בלמהוכש]-\{\{(?!count|date|amount|price|day)/.test(text))).toEqual([]);
 });
 
 describe('resolveLanguage', () => {

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { SUBSCRIPTION_CATEGORIES } from '@/constants/subscriptionCategories';
 import { isClub, isPerkMonth, perkMonth } from '@/lib/clubs';
-import { calendarDaysUntil, normalizeTimestamp, splitDaysLeft } from '@/lib/dateUtils';
+import { calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
 import {
@@ -14,6 +14,7 @@ import {
   subscriptionNeedsRenewalConfirmation,
   type ReminderType,
 } from '@/lib/subscriptionUtils';
+import { formatTimeUntil } from '@/lib/timeLeft';
 import { subscriptionTone } from '@/lib/urgency';
 import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
 import { SubscriptionBillingCycle, type Subscription } from '@/types/subscriptionTypes';
@@ -45,15 +46,6 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
   // A club's fee is paid per membership, which may be longer than a year: no monthly figure
   const club = isClub(sub);
 
-  function timeText(days: number): string {
-    if (days === 0) return t('subscriptionCard.badgeTimeToday');
-    if (days < 7) return t('subscriptionCard.badgeTimeDays', { count: days });
-    const { weeks, months } = splitDaysLeft(days);
-    return months === 0
-      ? t('subscriptionCard.badgeTimeWeeks', { count: weeks })
-      : t('subscriptionCard.badgeTimeMonths', { count: months });
-  }
-
   function getBadge(): Badge | null {
     if (isPast) {
       const endedAt = normalizeTimestamp(variant === 'cancelled' ? sub.cancelledAt : sub.expiredAt);
@@ -66,7 +58,7 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
     if (isPerkMonth(sub)) return { text: t(`club.perkNow_${sub.perkType}`), tone: 'accent' };
     const info = getNextReminderInfo(sub);
     return info && {
-      text: t(`subscriptionCard.${BADGE_KEYS[info.type]}`, { time: timeText(info.days) }),
+      text: t(`subscriptionCard.${BADGE_KEYS[info.type]}`, { time: formatTimeUntil(info.days, t) }),
       tone: info.type === 'review' ? 'neutral' : subscriptionTone(info.days),
     };
   }
@@ -83,8 +75,7 @@ export function SubscriptionCard({ subscription: sub, onPress, variant = 'active
     const badgeSaysIt = isOnTrial || (sub.billingCycle === SubscriptionBillingCycle.ANNUAL && !isSpecialPeriodActive(sub));
     const date = getNextChargeDate(sub);
     if (isPast || badgeSaysIt || !date) return undefined;
-    const count = calendarDaysUntil(date);
-    return count === 0 ? t('subscriptionCard.renewsToday') : t('subscriptionCard.renewsInDays', { count });
+    return t('subscriptionCard.nextCharge', { time: formatTimeUntil(calendarDaysUntil(date), t) });
   }
 
   return (

@@ -252,7 +252,7 @@ describe('cards', () => {
     });
     render(<SubscriptionsTab />);
     expect(screen.getByText(t('subscriptionCard.needsRenewal'))).toBeTruthy();
-    expect(screen.queryByText(t('subscriptionCard.renewsToday'))).toBeNull();
+    expect(screen.queryByText(/החיוב הבא/)).toBeNull();
   });
 
   it('the subscriptions total matches the discounted price on the card', () => {
@@ -296,10 +296,11 @@ describe('cards', () => {
     ['tomorrow evening', day(2026, 6, 11, 18), 'נותר יום אחד'],
     ['yesterday evening', day(2026, 6, 9, 18), 'פג תוקף'],
     ['2 days', day(2026, 6, 12), 'נותרו יומיים'],
-    ['8 days', day(2026, 6, 18, 8), 'נותר שבוע אחד'],
-    ['31 days', day(2026, 7, 11, 8), 'נותר חודש אחד'],
-    ['a day less than a year', day(2027, 6, 9), 'נותרו 11 חודשים'],
-    ['a year and a day', day(2027, 6, 11), 'נותרה שנה אחת'],
+    ['8 days', day(2026, 6, 18, 8), 'נותרו 8 ימים'],
+    ['31 days', day(2026, 7, 11, 8), 'נותרו 4 שבועות'],
+    ['a day less than a year', day(2027, 6, 9), 'נותרה כמעט שנה'],
+    ['a year and a day', day(2027, 6, 11), 'נותרה שנה'],
+    ['almost two years', day(2028, 5, 8), 'נותרו כמעט שנתיים'],
   ])('expiry badge: %s', (_name, date, expected) => {
     expect(expiryBadge(date, i18n.t).text).toBe(expected);
   });

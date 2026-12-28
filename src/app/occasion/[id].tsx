@@ -26,6 +26,7 @@ import {
 import { reminderLevelOf } from '@/lib/occasionLists';
 import { getOccasionTitle } from '@/lib/occasionTitle';
 import { occasionReminderTimes, type OccasionReminderTime } from '@/lib/reminders/occasionReminderTimes';
+import { formatTimeUntil } from '@/lib/timeLeft';
 import { occasionTone } from '@/lib/urgency';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useAuthStore } from '@/stores/authStore';
@@ -108,7 +109,7 @@ export default function OccasionDetailScreen() {
         icon={OCCASION_TYPE_ICONS[occasion.type]}
         main={title}
         detail={years > 0 ? t('occasions.yearsCount', { count: years }) : undefined}
-        badge={{ text: days === 0 ? t('occasions.today') : t('occasions.daysUntil', { count: days }), tone: occasionTone(days) }}
+        badge={{ text: days === 0 ? t('occasions.today') : formatTimeUntil(days, t, { capitalize: true }), tone: occasionTone(days) }}
       />
       <DetailCard>
         {days > 0 && <DetailRow icon="calendar-outline" label={t('occasion.detail.next')} value={nextText} />}

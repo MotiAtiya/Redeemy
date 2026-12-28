@@ -65,6 +65,7 @@ Stored at 12:00 local (`atNoon`, applied by `stripUndefined`/`buildUpdatePayload
 - **Edits** never send `userId`, `familyId` or `createdBy*` — the rules refuse an ownership change.
 - **Links**: web addresses in notes open when tapped (`NotesRow` → `LinkedText`, `splitLinks` in `lib/links.ts`). Credits, subscriptions, warranties and documents also have an optional `link` (voucher page / where to manage the subscription / digital receipt / the document online), asked with `LinkField` and shown with `LinkRow` (site name, copy, open). Store only what `normalizeLink` returns: http(s) only, `https://` added when missing. Links open through `openLink` (system browser, or a new tab on the web).
 - **Status enums**: each feature has its own `*Status` enum. Never use raw strings.
+- **Time until a date**: always through `lib/timeLeft.ts` (pure, tested): `formatTimeUntil` ("מחר", "בעוד שבועיים", "בעוד כמעט שנתיים") and `formatTimeRemaining` ("נותרו 10 ימים", "נותרה שנה וחצי"). Days under 14, weeks under 2 months, then months and years with "כמעט" / "יותר מ-" / "וחצי"; never more time than is left. Badges, home, cards and reminder texts all use it: no string counts days by itself.
 
 ---
 
@@ -98,7 +99,7 @@ All of it is in `computeReminders.ts`:
 | Monthly with `commitmentEndDate` | N days before **`commitmentEndDate`** |
 | Annual | N days before **`nextBillingDate`** |
 
-N = `subscriptionReminderDays` from settings (default: 3). A second reminder comes 1 day before if `subscriptionLastDayAlert` is on (always for manual renewal).
+N = `subscriptionReminderDays` from settings (default: 3). A second reminder comes 1 day before if `subscriptionLastDayAlert` is on (always for manual renewal). A club's reminders speak of its membership (`reminders.club.*`).
 
 **Trial / discount**: a week before `trialEndsDate`; when the whole period is under 28 days, `min(floor(days/2), 3)` days before, at least 1. A trial also gets one the day before paying starts.
 

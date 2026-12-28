@@ -11,10 +11,12 @@ import type { ListReminderLevel } from '@/types/occasionListTypes';
 import type { Document } from '@/types/documentTypes';
 import { documentTypeInfo } from '@/constants/documentTypes';
 import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
-import { clubsByPerkMonth } from '@/lib/clubs';
+import { clubsByPerkMonth, isClub } from '@/lib/clubs';
 import { addMonths, calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
 import { getNextOccasionDates } from '@/lib/hebrewDate';
+import { formatTimeUntil } from '@/lib/timeLeft';
+import { occasionReminderTimes } from './occasionReminderTimes';
 
 /**
  * Single source of truth for every reminder in the app.
@@ -124,6 +126,9 @@ export function computeReminders(
       settings.notificationHour,
       settings.notificationMinute,
     );
+  /** "מחר", "בעוד שבועיים": as said by a reminder sent `daysBefore` days before `date`. */
+  const until = (date: Date, daysBefore: number, capitalize = false) =>
+    formatTimeUntil(daysBefore, t, { from: at(date, daysBefore), capitalize });
   const add = (key: string, date: Date, title: string, body: string, url: string) => {
     if (date > now) reminders.push({ key, date, title, body, url });
   };
@@ -144,7 +149,7 @@ export function computeReminders(
     const url = `/credit/${c.id}`;
     const days = leadDays(expiry, settings.creditReminderDays, c);
     if (days > 0) {
-      add(`credit:${c.id}:soon`, at(expiry, days), t('reminders.credit.title'), t('reminders.credit.body', { ...params, count: days }), url);
+      add(`credit:${c.id}:soon`, at(expiry, days), t('reminders.credit.title'), t('reminders.credit.body', { ...params, time: until(expiry, days) }), url);
     }
     if (settings.creditLastDayAlert) {
       add(`credit:${c.id}:last`, at(expiry), t('reminders.credit.lastDayTitle'), t('reminders.credit.lastDayBody', params), url);
@@ -161,7 +166,7 @@ export function computeReminders(
     const url = `/warranty/${w.id}`;
     const days = leadDays(expiry, settings.warrantyReminderDays, w);
     if (days > 0) {
-      add(`warranty:${w.id}:soon`, at(expiry, days), t('reminders.warranty.title'), t('reminders.warranty.body', { ...params, count: days }), url);
+      add(`warranty:${w.id}:soon`, at(expiry, days), t('reminders.warranty.title'), t('reminders.warranty.body', { ...params, time: until(expiry, days) }), url);
     }
     if (settings.warrantyLastDayAlert) {
       add(`warranty:${w.id}:last`, at(expiry), t('reminders.warranty.lastDayTitle'), t('reminders.warranty.lastDayBody', params), url);
@@ -180,7 +185,7 @@ export function computeReminders(
       add(`document:${d.id}:early`, at(expiry, early), t('reminders.document.title'), t(`reminders.document.early.${d.type}`, params), url);
     }
     if (days > 0) {
-      add(`document:${d.id}:soon`, at(expiry, days), t('reminders.document.title'), t('reminders.document.body', { ...params, count: days }), url);
+      add(`document:${d.id}:soon`, at(expiry, days), t('reminders.document.title'), t('reminders.document.body', { ...params, time: until(expiry, days) }), url);
     }
     if (settings.documentExpiryAlert) {
       add(`document:${d.id}:last`, at(expiry), t('reminders.document.lastDayTitle'), t('reminders.document.lastDayBody', params), url);
@@ -191,12 +196,14 @@ export function computeReminders(
     if (s.status !== SubscriptionStatus.ACTIVE) continue;
     const name = s.serviceName;
     const url = `/subscription/${s.id}`;
+    // A club's membership is not a subscription to anything: its own words
+    const section = isClub(s) ? 'club' : 'subscription';
 
     const specialEnd = normalizeTimestamp(s.trialEndsDate);
     if (s.reminderSpecialPeriodEnabled && specialEnd) {
       const kind = s.specialPeriodType === 'discounted' ? 'discount' : 'trial';
       const addSpecial = (key: string, days: number) =>
-        add(`subscription:${s.id}:${key}`, at(specialEnd, days), t(`reminders.subscription.${kind}Title`), t(`reminders.subscription.${kind}Body`, { name, count: days }), url);
+        add(`subscription:${s.id}:${key}`, at(specialEnd, days), t(`reminders.subscription.${kind}Title`), t(`reminders.subscription.${kind}Body`, { name, time: until(specialEnd, days) }), url);
       const lead = specialPeriodLeadDays(s);
       addSpecial('special', lead);
       // The last chance to leave a trial before paying
@@ -211,14 +218,14 @@ export function computeReminders(
       if (!anchor) continue;
       let n = 1;
       while (at(addMonths(anchor, n * months)) <= now) n++;
-      add(`subscription:${s.id}:review`, at(addMonths(anchor, n * months)), t('reminders.subscription.reviewTitle'), t('reminders.subscription.reviewBody', { name }), url);
+      add(`subscription:${s.id}:review`, at(addMonths(anchor, n * months)), t(`reminders.${section}.reviewTitle`), t(`reminders.${section}.reviewBody`, { name }), url);
       continue;
     }
 
     const manual = s.renewalType === 'manual';
     const kind = manual ? 'ends' : s.billingCycle === SubscriptionBillingCycle.ANNUAL ? 'renews' : 'commitment';
-    const title = t(`reminders.subscription.${kind}Title`);
-    const body = (count: number) => t(`reminders.subscription.${kind}Body`, { name, count });
+    const title = t(`reminders.${section}.${kind}Title`);
+    const body = (daysBefore: number) => t(`reminders.${section}.${kind}Body`, { name, time: until(end, daysBefore) });
     const days = leadDays(end, settings.subscriptionReminderDays, s);
     if (days > 1) add(`subscription:${s.id}:soon`, at(end, days), title, body(days), url);
     if (manual || settings.subscriptionLastDayAlert || days === 1) {
@@ -240,27 +247,23 @@ export function computeReminders(
   for (const o of saved(items.occasions)) {
     if (!normalizeTimestamp(o.eventDate)) continue;
     const level = o.listId ? items.occasionListLevels?.[o.listId] ?? 'all' : 'all';
-    if (level === 'none') continue;
-    // "Only on the day": no early reminder, and the day itself even if that alert is off
-    const earlyDays = level === 'day' ? 0 : settings.occasionEarlyReminderDays;
-    const onDay = level === 'day' || settings.occasionOnDayAlert;
     const name = o.nameNote ? `${o.name} (${o.nameNote})` : o.name;
     const title = t(`occasions.notification.${o.type}`, { name, label: o.customLabel ?? '' });
     const url = `/occasion/${o.id}`;
-    // A Hebrew day starts in the evening, when a memorial candle is lit
-    const startsOnEve = o.type === 'yahrzeit' && o.useHebrewDate;
     for (const date of getNextOccasionDates(o, OCCURRENCES_AHEAD)) {
       // The full date: a Hebrew date can fall twice in one Gregorian year
       const when = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-      const early = leadDays(date, earlyDays, o);
-      if (early > 1 || (early === 1 && !startsOnEve)) {
-        add(`occasion:${o.id}:soon:${when}`, at(date, early), title, t('reminders.occasion.soonBody', { count: early }), url);
-      }
-      if (startsOnEve && (early > 0 || onDay)) {
-        add(`occasion:${o.id}:eve:${when}`, at(date, 1), title, t('reminders.occasion.eveBody'), url);
-      }
-      if (onDay) {
-        add(`occasion:${o.id}:today:${when}`, at(date), title, t('reminders.occasion.todayBody'), url);
+      const early = leadDays(date, settings.occasionEarlyReminderDays, o);
+      // The same rules the occasion's screen describes
+      const times = occasionReminderTimes(o, { occasionEarlyReminderDays: early, occasionOnDayAlert: settings.occasionOnDayAlert }, level);
+      for (const time of times) {
+        if (time.kind === 'before') {
+          add(`occasion:${o.id}:soon:${when}`, at(date, time.days), title, t('reminders.occasion.soonBody', { time: until(date, time.days, true) }), url);
+        } else if (time.kind === 'eve') {
+          add(`occasion:${o.id}:eve:${when}`, at(date, 1), title, t('reminders.occasion.eveBody'), url);
+        } else {
+          add(`occasion:${o.id}:today:${when}`, at(date), title, t('reminders.occasion.todayBody'), url);
+        }
       }
     }
   }

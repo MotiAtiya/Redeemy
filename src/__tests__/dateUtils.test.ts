@@ -5,7 +5,6 @@ import {
   hasDayPassed,
   normalizeTimestamp,
   normalizeTimestampOrNow,
-  splitDaysLeft,
 } from '@/lib/dateUtils';
 
 // ---------------------------------------------------------------------------
@@ -136,22 +135,5 @@ describe('addMonths / addYears', () => {
   it('addYears clamps 29 February', () => {
     expect(text(addYears(new Date(2028, 1, 29), 1))).toBe(text(new Date(2029, 1, 28)));
     expect(text(addYears(new Date(2028, 1, 29), 4))).toBe(text(new Date(2032, 1, 29)));
-  });
-});
-
-describe('splitDaysLeft', () => {
-  beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 1, 1, 9, 0) }));
-  afterEach(() => jest.useRealTimers());
-
-  it.each([
-    [8, { weeks: 1, months: 0 }],
-    [27, { weeks: 3, months: 0 }],
-    [28, { weeks: 4, months: 1 }], // 1 Feb → 1 Mar
-    [88, { weeks: 12, months: 2 }],
-    [89, { weeks: 12, months: 3 }], // 1 Feb → 1 May
-    [364, { weeks: 52, months: 11 }],
-    [365, { weeks: 52, months: 12 }],
-  ])('%i days', (days, expected) => {
-    expect(splitDaysLeft(days)).toEqual(expected);
   });
 });

@@ -81,17 +81,3 @@ export function addYears(date: Date, years: number): Date {
 export function lastDayOfMonth(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 }
-
-/**
- * Expresses a number of days from today as whole weeks and whole calendar
- * months. Rounds down, so a label never promises more time than is left.
- */
-export function splitDaysLeft(days: number): { weeks: number; months: number } {
-  const today = startOfDay(new Date());
-  const target = new Date(today);
-  target.setDate(target.getDate() + days);
-  let months =
-    (target.getFullYear() - today.getFullYear()) * 12 + target.getMonth() - today.getMonth();
-  if (addMonths(today, months) > target) months--;
-  return { weeks: Math.floor(days / 7), months };
-}

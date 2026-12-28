@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import { computeReminders, type ReminderItems, type ReminderSettings } from '@/lib/reminders/computeReminders';
 import { SubscriptionBillingCycle, SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
@@ -23,6 +24,15 @@ const run = (items: Partial<ReminderItems>, settings: Partial<ReminderSettings> 
     { ...SETTINGS, ...settings },
     { now, language: 'he', t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), formatAmount: (a, c) => `${c ?? 'ILS'}${a / 100}` },
   );
+/** The same, in the words the user reads. */
+const i18n = i18next.createInstance();
+void i18n.init({ lng: 'he', initAsync: false, resources: { he: { translation: he }, en: { translation: en } }, interpolation: { escapeValue: false } });
+const read = (items: Partial<ReminderItems>, settings: Partial<ReminderSettings> = {}, language = 'he') =>
+  computeReminders(
+    { credits: [], warranties: [], subscriptions: [], occasions: [], documents: [], ...items },
+    { ...SETTINGS, ...settings },
+    { now: NOW, language, t: i18n.getFixedT(language), formatAmount: (a) => `₪${a / 100}` },
+  ).map((r) => [r.key, r.title, r.body]);
 const summary = (r: ReturnType<typeof run>) =>
   r.map((x) => [x.key, `${x.date.getFullYear()}-${x.date.getMonth() + 1}-${x.date.getDate()} ${x.date.getHours()}:${x.date.getMinutes()}`]);
 
@@ -82,7 +92,7 @@ describe('credits, warranties and documents', () => {
   it('an item added after its reminder day is reminded about a day before', () => {
     const late = credit({ createdAt: new Date(2026, 5, 15, 9, 45), expirationDate: new Date(2026, 5, 20) });
     expect(summary(run({ credits: [late] }))).toEqual([['credit:c:soon', '2026-6-19 9:30'], ['credit:c:last', '2026-6-20 9:30']]);
-    expect(run({ credits: [late] })[0].body).toContain('"count":1');
+    expect(run({ credits: [late] })[0].body).toContain('timeLeft.tomorrow');
     // Added in time: the day that passed was already used
     expect(run({ credits: [{ ...late, createdAt: new Date(2026, 4, 1) }] })).toHaveLength(1);
   });
@@ -100,7 +110,8 @@ describe('subscriptions', () => {
   it('states the real number of days for a short trial', () => {
     const [r] = run({ subscriptions: [sub({ specialPeriodType: 'trial', registrationDate: new Date(2026, 5, 14), trialEndsDate: new Date(2026, 5, 20), reminderSpecialPeriodEnabled: true })] });
     expect(r.date.getDate()).toBe(17);
-    expect(r.body).toContain('"count":3');
+    expect(read({ subscriptions: [sub({ specialPeriodType: 'trial', registrationDate: new Date(2026, 5, 14), trialEndsDate: new Date(2026, 5, 20), reminderSpecialPeriodEnabled: true })] })[0][2])
+      .toBe('תקופת הניסיון של Netflix מסתיימת בעוד 3 ימים, ואז מתחיל החיוב');
   });
   it('never reminds before an intermediate billing day of a commitment', () => {
     const r = run({ subscriptions: [sub({ hasFixedPeriod: true, commitmentMonths: 12, commitmentEndDate: new Date(2027, 4, 20), renewalType: 'manual' })] });
@@ -253,3 +264,67 @@ function getSettingsForHebrewCase() {
     documentReminderDays: 0, documentExpiryAlert: false,
   };
 }
+
+describe('the words of each reminder', () => {
+  // The Hebrew date test above goes back to the real clock
+  beforeAll(() => jest.useFakeTimers().setSystemTime(NOW));
+  const warranty = { id: 'w', userId: 'me', storeName: 'KSP', productName: 'מקרר', brand: 'Samsung', status: WarrantyStatus.ACTIVE, noExpiry: false, expirationDate: new Date(2026, 6, 20) } as Warranty;
+  const passport = { id: 'p', userId: 'me', type: 'passport', ownerName: 'דנה', expirationDate: new Date(2026, 11, 31) } as Document;
+  const birthday = { id: 'o', userId: 'me', type: 'birthday', name: 'דנה', eventDate: new Date(1990, 7, 1), useHebrewDate: false, afterSunset: false } as Occasion;
+  const annual = (o: Partial<Subscription> = {}) => sub({ billingCycle: SubscriptionBillingCycle.ANNUAL, nextBillingDate: new Date(2026, 7, 10), renewalType: 'auto', ...o });
+
+  it('credits: before, and on the day it is still valid', () => {
+    expect(read({ credits: [credit()] })).toEqual([
+      ['credit:c:soon', 'זיכוי עומד לפוג', 'הזיכוי של Zara (₪20) פג בעוד 7 ימים'],
+      ['credit:c:last', 'היום האחרון לנצל את הזיכוי', 'הזיכוי של Zara (₪20) בתוקף עד סוף היום'],
+    ]);
+  });
+  it('warranties', () => {
+    expect(read({ warranties: [warranty] }, { warrantyReminderDays: 30 })[0][2]).toBe('האחריות על מקרר Samsung מסתיימת בעוד 4 שבועות. זה הזמן לבדוק שהכל עובד.');
+  });
+  it('documents, in weeks and months rather than 90 days', () => {
+    expect(read({ documents: [passport] }, { documentReminderDays: 90 })).toEqual([
+      ['document:p:early', 'מסמך עומד לפוג', expect.stringContaining('דרכון — דנה: התוקף פג בעוד חצי שנה')],
+      ['document:p:soon', 'מסמך עומד לפוג', 'דרכון — דנה: התוקף פג בעוד כמעט 3 חודשים'],
+      ['document:p:last', 'יום אחרון בתוקף', 'דרכון — דנה: בתוקף עד סוף היום'],
+    ]);
+  });
+  it('subscriptions: renewal, its last day, a manual end and a review', () => {
+    expect(read({ subscriptions: [annual()] }).map(([, title, body]) => [title, body])).toEqual([
+      ['מנוי עומד להתחדש', 'המנוי של Netflix מתחדש בעוד 3 ימים. לא צריכים אותו? זה הזמן לבטל'],
+      ['מנוי עומד להתחדש', 'המנוי של Netflix מתחדש מחר. לא צריכים אותו? זה הזמן לבטל'],
+    ]);
+    expect(read({ subscriptions: [annual({ renewalType: 'manual' })] }, { subscriptionReminderDays: 14 })[0][2])
+      .toBe('המנוי של Netflix מסתיים בעוד שבועיים ולא יתחדש אוטומטית');
+    expect(read({ subscriptions: [sub({ isFree: true })] })[0].slice(1))
+      .toEqual(['המנוי עדיין משתלם?', 'המנוי של Netflix עדיין בשימוש? שווה לבדוק שהוא עוד משתלם']);
+  });
+  it('a customer club speaks of its membership, not of a subscription', () => {
+    const club = (o: Partial<Subscription>) => sub({ serviceName: 'Fox', category: 'loyalty', ...o });
+    expect(read({ subscriptions: [club({ billingCycle: SubscriptionBillingCycle.ANNUAL, nextBillingDate: new Date(2026, 7, 10), renewalType: 'auto' })] })[0].slice(1))
+      .toEqual(['חברות במועדון מתחדשת', 'החברות במועדון של Fox מתחדשת בעוד 3 ימים, ודמי החבר ייגבו שוב. לא צריכים אותה? זה הזמן לבטל']);
+    expect(read({ subscriptions: [club({ billingCycle: SubscriptionBillingCycle.ANNUAL, nextBillingDate: new Date(2026, 7, 10), renewalType: 'manual' })] })[0][2])
+      .toBe('החברות במועדון של Fox מסתיימת בעוד 3 ימים. רוצים להמשיך? צריך לחדש אותה');
+    expect(read({ subscriptions: [club({ isFree: true })] })[0].slice(1))
+      .toEqual(['המועדון עדיין משתלם?', 'עדיין משתמשים במועדון של Fox? שווה לבדוק שהוא עוד משתלם']);
+  });
+  it('a discount, and the commitment of a monthly subscription', () => {
+    expect(read({ subscriptions: [sub({ specialPeriodType: 'discounted', trialEndsDate: new Date(2026, 6, 1), reminderSpecialPeriodEnabled: true })] })[0][2])
+      .toBe('מחיר המבצע של Netflix מסתיים בעוד 7 ימים, ואז חוזרים למחיר הרגיל');
+    expect(read({ subscriptions: [sub({ hasFixedPeriod: true, renewalType: 'auto', commitmentEndDate: new Date(2027, 4, 20) })] }, { subscriptionReminderDays: 30 })[0][2])
+      .toBe('ההתחייבות מול Netflix מסתיימת בעוד 4 שבועות. זה הזמן לבדוק מחיר או לבטל');
+  });
+  it('occasions: before, and on the day', () => {
+    expect(read({ occasions: [birthday] }, { occasionEarlyReminderDays: 30 }).slice(0, 2)).toEqual([
+      ['occasion:o:soon:2026-8-1', 'יום ההולדת של דנה', 'בעוד 4 שבועות'],
+      ['occasion:o:today:2026-8-1', 'יום ההולדת של דנה', 'היום!'],
+    ]);
+    expect(read({ occasions: [birthday] }, { occasionEarlyReminderDays: 1 }, 'en')[0][2]).toBe('Tomorrow');
+  });
+  it('a yahrzeit by the Hebrew date is reminded of on the eve, not the day before', () => {
+    const yahrzeit = { ...birthday, type: 'yahrzeit', useHebrewDate: true, hebrewDay: 1, hebrewMonth: 6 } as Occasion;
+    const keys = read({ occasions: [yahrzeit] }, { occasionEarlyReminderDays: 1 }).slice(0, 2);
+    expect(keys.map(([key]) => key.split(':')[2])).toEqual(['eve', 'today']);
+    expect(keys[0][2]).toBe('מחר. לפי הלוח העברי היום מתחיל כבר הערב');
+  });
+});
