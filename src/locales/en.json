@@ -463,10 +463,11 @@
       "lastDayBody": "Your {{storeName}} credit ({{amount}}) is valid until the end of today"
     },
     "warranty": {
+      "productWithBrand": "{{brand}} {{product}}",
       "title": "Warranty ending soon",
-      "body": "The warranty on {{name}} ends {{time}}. A good time to check everything works.",
+      "body": "The {{name}} warranty ends {{time}}. A good time to check everything works.",
       "lastDayTitle": "Last day of the warranty",
-      "lastDayBody": "The warranty on {{name}} ends today. Something not working? Today you can still claim."
+      "lastDayBody": "The {{name}} warranty ends today. Something not working? Today you can still claim."
     },
     "document": {
       "title": "Document expiring soon",
@@ -484,7 +485,7 @@
       "endsTitle": "Subscription ending soon",
       "endsBody": "Your {{name}} subscription ends {{time}} and won't renew by itself",
       "reviewTitle": "Still worth it?",
-      "reviewBody": "Still using {{name}}? Make sure the subscription is still worth it",
+      "reviewBody": "Still using {{name}}? If not, now is the time to cancel",
       "trialTitle": "Trial ending soon",
       "trialBody": "Your {{name}} trial ends {{time}}, then charges start",
       "discountTitle": "Discount ending soon",
@@ -498,7 +499,7 @@
       "endsTitle": "Club membership ending soon",
       "endsBody": "Your {{name}} club membership ends {{time}}. To stay a member, renew it",
       "reviewTitle": "Is the club still worth it?",
-      "reviewBody": "Still using the {{name}} club? Make sure it is still worth it"
+      "reviewBody": "Still using the {{name}} club? If not, you can leave it"
     },
     "occasion": {
       "todayBody": "Today!",
@@ -1089,19 +1090,9 @@
       "other": "Other"
     },
     "heroTitle": {
-      "birthday": "{{name}}'s Birthday",
-      "birthdayFirst": "{{name}}'s First Birthday",
-      "anniversary": "{{name}}'s Anniversary",
-      "anniversaryFirst": "{{name}}'s First Anniversary",
-      "yahrzeit": "{{name}}'s Yahrzeit",
-      "yahrzeitFirst": "{{name}}'s First Yahrzeit",
-      "other": "{{label}} — {{name}}",
-      "otherFirst": "First {{label}} — {{name}}"
-    },
-    "notification": {
-      "birthday": "{{name}}'s Birthday",
-      "anniversary": "{{name}}'s Anniversary",
-      "yahrzeit": "{{name}}'s Yahrzeit",
+      "birthday": "Birthday — {{name}}",
+      "anniversary": "Anniversary — {{name}}",
+      "yahrzeit": "Yahrzeit — {{name}}",
       "other": "{{label}} — {{name}}"
     },
     "search": "Search events...",

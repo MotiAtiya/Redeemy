@@ -76,6 +76,13 @@ describe('home screen', () => {
     expect(screen.getByText(t('home.footer'))).toBeTruthy();
   });
 
+  it('says "last day" for a credit on its last day, and how long is left otherwise', () => {
+    useCreditsStore.setState({ credits: [credit('Zara', { expirationDate: day(6, 10) }), credit('Fox', { expirationDate: day(6, 12) })] });
+    render(<HomeScreen />);
+    expect(screen.getByText('יום אחרון')).toBeTruthy();
+    expect(screen.getByText('הזיכוי פג בעוד יומיים')).toBeTruthy();
+  });
+
   it('opens an item with nothing more to do straight away', () => {
     useCreditsStore.setState({ credits: [credit('Zara')] });
     render(<HomeScreen />);

@@ -10,12 +10,13 @@ import type { Occasion } from '@/types/occasionTypes';
 import type { ListReminderLevel } from '@/types/occasionListTypes';
 import type { Document } from '@/types/documentTypes';
 import { documentTypeInfo } from '@/constants/documentTypes';
-import { getWarrantyProductLabel } from '@/data/warrantyProductTypes';
 import { clubsByPerkMonth, isClub } from '@/lib/clubs';
 import { addMonths, calendarDaysUntil, normalizeTimestamp } from '@/lib/dateUtils';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
 import { getNextOccasionDates } from '@/lib/hebrewDate';
+import { getOccasionTitle } from '@/lib/occasionTitle';
 import { formatTimeUntil } from '@/lib/timeLeft';
+import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
 import { occasionReminderTimes } from './occasionReminderTimes';
 
 /**
@@ -159,10 +160,8 @@ export function computeReminders(
   for (const w of saved(items.warranties)) {
     const expiry = normalizeTimestamp(w.expirationDate);
     if (w.status !== WarrantyStatus.ACTIVE || w.noExpiry || !expiry) continue;
-    const product = w.productType
-      ? getWarrantyProductLabel(w.productType, ctx.language) || w.productType
-      : w.productName || w.storeName;
-    const params = { name: w.brand ? `${product} ${w.brand}` : product };
+    const product = getWarrantyDisplayName(w, ctx.language) || w.storeName;
+    const params = { name: w.brand ? t('reminders.warranty.productWithBrand', { product, brand: w.brand }) : product };
     const url = `/warranty/${w.id}`;
     const days = leadDays(expiry, settings.warrantyReminderDays, w);
     if (days > 0) {
@@ -247,8 +246,7 @@ export function computeReminders(
   for (const o of saved(items.occasions)) {
     if (!normalizeTimestamp(o.eventDate)) continue;
     const level = o.listId ? items.occasionListLevels?.[o.listId] ?? 'all' : 'all';
-    const name = o.nameNote ? `${o.name} (${o.nameNote})` : o.name;
-    const title = t(`occasions.notification.${o.type}`, { name, label: o.customLabel ?? '' });
+    const title = getOccasionTitle(o, t as TFunction);
     const url = `/occasion/${o.id}`;
     for (const date of getNextOccasionDates(o, OCCURRENCES_AHEAD)) {
       // The full date: a Hebrew date can fall twice in one Gregorian year

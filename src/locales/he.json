@@ -487,6 +487,7 @@
       "lastDayBody": "הזיכוי של {{storeName}} ({{amount}}) בתוקף עד סוף היום"
     },
     "warranty": {
+      "productWithBrand": "{{product}} {{brand}}",
       "title": "אחריות עומדת להסתיים",
       "body": "האחריות על {{name}} מסתיימת {{time}}. זה הזמן לבדוק שהכל עובד.",
       "lastDayTitle": "היום האחרון של האחריות",
@@ -508,7 +509,7 @@
       "endsTitle": "מנוי עומד להסתיים",
       "endsBody": "המנוי של {{name}} מסתיים {{time}} ולא יתחדש אוטומטית",
       "reviewTitle": "המנוי עדיין משתלם?",
-      "reviewBody": "המנוי של {{name}} עדיין בשימוש? שווה לבדוק שהוא עוד משתלם",
+      "reviewBody": "המנוי של {{name}} עדיין בשימוש? אם לא, זה הזמן לבטל",
       "trialTitle": "תקופת הניסיון מסתיימת",
       "trialBody": "תקופת הניסיון של {{name}} מסתיימת {{time}}, ואז מתחיל החיוב",
       "discountTitle": "המבצע עומד להסתיים",
@@ -522,7 +523,7 @@
       "endsTitle": "חברות במועדון מסתיימת",
       "endsBody": "החברות במועדון של {{name}} מסתיימת {{time}}. רוצים להמשיך? צריך לחדש אותה",
       "reviewTitle": "המועדון עדיין משתלם?",
-      "reviewBody": "עדיין משתמשים במועדון של {{name}}? שווה לבדוק שהוא עוד משתלם"
+      "reviewBody": "המועדון של {{name}} עדיין בשימוש? אם לא, אפשר לצאת ממנו"
     },
     "occasion": {
       "todayBody": "היום!",
@@ -1121,16 +1122,6 @@
       "other": "אחר"
     },
     "heroTitle": {
-      "birthday": "יום ההולדת של {{name}}",
-      "birthdayFirst": "יום ההולדת הראשון של {{name}}",
-      "anniversary": "יום הנישואין של {{name}}",
-      "anniversaryFirst": "יום הנישואין הראשון של {{name}}",
-      "yahrzeit": "האזכרה של {{name}}",
-      "yahrzeitFirst": "יום הזיכרון הראשון של {{name}}",
-      "other": "{{label}} של {{name}}",
-      "otherFirst": "{{label}} הראשון של {{name}}"
-    },
-    "notification": {
       "birthday": "יום ההולדת של {{name}}",
       "anniversary": "יום הנישואין של {{name}}",
       "yahrzeit": "האזכרה של {{name}}",

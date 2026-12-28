@@ -279,8 +279,12 @@ describe('the words of each reminder', () => {
       ['credit:c:last', 'היום האחרון לנצל את הזיכוי', 'הזיכוי של Zara (₪20) בתוקף עד סוף היום'],
     ]);
   });
-  it('warranties', () => {
-    expect(read({ warranties: [warranty] }, { warrantyReminderDays: 30 })[0][2]).toBe('האחריות על מקרר Samsung מסתיימת בעוד 4 שבועות. זה הזמן לבדוק שהכל עובד.');
+  it('warranties, with the brand where each language puts it', () => {
+    const fridge = { ...warranty, productName: undefined, productType: 'refrigerator' } as Warranty;
+    expect(read({ warranties: [fridge] }, { warrantyReminderDays: 30 })[0][2]).toBe('האחריות על מקרר Samsung מסתיימת בעוד 4 שבועות. זה הזמן לבדוק שהכל עובד.');
+    expect(read({ warranties: [fridge] }, { warrantyReminderDays: 30 }, 'en')[0][2]).toBe('The Samsung Refrigerator warranty ends in 4 weeks. A good time to check everything works.');
+    expect(read({ warranties: [warranty] })[0][2]).toContain('האחריות על מקרר Samsung');
+    expect(read({ warranties: [{ ...warranty, productName: undefined, brand: undefined }] })[0][2]).toContain('האחריות על KSP ');
   });
   it('documents, in weeks and months rather than 90 days', () => {
     expect(read({ documents: [passport] }, { documentReminderDays: 90 })).toEqual([
@@ -297,7 +301,7 @@ describe('the words of each reminder', () => {
     expect(read({ subscriptions: [annual({ renewalType: 'manual' })] }, { subscriptionReminderDays: 14 })[0][2])
       .toBe('המנוי של Netflix מסתיים בעוד שבועיים ולא יתחדש אוטומטית');
     expect(read({ subscriptions: [sub({ isFree: true })] })[0].slice(1))
-      .toEqual(['המנוי עדיין משתלם?', 'המנוי של Netflix עדיין בשימוש? שווה לבדוק שהוא עוד משתלם']);
+      .toEqual(['המנוי עדיין משתלם?', 'המנוי של Netflix עדיין בשימוש? אם לא, זה הזמן לבטל']);
   });
   it('a customer club speaks of its membership, not of a subscription', () => {
     const club = (o: Partial<Subscription>) => sub({ serviceName: 'Fox', category: 'loyalty', ...o });
@@ -306,7 +310,7 @@ describe('the words of each reminder', () => {
     expect(read({ subscriptions: [club({ billingCycle: SubscriptionBillingCycle.ANNUAL, nextBillingDate: new Date(2026, 7, 10), renewalType: 'manual' })] })[0][2])
       .toBe('החברות במועדון של Fox מסתיימת בעוד 3 ימים. רוצים להמשיך? צריך לחדש אותה');
     expect(read({ subscriptions: [club({ isFree: true })] })[0].slice(1))
-      .toEqual(['המועדון עדיין משתלם?', 'עדיין משתמשים במועדון של Fox? שווה לבדוק שהוא עוד משתלם']);
+      .toEqual(['המועדון עדיין משתלם?', 'המועדון של Fox עדיין בשימוש? אם לא, אפשר לצאת ממנו']);
   });
   it('a discount, and the commitment of a monthly subscription', () => {
     expect(read({ subscriptions: [sub({ specialPeriodType: 'discounted', trialEndsDate: new Date(2026, 6, 1), reminderSpecialPeriodEnabled: true })] })[0][2])

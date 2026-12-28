@@ -55,6 +55,8 @@ export function useHomeEntry() {
 
   /** "היום", "מחר", "בעוד 5 ימים", "בעוד כמעט שנתיים". `alone` when it starts the text. */
   const when = (days: number, alone = false) => formatTimeUntil(days, t, { capitalize: alone });
+  /** When something stops being valid. It still is on its last day, as its badge says. */
+  const ends = (key: string, days: number) => (days === 0 ? t('badge.today') : t(key, { when: when(days) }));
 
   function money(agorot: number, currency: string | undefined): string | undefined {
     if (agorot <= 0) return undefined;
@@ -76,7 +78,7 @@ export function useHomeEntry() {
         const c = entry.item;
         return {
           title: c.storeName,
-          detail: t('home.detail.credit', { when: when(entry.days) }),
+          detail: ends('home.detail.credit', entry.days),
           icon: KIND_ICONS.credit,
           amount: money(c.amount, c.currency),
           actions: [
@@ -106,7 +108,7 @@ export function useHomeEntry() {
         const product = getWarrantyDisplayName(w, i18n.language);
         return {
           title: product || w.storeName,
-          detail: t('home.detail.warranty', { when: when(entry.days) }),
+          detail: ends('home.detail.warranty', entry.days),
           icon: KIND_ICONS.warranty,
           actions: [
             open(`/warranty/${w.id}`),
@@ -120,7 +122,7 @@ export function useHomeEntry() {
         const type = getDocumentTypeLabel(d, t);
         return {
           title: d.ownerName ? `${type} · ${d.ownerName}` : type,
-          detail: entry.days < 0 ? t('home.detail.documentExpired') : t('home.detail.document', { when: when(entry.days) }),
+          detail: entry.days < 0 ? t('home.detail.documentExpired') : ends('home.detail.document', entry.days),
           icon: documentTypeInfo(d.type).icon,
           actions: [
             open(`/document/${d.id}`),
