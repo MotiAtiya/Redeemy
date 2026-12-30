@@ -3,6 +3,8 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (event) => {
+  // Safari shows a declarative message itself and opens its page on tap (server/reminderPush.ts)
+  if (event.notification) return;
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* shown with the default title */ }
   // iOS withdraws the permission if a push does not show a notification

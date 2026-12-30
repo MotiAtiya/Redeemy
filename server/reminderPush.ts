@@ -1,3 +1,4 @@
+import { SITE_URL } from '../src/lib/occasionLists';
 import { restWindowAt } from '../src/lib/reminders/restDays';
 import {
   computeReminders,
@@ -99,6 +100,22 @@ export function dueReminders(
 }
 
 /**
+ * What is sent for one reminder, in two forms:
+ * - `web_push` + `notification`: a declarative message (Safari, iOS 18.4 and later).
+ *   The iPhone shows it and opens `navigate` by itself. It must, because iOS does not
+ *   always tell sw.js about a tap (WebKit bugs 268797, 282935): the app then just came
+ *   forward on whatever it showed before, usually home. `navigate` has to be a full address.
+ * - the rest: what public/sw.js shows and opens in every other browser.
+ */
+export function pushPayload({ title, body, url, key: tag }: Reminder, lang: 'he' | 'en'): string {
+  return JSON.stringify({
+    web_push: 8030,
+    notification: { title, body, tag, lang, dir: lang === 'he' ? 'rtl' : 'ltr', navigate: new URL(url, SITE_URL).href },
+    title, body, url, tag, lang,
+  });
+}
+
+/**
  * Sends every browser the reminders that came due since the last run. Runs every
  * quarter of an hour and is safe to run again: what was sent is marked, and the
  * notification tag makes a retry replace, not repeat. A browser that failed is
@@ -122,7 +139,7 @@ export async function sendDueReminders(deps: PushDeps, now: Date): Promise<PushR
         formatAmount: deps.formatAmount,
       });
       for (const r of due) {
-        await deps.send(sub, JSON.stringify({ title: r.title, body: r.body, url: r.url, tag: r.key, lang: sub.language }));
+        await deps.send(sub, pushPayload(r, sub.language));
         result.sent++;
       }
       await deps.markSent(sub.id, until, nextAt);

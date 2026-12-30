@@ -16,7 +16,7 @@ export const LIST_MEMBER_NAME_MAX = 80;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const SITE_URL = 'https://redeemy.vercel.app';
+export const SITE_URL = 'https://redeemy.vercel.app';
 
 /** The link that opens an invite, in the browser or the app. */
 export function listInviteUrl(code: string): string {
