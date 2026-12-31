@@ -847,6 +847,8 @@
       "autoRenewal": "Automatic",
       "registrationDate": "Registration date",
       "reviewReminder": "Review reminder",
+      "reviewNext": "Next: {{date}}, {{time}}",
+      "reviewOff": "Notifications are off in settings",
       "reviewReminderValue_one": "Every month",
       "reviewReminderValue_other": "Every {{count}} months",
       "yearlyPrice": "{{amount}}/year",
@@ -1345,6 +1347,10 @@
       "summary": "Everything look good?"
     },
     "customTypePlaceholder": "Document name",
+    "insurer": {
+      "label": "Insurance company",
+      "placeholder": "e.g. Harel, AIG"
+    },
     "typeDetail": {
       "label": "Detail",
       "placeholder": {
@@ -1513,6 +1519,11 @@
     "tooLarge": "A file is larger than 10MB. Try compressing it, or attach only the pages you need.",
     "notPdf": "Only PDF files can be attached. Add a picture with the photo button.",
     "uploadFailed": "The document was saved, but the PDF upload failed. You can add it by editing.",
+    "rename": {
+      "button": "Rename {{name}}",
+      "label": "File name",
+      "done": "Finish renaming"
+    },
     "unlock": {
       "hint": "Enter the password to store the file open, so it won't ask for it every time. For payslips it is usually the ID number. The password is not kept, and the lock is removed on this device. Without it the file is stored locked.",
       "label": "Password of {{name}}",

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { HomeLists } from './homeTimeline';
 import { normalizeTimestamp } from './dateUtils';
-import { getDocumentExpirationDate, getDocumentTypeLabel } from './documentUtils';
+import { getDocumentExpirationDate, getDocumentSubtitle, getDocumentTypeLabel } from './documentUtils';
 import { formatOccasionHebrewDate } from './hebrewDate';
 import { getOccasionTitle } from './occasionTitle';
 import { getRegularAmountAgorot } from './subscriptionUtils';
@@ -97,7 +97,7 @@ function draftRows(lists: HomeLists, t: TFunction, language: string): DraftRow[]
     ...lists.documents.map((d): DraftRow => ({
       kind: t('home.add.document'),
       name: getDocumentTypeLabel(d, t),
-      details: d.ownerName,
+      details: getDocumentSubtitle(d),
       date: isoDay(getDocumentExpirationDate(d)),
       notes: d.notes,
       link: d.link,

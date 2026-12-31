@@ -18,6 +18,8 @@ export interface DocumentTypeInfo {
   owner?: 'person' | 'vehicle' | 'property';
   /** An optional date of its own: when a contract starts, or when a certificate was issued. */
   date?: 'start' | 'issued';
+  /** An insurance policy: asks which company it is with. */
+  insurer?: boolean;
   /** A reminder this many days before the expiry, on top of the user's own one. */
   earlyReminderDays?: number;
   /** The official page where it is renewed, shown on the detail screen. */
@@ -48,7 +50,7 @@ export const DOCUMENT_TYPES: Record<DocumentType, DocumentTypeInfo> = {
 
   driving_license:      { category: 'vehicle', icon: 'car-outline', expiry: 'ask', quickMonths: [24, 60, 120], renewalUrl: DRIVING_LICENSE_RENEWAL },
   vehicle_license:      { category: 'vehicle', icon: 'car-sport-outline', expiry: 'ask', quickMonths: [12], owner: 'vehicle', renewalUrl: VEHICLE_LICENSE_RENEWAL },
-  car_insurance:        { category: 'vehicle', icon: 'shield-checkmark-outline', expiry: 'ask', quickMonths: [12], owner: 'vehicle' },
+  car_insurance:        { category: 'vehicle', icon: 'shield-checkmark-outline', expiry: 'ask', quickMonths: [12], owner: 'vehicle', insurer: true },
   license:              { category: 'vehicle', icon: 'card-outline', expiry: 'ask', quickMonths: [12, 60, 120], legacy: true },
 
   // Ending or extending a lease is decided months ahead
@@ -62,11 +64,11 @@ export const DOCUMENT_TYPES: Record<DocumentType, DocumentTypeInfo> = {
   pension_report:       { category: 'finance', icon: 'trending-up-outline', expiry: 'none' },
   tax_assessment:       { category: 'finance', icon: 'calculator-outline', expiry: 'none' },
 
-  health_insurance:     { category: 'insurance', icon: 'fitness-outline', expiry: 'ask', quickMonths: [12] },
-  life_insurance:       { category: 'insurance', icon: 'heart-circle-outline', expiry: 'ask', quickMonths: [12] },
-  home_insurance:       { category: 'insurance', icon: 'home-outline', expiry: 'ask', quickMonths: [12], owner: 'property' },
-  travel_insurance:     { category: 'insurance', icon: 'earth-outline', expiry: 'ask', quickMonths: [3] },
-  insurance:            { category: 'insurance', icon: 'umbrella-outline', expiry: 'ask', quickMonths: [12] },
+  health_insurance:     { category: 'insurance', icon: 'fitness-outline', expiry: 'ask', quickMonths: [12], insurer: true },
+  life_insurance:       { category: 'insurance', icon: 'heart-circle-outline', expiry: 'ask', quickMonths: [12], insurer: true },
+  home_insurance:       { category: 'insurance', icon: 'home-outline', expiry: 'ask', quickMonths: [12], owner: 'property', insurer: true },
+  travel_insurance:     { category: 'insurance', icon: 'earth-outline', expiry: 'ask', quickMonths: [3], insurer: true },
+  insurance:            { category: 'insurance', icon: 'umbrella-outline', expiry: 'ask', quickMonths: [12], insurer: true },
 
   vaccination_record:   { category: 'health', icon: 'bandage-outline', expiry: 'none' },
   medical_summary:      { category: 'health', icon: 'document-text-outline', expiry: 'none', date: 'issued' },

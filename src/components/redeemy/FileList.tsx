@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,6 +7,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { formatFileSize, type FormFile } from '@/lib/fileUpload';
 import { textStart } from '@/lib/textStart';
 import { IconButton } from './IconButton';
+import { RenamePdfField } from './RenamePdfField';
 import { UnlockPdfField } from './UnlockPdfField';
 
 interface Props {
@@ -14,14 +16,18 @@ interface Props {
   onOpen?: (index: number) => void;
   /** Form: takes the PDF off. */
   onRemove?: (index: number) => void;
+  /** Form: gives the PDF another name. */
+  onRename?: (index: number, name: string) => void;
   /** Form: takes the password off a picked, locked PDF. */
   onUnlock?: (index: number, password: string) => Promise<'ok' | 'wrongPassword' | 'failed'>;
 }
 
 /** PDFs as rows: first page, name, pages and size. */
-export function FileList({ files, onOpen, onRemove, onUnlock }: Props) {
+export function FileList({ files, onOpen, onRemove, onRename, onUnlock }: Props) {
   const colors = useAppTheme();
   const { t, i18n } = useTranslation();
+  /** The key of the PDF whose name is being changed. */
+  const [renaming, setRenaming] = useState<string | null>(null);
   if (files.length === 0) return null;
 
   return (
@@ -90,10 +96,24 @@ export function FileList({ files, onOpen, onRemove, onUnlock }: Props) {
           <View key={key} style={[rowStyle, styles.formCard]}>
             <View style={styles.formRow}>
               {content}
+              {onRename && (
+                <IconButton
+                  icon={renaming === key ? 'checkmark' : 'pencil-outline'}
+                  size={20}
+                  label={t(renaming === key ? 'files.rename.done' : 'files.rename.button', { name: file.name })}
+                  onPress={() => setRenaming(renaming === key ? null : key)}
+                  color={renaming === key ? colors.primary : colors.textSecondary}
+                  aria-expanded={renaming === key}
+                  style={styles.rename}
+                />
+              )}
               {onRemove && (
                 <IconButton icon="close-circle-outline" label={t('files.remove', { name: file.name })} onPress={() => onRemove(index)} color={colors.textSecondary} />
               )}
             </View>
+            {onRename && renaming === key && (
+              <RenamePdfField fileName={file.name} onRename={(name) => onRename(index, name)} onDone={() => setRenaming(null)} />
+            )}
             {canUnlock && <UnlockPdfField fileName={file.name} onUnlock={(password) => onUnlock(index, password)} />}
           </View>
         );
@@ -108,6 +128,8 @@ const styles = StyleSheet.create({
   // In a form the row can grow a password field under it
   formCard: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // Keeps the 44px targets of the two buttons apart
+  rename: { marginEnd: -2 },
   // A page is taller than wide
   thumb: { width: 44, height: 58, borderRadius: 6, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   texts: { flex: 1, gap: 3 },

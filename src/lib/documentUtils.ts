@@ -17,6 +17,11 @@ export function documentNeedsRenewal(doc: Document): boolean {
   return !!expirationDate && hasDayPassed(expirationDate);
 }
 
+/** Whose document it is and, for a policy, the company: "מאזדה 3 · הראל". */
+export function getDocumentSubtitle(doc: Pick<Document, 'ownerName' | 'insurer'>): string {
+  return [doc.ownerName, doc.insurer].filter(Boolean).join(' · ');
+}
+
 /** When the contract started or the certificate was issued, if it was given. */
 export function getDocumentDate(doc: Pick<Document, 'documentDate'>): Date | undefined {
   return normalizeTimestamp(doc.documentDate);

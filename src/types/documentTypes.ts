@@ -53,7 +53,7 @@ export type DocumentType =
 /** A PDF attached to a document. */
 export interface DocumentFile {
   url: string;
-  /** The file name as it was picked, e.g. "חוזה שכירות 2026.pdf". */
+  /** The picked file's name, or the one given in the form, e.g. "חוזה שכירות 2026.pdf". */
   name: string;
   /** Bytes. */
   size: number;
@@ -74,6 +74,8 @@ export interface Document {
   type: DocumentType;
   customTypeName?: string;
   typeDetail?: string;
+  /** The insurance company, for the types that ask for it (see the type's `insurer`). */
+  insurer?: string;
   /** Whose document it is, or which car / property it is about. */
   ownerName: string;
   /** When a contract starts, or when a certificate was issued (see the type's `date`). */

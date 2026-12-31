@@ -66,6 +66,7 @@ function DocumentDetailScreen() {
       )}
       <FileList files={files.map((file) => ({ type: 'existing', file }))} onOpen={(index) => void openFile(files[index].url)} />
       <DetailCard>
+        {!!document.insurer && <DetailRow icon="shield-checkmark-outline" label={t('addDocument.insurer.label')} value={document.insurer} />}
         {documentDate && (
           <DetailRow
             icon="calendar-clear-outline"

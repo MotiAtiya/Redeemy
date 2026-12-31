@@ -45,11 +45,22 @@ export function useFormFiles(before: DocumentFile[]) {
     const preview = await previewPdf(await (await fetch(result.uri)).blob());
     setItems((prev) =>
       prev.map((item) =>
-        item === file ? { ...file, uri: result.uri, size: result.size, ...preview, encrypted: false, unlocked: true } : item,
+        // By address and not by identity: it may have been renamed meanwhile
+        item.type === 'local' && item.uri === file.uri ? { ...item, uri: result.uri, size: result.size, ...preview, encrypted: false, unlocked: true } : item,
       ),
     );
     revoke(file);
     return 'ok';
+  }
+
+  /** Gives a PDF another name, picked now or stored before. */
+  function rename(index: number, name: string) {
+    setItems((prev) =>
+      prev.map((item, i) => {
+        if (i !== index) return item;
+        return item.type === 'existing' ? { ...item, file: { ...item.file, name } } : { ...item, name };
+      }),
+    );
   }
 
   function remove(index: number) {
@@ -59,7 +70,7 @@ export function useFormFiles(before: DocumentFile[]) {
     });
   }
 
-  return { before, items, add, addFiles, remove, unlock, reading, canAdd: canPickPdf && items.length < MAX_FILES };
+  return { before, items, add, addFiles, remove, rename, unlock, reading, canAdd: canPickPdf && items.length < MAX_FILES };
 }
 
 export type FormFiles = ReturnType<typeof useFormFiles>;

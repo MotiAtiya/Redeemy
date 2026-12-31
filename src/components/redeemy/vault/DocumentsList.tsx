@@ -43,7 +43,7 @@ export function DocumentsList({ title, top }: { title?: string; top?: ReactNode 
     () => documents
       .filter((d) =>
         (!category || documentTypeInfo(d.type).category === category) &&
-        matchesSearch(searchQuery, [d.ownerName, getDocumentTypeLabel(d, t), d.typeDetail, d.notes, ...(d.files ?? []).map((f) => f.name)]))
+        matchesSearch(searchQuery, [d.ownerName, getDocumentTypeLabel(d, t), d.typeDetail, d.insurer, d.notes, ...(d.files ?? []).map((f) => f.name)]))
       .sort(COMPARE[sortKey]),
     [documents, searchQuery, category, sortKey, t],
   );

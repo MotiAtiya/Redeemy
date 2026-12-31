@@ -19,6 +19,7 @@ import { exitScreen } from '@/lib/exitScreen';
 import { deleteSubscription, updateSubscription } from '@/lib/firestoreSubscriptions';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { formatDate } from '@/lib/formatDate';
+import { nextReviewReminder } from '@/lib/reminders/nextReview';
 import {
   getCurrentAmountAgorot,
   getNextChargeDate,
@@ -37,7 +38,8 @@ export default function SubscriptionDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
-  const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const settings = useSettingsStore();
+  const { dateFormat } = settings;
   const subscription = useSubscriptionsStore((s) => s.subscriptions.find((item) => item.id === id));
   const { updateSubscription: updateInStore, removeSubscription } = useSubscriptionsStore.getState();
   const { busy, run } = useItemAction();
@@ -66,6 +68,7 @@ export default function SubscriptionDetailScreen() {
       ? normalizeTimestamp(sub.commitmentEndDate)
       : isAnnual && isManual ? normalizeTimestamp(sub.nextBillingDate) : undefined
     : undefined;
+  const nextReview = isActive ? nextReviewReminder(sub, settings) : null;
   const registrationDate = normalizeTimestamp(sub.registrationDate);
   const club = isClub(sub);
   const perk = perkMonth(sub);
@@ -97,6 +100,15 @@ export default function SubscriptionDetailScreen() {
       { text: t('common.goBack'), style: 'cancel' },
       { text: t(`${cancelKey}.confirm`), style: 'destructive', onPress: markCancelled },
     ]);
+  }
+
+  /** "כל 12 חודשים", and under it when the next one comes. */
+  function reviewText(months: number): string {
+    const every = t('subscription.detail.reviewReminderValue', { count: months });
+    if (nextReview) {
+      return `${every}\n${t('subscription.detail.reviewNext', { date: date(nextReview), time: formatTimeUntil(calendarDaysUntil(nextReview), t) })}`;
+    }
+    return isActive && !settings.notificationsEnabled ? `${every}\n${t('subscription.detail.reviewOff')}` : every;
   }
 
   function endedNote(): string {
@@ -198,7 +210,7 @@ export default function SubscriptionDetailScreen() {
           <DetailRow
             icon="alarm-outline"
             label={t('subscription.detail.reviewReminder')}
-            value={t('subscription.detail.reviewReminderValue', { count: sub.freeReviewReminderMonths })}
+            value={reviewText(sub.freeReviewReminderMonths)}
           />
         )}
         {registrationDate && (
