@@ -174,31 +174,27 @@ export default function OnboardingScreen() {
   // ─── Slide screen ────────────────────────────────────────────────────────
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      {/* Back arrow — visible from slide 2 onwards */}
-      {currentIndex > 0 && (
-        <IconButton
-          icon={isRTL ? 'arrow-forward' : 'arrow-back'}
-          label={t('common.back')}
-          color={colors.textSecondary}
-          onPress={goToPrev}
-          style={[styles.topAction, { start: 8 }]}
-        />
-      )}
-
-      {/* Close (viewing again) or Skip (first time) */}
-      {isViewingAgain ? (
-        <IconButton
-          icon="close"
-          label={t('common.close')}
-          color={colors.textSecondary}
-          onPress={() => exitScreen('/settings')}
-          style={[styles.topAction, { end: 8 }]}
-        />
-      ) : (
-        <TouchableOpacity style={[styles.topAction, styles.skip]} onPress={() => finish()} accessibilityRole="button">
-          <Text style={[styles.skipText, { color: colors.textSecondary }]}>{t('onboarding.skip')}</Text>
-        </TouchableOpacity>
-      )}
+      {/* In the page's flow, where every other screen has its header: positioned over the
+          page it would count the status bar twice */}
+      <View style={styles.header}>
+        {/* From slide 2 onwards */}
+        {currentIndex > 0 ? (
+          <IconButton
+            icon={isRTL ? 'arrow-forward' : 'arrow-back'}
+            label={t('common.back')}
+            color={colors.textSecondary}
+            onPress={goToPrev}
+          />
+        ) : <View />}
+        {/* Close (viewing again) or Skip (first time) */}
+        {isViewingAgain ? (
+          <IconButton icon="close" label={t('common.close')} color={colors.textSecondary} onPress={() => exitScreen('/settings')} />
+        ) : (
+          <TouchableOpacity style={styles.skip} onPress={() => finish()} accessibilityRole="button">
+            <Text style={[styles.skipText, { color: colors.textSecondary }]}>{t('onboarding.skip')}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <Animated.View key="content" style={[styles.container, { opacity: fadeAnim }]}>
         {/* Illustration */}
@@ -286,19 +282,22 @@ const styles = StyleSheet.create({
   overviewIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   overviewTitle: { fontSize: 16, fontWeight: '700', alignSelf: 'flex-start' },
   overviewBody: { fontSize: 14, marginTop: 1, ...textStart },
-  topAction: {
-    position: 'absolute',
-    top: 56,
-    zIndex: 10,
-    margin: 0,
+  // The same measures as ScreenHeader and the forms' header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  skip: { end: 16, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  // A 44px target that takes no more of the row than an icon button does
+  skip: { minHeight: 44, minWidth: 44, marginVertical: -10, alignItems: 'center', justifyContent: 'center' },
   skipText: { fontSize: 15 },
   container: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 48,
     paddingBottom: 40,
     paddingHorizontal: 32,
   },
