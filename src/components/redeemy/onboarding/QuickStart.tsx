@@ -318,7 +318,7 @@ export function QuickStart({ onDone, onFamilyCode }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 56, paddingBottom: 24 },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24 },
   title: { fontSize: 26, fontWeight: '800', ...textStart },
   subtitle: { fontSize: 15, lineHeight: 22, marginTop: 6, ...textStart },
   section: { fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, alignSelf: 'flex-start' },
