@@ -31,6 +31,7 @@ export function ExpiryField({ value, onChange, label, quickMonths, allowPast = f
           <StepDatePicker
             value={value.date}
             onChange={(date) => onChange({ date, noExpiry: false })}
+            onClear={() => onChange({ date: null, noExpiry: false })}
             label={label}
             minimumDate={allowPast ? undefined : new Date()}
           />

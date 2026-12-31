@@ -12,6 +12,8 @@ interface Props {
   /** null = not chosen yet. A default that was never looked at must not pass as an answer. */
   value: Date | null;
   onChange: (date: Date) => void;
+  /** The date may stay empty: shows a button that removes it. Opening the iPhone's wheel already picks a day. */
+  onClear?: () => void;
   /** What a screen reader says. */
   label: string;
   minimumDate?: Date;
@@ -19,7 +21,28 @@ interface Props {
 }
 
 /** A date field inside a form. */
-export function StepDatePicker({ value, onChange, label, minimumDate, maximumDate }: Props) {
+export function StepDatePicker({ onClear, ...field }: Props) {
+  const colors = useAppTheme();
+  const { t } = useTranslation();
+  if (!onClear) return <DateField {...field} />;
+  return (
+    <View>
+      <DateField {...field} />
+      {field.value && (
+        <TouchableOpacity
+          style={styles.clear}
+          onPress={onClear}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('expiryField.clear')}: ${field.label}`}
+        >
+          <Text style={[styles.clearText, { color: colors.primary }]}>{t('expiryField.clear')}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+function DateField({ value, onChange, label, minimumDate, maximumDate }: Omit<Props, 'onClear'>) {
   const colors = useAppTheme();
   const { t } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
@@ -98,4 +121,6 @@ const styles = StyleSheet.create({
   },
   label: { flex: 1 },
   text: { fontSize: 16, alignSelf: 'flex-start' },
+  clear: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  clearText: { fontSize: 15, fontWeight: '600' },
 });

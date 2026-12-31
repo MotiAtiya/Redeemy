@@ -1421,7 +1421,6 @@
         "summary": "Issued"
       },
       "optional": "Optional",
-      "clear": "Remove the date",
       "skip": "Continue without a date"
     },
     "expiration": {
@@ -1485,6 +1484,7 @@
   },
   "expiryField": {
     "choose": "Choose a date",
+    "clear": "Remove the date",
     "quick": "Quick choice, from today",
     "noExpiry": "No expiration date",
     "m3": "3 months",

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
 import { ChoiceCards } from '@/components/redeemy/ChoiceCards';
@@ -21,7 +20,6 @@ import {
   documentTypesIn,
   type DocumentCategory,
 } from '@/constants/documentTypes';
-import { useAppTheme } from '@/hooks/useAppTheme';
 import { useExpiryText } from '@/hooks/useExpiryText';
 import { useFormFiles } from '@/hooks/useFormFiles';
 import { itemImages, useFormPhotos } from '@/hooks/useFormPhotos';
@@ -55,7 +53,6 @@ export default function AddDocumentScreen() {
 
 function AddDocumentForm({ documentId, startAt }: { documentId?: string; startAt?: StepId }) {
   const { t } = useTranslation();
-  const colors = useAppTheme();
   const expiryText = useExpiryText();
   const dateFormat = useSettingsStore((s) => s.dateFormat);
   const [existing] = useState(() => useDocumentsStore.getState().documents.find((d) => d.id === documentId));
@@ -259,14 +256,10 @@ function AddDocumentForm({ documentId, startAt }: { documentId?: string; startAt
             <StepDatePicker
               value={documentDate}
               onChange={setDocumentDate}
+              onClear={() => setDocumentDate(null)}
               label={t(`addDocument.date.${dateKind}.title`)}
               maximumDate={dateKind === 'issued' ? new Date() : undefined}
             />
-            {documentDate && (
-              <TouchableOpacity style={styles.clear} onPress={() => setDocumentDate(null)} accessibilityRole="button">
-                <Text style={[styles.clearText, { color: colors.primary }]}>{t('addDocument.date.clear')}</Text>
-              </TouchableOpacity>
-            )}
           </FormStep>
         );
       case 'expiration':
@@ -359,8 +352,3 @@ function AddDocumentForm({ documentId, startAt }: { documentId?: string; startAt
     </StepFormScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  clear: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 8 },
-  clearText: { fontSize: 15, fontWeight: '600' },
-});

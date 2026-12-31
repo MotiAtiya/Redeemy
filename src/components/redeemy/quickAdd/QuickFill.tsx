@@ -102,6 +102,7 @@ export function QuickFill({ items, answers, onAnswer, open, onOpen, household, o
         <StepDatePicker
           value={answers[item.id].date}
           onChange={(date) => onAnswer(item.id, { date })}
+          onClear={() => onAnswer(item.id, { date: null })}
           label={`${itemName(item)}: ${question}`}
           {...limits}
         />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { create } from 'zustand';
 import i18n from '@/lib/i18n';
 import { disablePush, enablePush, getPushState, refreshPush, type PushState } from '@/lib/push';
 import { getReminderSettings } from '@/lib/reminders/reminderSettings';
@@ -12,20 +13,31 @@ const DEBOUNCE_MS = 1500;
 /** What became of turning reminders on or off. */
 export type PushResult = PushState | 'failed';
 
-/** This browser's reminder state, null until known. Read again each time the screen comes into view. */
-function usePushState() {
-  const [state, setState] = useState<PushState | null>(null);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    getPushState().then((s) => { if (active) setState(s); }, () => { if (active) setState('unsupported'); });
-    return () => { active = false; };
-  }, []));
-  return [state, setState] as const;
+/** One for the whole app: turning reminders on in one place shows everywhere at once. */
+const usePushStore = create<{ state: PushState | null }>()(() => ({ state: null }));
+
+let changes = 0;
+function setPushState(state: PushState): void {
+  changes++;
+  usePushStore.setState({ state });
+}
+
+async function readPushState(): Promise<void> {
+  const before = changes;
+  const state = await getPushState().catch(() => 'unsupported' as const);
+  // Turned on or off meanwhile: what was read may be from before that
+  if (before === changes) usePushStore.setState({ state });
+}
+
+/** This browser's reminder state, null until known. Read again each time a screen comes into view. */
+function usePushState(): PushState | null {
+  useFocusEffect(useCallback(() => { void readPushState(); }, []));
+  return usePushStore((s) => s.state);
 }
 
 /** Turning browser reminders on and off. On phones the state stays 'unsupported'. */
 export function usePushToggle() {
-  const [state, setState] = usePushState();
+  const state = usePushState();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -44,16 +56,16 @@ export function usePushToggle() {
         await disablePush();
         next = await getPushState();
       }
-      setState(next);
+      setPushState(next);
       return next;
     } catch {
       setFailed(true);
-      setState(await getPushState().catch(() => 'unsupported' as const));
+      setPushState(await getPushState().catch(() => 'unsupported' as const));
       return 'failed';
     } finally {
       setBusy(false);
     }
-  }, [setState]);
+  }, []);
 
   return { state, busy, failed, toggle };
 }
