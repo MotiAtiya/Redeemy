@@ -55,10 +55,16 @@ interface SettingsStore {
   /** "Not now" on the suggestion to share occasions in a list. */
   listNudgeDismissed: boolean;
   setListNudgeDismissed: (dismissed: boolean) => void;
+  /** Suggestions the user said no to on this device, as "photo:{id}", "date:{id}", "billing-day:{id}". */
+  dismissedSuggestions: string[];
+  dismissSuggestion: (key: string) => void;
   /** Opening the vault on this device asks for Face ID / a fingerprint. Per device: the key lives here. */
   vaultLock: boolean;
   setVaultLock: (on: boolean) => void;
 }
+
+/** Enough for years of use; the oldest are for items long gone. */
+const MAX_DISMISSED = 300;
 
 export const useSettingsStore = create<SettingsStore>()(
   persist(
@@ -106,6 +112,10 @@ export const useSettingsStore = create<SettingsStore>()(
       setHasOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       vaultLock: false,
       setVaultLock: (vaultLock) => set({ vaultLock }),
+      dismissedSuggestions: [],
+      dismissSuggestion: (key) => set((s) => ({
+        dismissedSuggestions: [...s.dismissedSuggestions.filter((k) => k !== key), key].slice(-MAX_DISMISSED),
+      })),
       listNudgeDismissed: false,
       setListNudgeDismissed: (listNudgeDismissed) => set({ listNudgeDismissed }),
     }),

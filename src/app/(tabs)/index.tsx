@@ -10,6 +10,7 @@ import { IconButton } from '@/components/redeemy/IconButton';
 import { LoadError, useLoadFailed } from '@/components/redeemy/LoadError';
 import { ReminderBanner } from '@/components/redeemy/ReminderBanner';
 import { AddSheet } from '@/components/redeemy/home/AddSheet';
+import { HomeNudge } from '@/components/redeemy/home/HomeNudge';
 import { HomeRow } from '@/components/redeemy/home/HomeRow';
 import { MonthCalendar } from '@/components/redeemy/home/MonthCalendar';
 import { SavingsChip } from '@/components/redeemy/home/SavingsChip';
@@ -17,14 +18,19 @@ import { WeekStrip } from '@/components/redeemy/home/WeekStrip';
 import { useHomeEntry } from '@/components/redeemy/home/useHomeEntry';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useCanHover } from '@/hooks/useCanHover';
+import { useRemindersOn } from '@/hooks/useReminderPermission';
 import { useLayoutSize } from '@/hooks/useLayoutSize';
 import { formatHebrewDayMonth } from '@/lib/hebrewDate';
+import { pickHomeNudge } from '@/lib/homeNudge';
 import { buildHomeEntries, buildWeekStrip, groupHomeEntries } from '@/lib/homeTimeline';
+import { upcomingReminders } from '@/lib/reminders/upcoming';
 import { computeSavings } from '@/lib/savings';
 import { textStart } from '@/lib/textStart';
+import { useAuthStore } from '@/stores/authStore';
 import { useCreditsStore } from '@/stores/creditsStore';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useOccasionsStore } from '@/stores/occasionsStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useSubscriptionsStore } from '@/stores/subscriptionsStore';
 import type { Feature } from '@/stores/syncStore';
 import { useWarrantiesStore } from '@/stores/warrantiesStore';
@@ -60,6 +66,7 @@ export default function HomeScreen() {
   const warranties = useWarrantiesStore((s) => s.warranties);
   const documents = useDocumentsStore((s) => s.documents);
   const occasions = useOccasionsStore((s) => s.occasions);
+  const userId = useAuthStore((s) => s.currentUser?.uid);
   const isLoading = [
     useCreditsStore((s) => s.isLoading),
     useSubscriptionsStore((s) => s.isLoading),
@@ -77,9 +84,15 @@ export default function HomeScreen() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
+  // Read by the memo below; any change of a setting may move a reminder
+  const settings = useSettingsStore();
+  const documentReminders = useMemo(
+    () => new Map(upcomingReminders({ documents }, settings, { now }).reverse().map((r) => [r.id, r.date])),
+    [documents, settings, now],
+  );
   const entries = useMemo(
-    () => buildHomeEntries({ credits, subscriptions, warranties, documents, occasions }, now),
-    [credits, subscriptions, warranties, documents, occasions, now],
+    () => buildHomeEntries({ credits, subscriptions, warranties, documents, occasions }, now, documentReminders),
+    [credits, subscriptions, warranties, documents, occasions, now, documentReminders],
   );
   const sections = useMemo(() => groupHomeEntries(entries), [entries]);
   const strip = useMemo(() => buildWeekStrip(entries, now), [entries, now]);
@@ -96,7 +109,14 @@ export default function HomeScreen() {
   };
   const hasAnything = FEATURES.some((f) => counts[f] > 0);
   const quietWeek = !sections.some((s) => s.key === 'week');
-  const suggestion = SUGGESTIONS.find((s) => counts[s.feature] === 0);
+  // One suggestion at a time: turning reminders on, then what is missing, then a kind not used yet
+  const remindersOn = useRemindersOn();
+  const [bannerShown, setBannerShown] = useState(false);
+  const nudge = useMemo(
+    () => (bannerShown ? null : pickHomeNudge({ documents, credits }, userId, settings.dismissedSuggestions, now)),
+    [bannerShown, documents, credits, userId, settings.dismissedSuggestions, now],
+  );
+  const suggestion = nudge || bannerShown ? undefined : SUGGESTIONS.find((s) => counts[s.feature] === 0);
 
   const hebrew = i18n.language === 'he';
   const dateLine = [
@@ -118,14 +138,14 @@ export default function HomeScreen() {
           title={t('home.empty.title')}
           subtitle={t('home.empty.subtitle')}
           actionLabel={t('home.empty.action')}
-          onAction={() => setAdding(true)}
+          onAction={() => router.push('/quick-add')}
         />
       );
     }
 
     return (
       <>
-        {loadFailed ? <LoadError /> : <ReminderBanner />}
+        {loadFailed ? <LoadError /> : <ReminderBanner onVisible={setBannerShown} />}
         {entries.length > 0 && !twoColumns && <WeekStrip days={strip} selected={selectedDay} onSelect={setSelectedDay} />}
 
         {quietWeek && (
@@ -137,6 +157,8 @@ export default function HomeScreen() {
             </View>
           </View>
         )}
+
+        {nudge && <HomeNudge key={nudge.key} nudge={nudge} />}
 
         {sections.map((section) => (
           <View key={section.key}>
@@ -160,7 +182,7 @@ export default function HomeScreen() {
         {quietWeek && !twoColumns && renderSuggestion()}
 
         <Text style={[styles.footer, { color: colors.textTertiary }]}>
-          {entries.length > 0 ? t('home.footer') : t('home.nothingSoon')}
+          {t(`home.${entries.length > 0 ? 'footer' : 'nothingSoon'}${remindersOn ? '' : 'Off'}`)}
         </Text>
       </>
     );
@@ -228,7 +250,7 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {hasAnything && !hasSidebar && (
+      {(hasAnything || !isLoading) && !hasSidebar && (
         <TouchableOpacity
           style={[styles.fab, { backgroundColor: colors.primary }]}
           onPress={() => setAdding(true)}

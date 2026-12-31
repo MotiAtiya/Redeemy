@@ -1,8 +1,10 @@
 const mockRandom = jest.fn();
 jest.mock('expo-crypto', () => ({ getRandomValues: (a: Uint8Array) => mockRandom(a) }));
 
+import he from '@/locales/he.json';
+import en from '@/locales/en.json';
 import {
-  INVITE_CODE_LENGTH, formatInviteCode, generateInviteCodeValue, inviteTimeLeft, normalizeInviteCode,
+  INVITE_CODE_LENGTH, formatInviteCode, generateInviteCodeValue, inviteTimeLeft, normalizeInviteCode, readInviteCode,
 } from '@/lib/inviteCode';
 
 test('codes come from the secure generator and fit what the rules accept', () => {
@@ -22,6 +24,28 @@ test('typed and pasted codes are cleaned up', () => {
   expect(formatInviteCode('ABCDEFGH23')).toBe('ABCDE-FGH23');
   // While typing: deleting back over the dash must not get stuck on it
   expect(formatInviteCode(normalizeInviteCode('ABCDE-'))).toBe('ABCDE');
+});
+
+describe('reading a pasted invitation', () => {
+  const messages = [he, en].map((locale) =>
+    locale.family.manageScreen.inviteMessage.replace('{{url}}', 'https://redeemy.vercel.app').replace('{{code}}', 'ABCDE-FGH23'));
+
+  test.each(messages)('takes the code out of the whole message', (message) => {
+    expect(readInviteCode(message)).toBe('ABCDEFGH23');
+    // A one-line field drops the line breaks
+    expect(readInviteCode(message.replace(/\n/g, ''))).toBe('ABCDEFGH23');
+  });
+
+  test('reads a code that is typed or pasted alone, whole or in part', () => {
+    expect(readInviteCode(' abcde-fgh23 ')).toBe('ABCDEFGH23');
+    expect(readInviteCode('ABCDEFGH23')).toBe('ABCDEFGH23');
+    expect(readInviteCode('ABCDE-F')).toBe('ABCDEF');
+    expect(readInviteCode('')).toBe('');
+  });
+
+  test('makes no code out of a text without one', () => {
+    expect(readInviteCode('Join us on Redeemy, https://redeemy.vercel.app')).toBe('');
+  });
 });
 
 test.each([

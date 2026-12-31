@@ -9,3 +9,6 @@ import type { Reminder } from './computeReminders';
 export async function deliverReminders(reminders: Reminder[]): Promise<void> {
   await setNextReminder(reminders[0]?.date ?? null).catch(() => {});
 }
+
+/** Browsers ask only from a tap, so there is nothing to hold back. */
+export function leavePermissionToScreen(_on: boolean): void {}

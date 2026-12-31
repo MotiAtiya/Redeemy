@@ -49,6 +49,8 @@ export function subscribeToCredits(userId: string, familyId?: string | null): Un
           id: d.id,
           images: normalizeImages(data.images, data.imageUrl, data.thumbnailUrl),
           expirationDate: normalizeTimestamp(data.expirationDate),
+          // An older app version gives the date without clearing the mark it doesn't know
+          dateMissing: (data.dateMissing && !data.expirationDate) || undefined,
           createdAt: normalizeTimestamp(data.createdAt) ?? new Date(),
           updatedAt: normalizeTimestamp(data.updatedAt) ?? new Date(),
           redeemedAt: normalizeTimestamp(data.redeemedAt),

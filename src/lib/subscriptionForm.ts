@@ -9,6 +9,7 @@ import { addMonths, calendarDaysUntil, normalizeTimestamp, startOfDay } from './
 import {
   getNextBillingDate,
   getRegularAmountAgorot,
+  isBillingDayUnknown,
   isSpecialPeriodActive,
   isTrialSubscription,
 } from './subscriptionUtils';
@@ -61,8 +62,8 @@ export interface SubscriptionForm {
   offer: Offer;
   /** The price per charge while the discount lasts. */
   discountAgorot: number;
-  /** On a trial this is also the day the trial ends. */
-  nextCharge: Date;
+  /** On a trial this is also the day the trial ends. Null: a monthly one whose billing day is not known. */
+  nextCharge: Date | null;
   discountEnd: Date;
   term: Term;
   termEnd: Date;
@@ -123,7 +124,7 @@ export function answersFromSubscription(sub: Subscription): StoredAnswers {
     reviewMonths: sub.noReviewReminder ? NO_REVIEW : sub.freeReviewReminderMonths ?? DEFAULT_REVIEW_MONTHS,
     perk: sub.perkType && sub.perkMonth ? sub.perkType : 'none',
     perkMonth: sub.perkType ? sub.perkMonth : undefined,
-    nextCharge: billing === 'free' ? undefined : getNextBillingDate(sub),
+    nextCharge: billing === 'free' || isBillingDayUnknown(sub) ? undefined : getNextBillingDate(sub),
     discountEnd: offer === 'discount' ? normalizeTimestamp(sub.trialEndsDate) : undefined,
     termEnd,
   };
@@ -160,9 +161,10 @@ export function subscriptionDetails(
     !!before &&
     before.billing === billing &&
     (before.offer === 'trial') === isTrial &&
+    !!form.nextCharge &&
     isSameDay(before.nextCharge, form.nextCharge);
 
-  const nextCharge = startOfDay(form.nextCharge);
+  const nextCharge = startOfDay(form.nextCharge ?? new Date());
   const hasTermEnd = isMonthly && form.term !== 'open';
   const sameTermEnd = hasTermEnd && isSameDay(before?.termEnd, form.termEnd);
 
@@ -182,7 +184,7 @@ export function subscriptionDetails(
     billingCycle: isAnnual ? SubscriptionBillingCycle.ANNUAL : SubscriptionBillingCycle.MONTHLY,
     amountAgorot: isFree || isTrial ? 0 : form.amountAgorot,
 
-    billingDayOfMonth: !isMonthly
+    billingDayOfMonth: !isMonthly || !form.nextCharge
       ? undefined
       : sameCharge ? existing!.billingDayOfMonth : nextCharge.getDate(),
     // The end of the paid year. On a trial the first year starts when the trial ends.

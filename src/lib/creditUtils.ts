@@ -1,3 +1,5 @@
+import { DEFAULT_CATEGORY_ID } from '@/constants/categories';
+import { getCategoryForStore } from '@/data/israeliStores';
 import { CreditStatus, type Credit } from '@/types/creditTypes';
 import { addMonths, startOfDay } from './dateUtils';
 import { compareAmounts } from './formatCurrency';
@@ -107,4 +109,14 @@ export function filterActiveCredits(
   }
 
   return result;
+}
+
+/** What this user chose for the store last time, or the usual category of a known store. */
+export function guessCreditCategory(storeName: string, credits: Credit[]): string {
+  const name = storeName.trim().toLowerCase();
+  if (!name) return DEFAULT_CATEGORY_ID;
+  const [latest] = credits
+    .filter((c) => c.storeName.trim().toLowerCase() === name)
+    .sort((a, b) => new Date(b.createdAt as Date).getTime() - new Date(a.createdAt as Date).getTime());
+  return latest?.category ?? getCategoryForStore(name) ?? DEFAULT_CATEGORY_ID;
 }

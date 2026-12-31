@@ -23,7 +23,7 @@ import { useFamilyStore } from '@/stores/familyStore';
 import { useOccasionListsStore } from '@/stores/occasionListsStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { openStoreReview } from '@/lib/storeReview';
-import { useRemindersOn } from '@/hooks/usePush';
+import { useRemindersOn } from '@/hooks/useReminderPermission';
 import { useExportData } from '@/hooks/useExportData';
 
 import { saveLanguage, resolveLanguage, applyRTL, restartApp, type AppLanguage } from '@/lib/i18n';
@@ -331,8 +331,6 @@ export default function SettingsScreen() {
         <SectionTitle>{t('more.sections.general')}</SectionTitle>
         <SettingsCard>
           <SettingsRow icon="time-outline" label={t('more.historyRow')} onPress={() => router.push('/history')} />
-          <RowSeparator />
-          <SettingsRow icon="play-circle-outline" label={t('onboarding.viewTour')} onPress={() => router.push('/onboarding')} />
         </SettingsCard>
 
         <SectionTitle>{t('more.sections.about')}</SectionTitle>

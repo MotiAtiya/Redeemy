@@ -13,6 +13,8 @@ interface Options<S extends string> {
   saving: boolean;
   /** Where leaving leads when the form was opened from a link. */
   fallback: Href;
+  /** An edit that was opened for one question starts there, and goes on to the summary. */
+  startAt?: S;
 }
 
 /**
@@ -21,11 +23,12 @@ interface Options<S extends string> {
  * Adding walks the steps in order. Editing starts on the summary. From the
  * summary (or another step) `openStep` visits a single step and comes back.
  */
-export function useStepForm<S extends string>({ steps, isEditing, values, saving, fallback }: Options<S>) {
+export function useStepForm<S extends string>({ steps, isEditing, values, saving, fallback, startAt }: Options<S>) {
   const summary = steps[steps.length - 1];
-  const [step, setStep] = useState<S>(isEditing ? summary : steps[0]);
+  const visit = isEditing && startAt && startAt !== summary && steps.includes(startAt) ? startAt : null;
+  const [step, setStep] = useState<S>(visit ?? (isEditing ? summary : steps[0]));
   // Where to return to from a step that was opened on its own, the nearest last
-  const [returnPath, setReturnPath] = useState<S[]>([]);
+  const [returnPath, setReturnPath] = useState<S[]>(visit ? [summary] : []);
   const { fadeAnim, slideAnim, animateTransition } = useStepAnimation();
 
   const current = JSON.stringify(values);

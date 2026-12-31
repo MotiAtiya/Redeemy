@@ -69,13 +69,6 @@ export function pushNoteKey(result: PushResult): string {
   }
 }
 
-/** Whether this device really gets reminders. */
-export function useRemindersOn(): boolean {
-  const enabled = useSettingsStore((s) => s.notificationsEnabled);
-  const [state] = usePushState();
-  return enabled && (Platform.OS !== 'web' || state === 'on');
-}
-
 /** Keeps the server's copy of this browser's choices up to date. Call once at the root. */
 export function usePushSync(): void {
   const userId = useAuthStore((s) => s.currentUser?.uid);

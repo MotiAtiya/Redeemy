@@ -27,7 +27,7 @@ export function CreditCard({ credit, onPress, variant = 'active' }: Props) {
       title={credit.storeName}
       subtitle={t('category.' + (category?.id ?? 'other'))}
       badge={variant === 'active'
-        ? expiryBadge(credit.expirationDate, t)
+        ? expiryBadge(credit.expirationDate, t, credit.dateMissing)
         : endedAt && { text: t(`creditCard.${variant}`, { date: formatDate(new Date(endedAt as Date), dateFormat) }), tone: 'neutral' }}
       amount={formatCurrency(credit.amount, CURRENCY_SYMBOLS[credit.currency ?? 'ILS'])}
       isPast={variant !== 'active'}

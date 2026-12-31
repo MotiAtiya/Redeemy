@@ -8,3 +8,6 @@ import type { TextStyle } from 'react-native';
  * Do not use inside a `direction: 'ltr'` container.
  */
 export const textStart: TextStyle = { textAlign: 'left' };
+
+/** Lets a name take its own direction: "Disney+" in a Hebrew line, not "+Disney". */
+export const isolate = (text: string) => `\u2068${text}\u2069`;

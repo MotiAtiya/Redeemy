@@ -42,7 +42,7 @@ export function WeekStrip({ days, selected, onSelect }: Props) {
             <Text style={[styles.weekday, { color: isSelected ? colors.onPrimary : colors.textSecondary }]}>{weekday}</Text>
             <Text style={[styles.number, { color: isSelected ? colors.onPrimary : colors.textPrimary }]}>{day.date.getDate()}</Text>
             {hebrew && (
-              <Text style={[styles.hebrew, { color: isSelected ? colors.onPrimary : colors.textTertiary }]}>
+              <Text style={[styles.hebrew, { color: isSelected ? colors.onPrimary : isToday ? colors.textSecondary : colors.textTertiary }]}>
                 {gematriya(new HDate(day.date).getDate())}
               </Text>
             )}

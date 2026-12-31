@@ -35,13 +35,22 @@ export function getNextBillingDate(sub: Subscription): Date {
     : thisMonth;
 }
 
+/** A paid monthly subscription whose billing day the user has not given (quick add doesn't ask it). */
+export function isBillingDayUnknown(sub: Subscription): boolean {
+  return !sub.isFree
+    && sub.billingCycle === SubscriptionBillingCycle.MONTHLY
+    && sub.billingDayOfMonth === undefined
+    && !(isTrialSubscription(sub) && isSpecialPeriodActive(sub));
+}
+
 /**
  * When money is next taken, or null when nothing will be: a free or ended
  * subscription, one that waits for "did you renew?", and one that ends before
- * its next charge.
+ * its next charge. Also null when the billing day is not known.
  */
 export function getNextChargeDate(sub: Subscription): Date | null {
   if (sub.isFree || sub.status !== SubscriptionStatus.ACTIVE || subscriptionNeedsRenewalConfirmation(sub)) return null;
+  if (isBillingDayUnknown(sub)) return null;
   const next = getNextBillingDate(sub);
   if (sub.renewalType !== 'manual' || isSpecialPeriodActive(sub)) return next;
   const end = getCurrentCommitmentEnd(sub);
@@ -53,11 +62,15 @@ function daysLeftUntil(date: Date): number {
   return Math.max(0, calendarDaysUntil(date));
 }
 
+/** Sorted after every known billing day. */
+const UNKNOWN_BILLING_DAYS = 10_000;
+
 /**
  * Returns calendar days until next billing event.
  * Returns 0 if billing is today or in the past.
  */
 export function daysUntilBilling(sub: Subscription): number {
+  if (isBillingDayUnknown(sub)) return UNKNOWN_BILLING_DAYS;
   return daysLeftUntil(getNextBillingDate(sub));
 }
 

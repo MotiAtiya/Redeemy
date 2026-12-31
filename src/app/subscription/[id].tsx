@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { BillingDayQuestion } from '@/components/redeemy/BillingDayQuestion';
 import { DetailCard, DetailRow } from '@/components/redeemy/DetailRow';
 import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
@@ -24,6 +25,7 @@ import {
   getCurrentAmountAgorot,
   getNextChargeDate,
   getRegularAmountAgorot,
+  isBillingDayUnknown,
   isSpecialPeriodActive,
   isTrialSubscription,
   subscriptionNeedsRenewalConfirmation,
@@ -170,6 +172,8 @@ export default function SubscriptionDetailScreen() {
       {awaitingRenewal && (
         <SubscriptionRenewalPrompt subscription={sub} onResolved={() => exitScreen('/(tabs)/subscriptions')} />
       )}
+
+      {isActive && !awaitingRenewal && isBillingDayUnknown(sub) && <BillingDayQuestion subscription={sub} />}
 
       <DetailCard>
         {!!perk && (

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FocusEvent, type MouseEvent } from 'react';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import type { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useAppTheme, useIsDark } from '@/hooks/useAppTheme';
@@ -86,6 +87,8 @@ export default function DateTimePicker({
   return (
     <View style={styles.container}>
       <input
+        // Hides the browser's calendar icon, which would sit on the words (public/index.html)
+        className={isBlank ? 'blank-date' : undefined}
         type={mode}
         value={draft}
         min={mode === 'date' && minimumDate ? toInputValue(minimumDate, mode) : undefined}
@@ -117,6 +120,7 @@ export default function DateTimePicker({
       />
       {isBlank && (
         <View style={styles.placeholder} aria-hidden>
+          <Ionicons name={mode === 'time' ? 'time-outline' : 'calendar-outline'} size={20} color={colors.primary} />
           <Text style={[styles.placeholderText, { color: colors.textTertiary }]}>{t('expiryField.choose')}</Text>
         </View>
       )}
@@ -131,7 +135,9 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     start: 17,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     pointerEvents: 'none',
   },
   placeholderText: { fontSize: 16, textAlign: I18nManager.isRTL ? 'right' : 'left' },

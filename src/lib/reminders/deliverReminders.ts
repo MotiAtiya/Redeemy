@@ -5,6 +5,16 @@ import type { Reminder } from './computeReminders';
 /** iOS keeps at most 64 pending local notifications per app. */
 const MAX_SCHEDULED = 60;
 
+/**
+ * A screen is about to ask for permission itself, with the reason beside it, so the
+ * system's question must not come up first. After "later" it stays so until the app is
+ * opened again.
+ */
+let askingElsewhere = false;
+export function leavePermissionToScreen(on: boolean): void {
+  askingElsewhere = on;
+}
+
 /** Same reminder, time and text → same id, so an unchanged reminder is left alone. */
 export function reminderId(r: Reminder): string {
   let hash = 0;
@@ -27,7 +37,9 @@ async function reconcile(reminders: Reminder[]): Promise<void> {
   }
 
   const missing = [...wanted].filter(([id]) => !pendingIds.has(id));
-  if (missing.length === 0 || !(await requestNotificationPermission())) return;
+  if (missing.length === 0) return;
+  if (askingElsewhere && !(await Notifications.getPermissionsAsync()).granted) return;
+  if (!(await requestNotificationPermission())) return;
   for (const [identifier, r] of missing) {
     await Notifications.scheduleNotificationAsync({
       identifier,

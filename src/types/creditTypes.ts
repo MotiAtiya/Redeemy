@@ -26,6 +26,8 @@ export interface Credit {
   currency?: CurrencyCode;
   category: string;
   expirationDate?: Date;
+  /** It has an expiry the user did not know yet when adding it (`expirationDate` is then empty). */
+  dateMissing?: boolean;
   /** Days before expiration the reminder fires (e.g. 7 = 1 week before) */
   reminderDays: number;
   notes?: string;

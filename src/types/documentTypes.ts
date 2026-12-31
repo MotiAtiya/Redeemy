@@ -83,6 +83,11 @@ export interface Document {
   expirationDate: Date | Timestamp;
   /** Never expires. `expirationDate` then holds a far date, for app versions that don't know this field. */
   noExpiry?: boolean;
+  /**
+   * It has an expiry the user did not know yet when adding it. `noExpiry` is then set too, so that
+   * app versions that don't know this field show no expiry instead of a wrong one.
+   */
+  dateMissing?: boolean;
   /** @deprecated Use images instead */
   imageUrl?: string;
   /** @deprecated Use images instead */

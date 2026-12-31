@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { documentTypeInfo } from '@/constants/documentTypes';
 import { OCCASION_TYPE_ICONS } from '@/constants/occasionTypeIcons';
 import { getDocumentTypeLabel } from '@/lib/documentUtils';
+import { useRemindersOn } from '@/hooks/useReminderPermission';
+import { formatDate } from '@/lib/formatDate';
 import { formatCurrencyCompact } from '@/lib/formatCurrency';
 import { getOccasionYears } from '@/lib/hebrewDate';
 import type { HomeEntry } from '@/lib/homeTimeline';
@@ -13,7 +15,7 @@ import { openLink } from '@/lib/openLink';
 import { getRegularAmountAgorot, type ReminderType } from '@/lib/subscriptionUtils';
 import { formatTimeUntil } from '@/lib/timeLeft';
 import { getWarrantyDisplayName } from '@/lib/warrantyUtils';
-import { CURRENCY_SYMBOLS } from '@/stores/settingsStore';
+import { CURRENCY_SYMBOLS, useSettingsStore } from '@/stores/settingsStore';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -52,6 +54,8 @@ const KIND_ICONS: Record<'credit' | 'subscription' | 'warranty', IconName> = {
 export function useHomeEntry() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const remindersOn = useRemindersOn();
+  const dateFormat = useSettingsStore((s) => s.dateFormat);
 
   /** "היום", "מחר", "בעוד 5 ימים", "בעוד כמעט שנתיים". `alone` when it starts the text. */
   const when = (days: number, alone = false) => formatTimeUntil(days, t, { capitalize: alone });
@@ -122,7 +126,9 @@ export function useHomeEntry() {
         const type = getDocumentTypeLabel(d, t);
         return {
           title: d.ownerName ? `${type} · ${d.ownerName}` : type,
-          detail: entry.days < 0 ? t('home.detail.documentExpired') : ends('home.detail.document', entry.days),
+          detail: entry.days < 0 ? t('home.detail.documentExpired') : entry.remindOn && remindersOn
+              ? t('home.detail.documentRemind', { when: when(entry.days), date: formatDate(entry.remindOn, dateFormat) })
+              : ends('home.detail.document', entry.days),
           icon: documentTypeInfo(d.type).icon,
           actions: [
             open(`/document/${d.id}`),

@@ -24,6 +24,7 @@ import { CLUB_CATEGORY, PERK_TYPES, suggestedPerkMonth } from '@/lib/clubs';
 import { addMonths, hasDayPassed, startOfDay } from '@/lib/dateUtils';
 import { createSubscription, updateSubscription } from '@/lib/firestoreSubscriptions';
 import { agotToInput, formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
+import { isBillingDayUnknown } from '@/lib/subscriptionUtils';
 import { formatDate } from '@/lib/formatDate';
 import { isLinkValid, normalizeLink } from '@/lib/links';
 import { saveItem } from '@/lib/saveItem';
@@ -115,6 +116,8 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
   // A yearly subscription has no separate commitment: the year is the commitment
   const term: Term = isAnnual && chosenTerm === 'commitment' ? 'open' : chosenTerm;
   const nextCharge = chosenNextCharge ?? defaultNextCharge(billing, offer);
+  // Quick add doesn't ask for the billing day, and an edit must not make one up
+  const dayUnknown = !!existing && isBillingDayUnknown(existing) && !chosenNextCharge && billing === 'monthly' && offer !== 'trial';
   const discountEnd = chosenDiscountEnd ?? (isAnnual ? nextCharge : defaultPeriodEnd());
   const termEnd = chosenTermEnd ?? defaultPeriodEnd();
 
@@ -181,7 +184,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
           ...subscriptionDetails(
             {
               kind, serviceName, category, currency, notes, billing, amountAgorot, offer, discountAgorot,
-              nextCharge, discountEnd, term, termEnd, reviewMonths, perk, perkMonth,
+              nextCharge: dayUnknown ? null : nextCharge, discountEnd, term, termEnd, reviewMonths, perk, perkMonth,
             },
             existing,
             useSettingsStore.getState().subscriptionReminderDays,
@@ -198,12 +201,12 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
   const today = startOfDay(new Date());
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
 
-  function renderDate(label: string, value: Date, onChange: (date: Date) => void, earliest: Date) {
+  function renderDate(label: string, value: Date | null, onChange: (date: Date) => void, earliest: Date) {
     return (
       <>
         <FieldLabel>{label}</FieldLabel>
         {/* A date that already passed may stay as it is in an edit */}
-        <StepDatePicker value={value} onChange={onChange} label={label} minimumDate={value < earliest ? value : earliest} />
+        <StepDatePicker value={value} onChange={onChange} label={label} minimumDate={value && value < earliest ? value : earliest} />
       </>
     );
   }
@@ -223,7 +226,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
           </Text>
         )}
         <CurrencyPicker value={currency} onChange={setCurrency} />
-        {renderDate(t(isClub ? 'addClub.price.validUntil' : 'addSubscription.price.nextCharge'), nextCharge, setNextCharge, today)}
+        {renderDate(t(isClub ? 'addClub.price.validUntil' : 'addSubscription.price.nextCharge'), dayUnknown ? null : nextCharge, setNextCharge, today)}
       </FormStep>
     );
   }
@@ -345,7 +348,7 @@ function AddSubscriptionForm({ subscriptionId }: { subscriptionId?: string }) {
                   value: offer === 'regular' ? t('addSubscription.offer.regular') : now,
                   onEdit: () => form.openStep('offer'),
                 },
-                { label: t('addSubscription.price.nextCharge'), value: date(nextCharge), onEdit: () => form.openStep('price') },
+                { label: t('addSubscription.price.nextCharge'), value: dayUnknown ? t('common.unknown') : date(nextCharge), onEdit: () => form.openStep('price') },
                 {
                   label: t('addSubscription.summary.term'),
                   value: t(`addSubscription.summary.term_${period}_${term}`, { date: date(isAnnual ? yearEnd : termEnd) }),

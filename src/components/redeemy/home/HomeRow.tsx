@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { HomeEntry } from '@/lib/homeTimeline';
+import { isolate } from '@/lib/textStart';
 import { toneColors } from '@/lib/urgency';
 import type { HomeEntryView } from './useHomeEntry';
 
@@ -24,9 +25,6 @@ interface Props {
  * shows the actions; otherwise it opens the item. With a mouse on a wide window
  * the row always opens the item, and the other actions wait at its end.
  */
-/** Lets a name take its own direction: "Disney+" in a Hebrew line, not "+Disney". */
-const isolate = (text: string) => `\u2068${text}\u2069`;
-
 export const HomeRow = memo(function HomeRow({ entry, view, expanded, dimmed, onToggle, hoverActions = false }: Props) {
   const colors = useAppTheme();
   const { t } = useTranslation();

@@ -12,7 +12,7 @@ export function useItemSave(kind: ItemKind, isEditing: boolean, fallback: Href) 
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
 
-  async function save(work: () => Promise<void>) {
+  async function save(work: () => Promise<unknown>) {
     if (useUIStore.getState().offlineMode) {
       Alert.alert(t('offline.title'), t('offline.cannotSave'));
       return;

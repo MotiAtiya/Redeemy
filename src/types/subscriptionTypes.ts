@@ -25,7 +25,7 @@ export interface Subscription {
   currency?: CurrencyCode;         // ISO currency code, defaults to global setting
   isFree: boolean;                 // true → amountAgorot = 0, excluded from monthly total
   // Monthly-specific
-  billingDayOfMonth?: number;      // 1–28, only for MONTHLY
+  billingDayOfMonth?: number;      // 1–31, only for MONTHLY. Empty = the user did not say (quick add)
   hasFixedPeriod?: boolean;        // MONTHLY: whether there's a commitment period
   // Monthly commitment
   commitmentMonths?: number;       // how many months committed (MONTHLY fixed only)

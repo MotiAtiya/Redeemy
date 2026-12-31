@@ -7,15 +7,23 @@ import { DocumentRenewalPrompt } from '@/components/redeemy/DocumentRenewalPromp
 import { FileList } from '@/components/redeemy/FileList';
 import { HeroCard } from '@/components/redeemy/HeroCard';
 import { LinkRow } from '@/components/redeemy/LinkRow';
+import { MissingDateCard, SuggestionCard } from '@/components/redeemy/SuggestionCard';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
+import { useTheDocument } from '@/components/redeemy/useDateQuestion';
 import { documentTypeInfo } from '@/constants/documentTypes';
+import { calendarDaysUntil } from '@/lib/dateUtils';
 import { documentNeedsRenewal, getDocumentDate, getDocumentExpirationDate, getDocumentTypeLabel } from '@/lib/documentUtils';
 import { exitScreen } from '@/lib/exitScreen';
 import { expiryBadge } from '@/lib/expiryBadge';
 import { deleteDocument } from '@/lib/firestoreDocuments';
 import { formatDate } from '@/lib/formatDate';
+import { useRemindersOn } from '@/hooks/useReminderPermission';
+import { hasAttachment, photoKey } from '@/lib/homeNudge';
 import { openFile } from '@/lib/openFile';
+import { canPickPdf } from '@/lib/pickPdf';
+import { upcomingReminders } from '@/lib/reminders/upcoming';
+import { formatTimeUntil } from '@/lib/timeLeft';
 import { useDocumentsStore } from '@/stores/documentsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
@@ -31,7 +39,10 @@ function DocumentDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
-  const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const settings = useSettingsStore();
+  const { dateFormat, dismissedSuggestions, dismissSuggestion: dismiss } = settings;
+  const theDocument = useTheDocument();
+  const remindersOn = useRemindersOn();
   const document = useDocumentsStore((s) => s.documents.find((d) => d.id === id));
 
   if (!document) return <MissingItem feature="documents" message={t('document.notFound')} />;
@@ -40,6 +51,9 @@ function DocumentDetailScreen() {
   const documentDate = getDocumentDate(document);
   const { date: dateKind, renewalUrl } = documentTypeInfo(document.type);
   const files = document.files ?? [];
+  // Says when it will really come, so nothing while reminders are off
+  const [nextReminder] = upcomingReminders({ documents: [document] }, settings);
+  const suggestsPhoto = !hasAttachment(document) && !dismissedSuggestions.includes(photoKey(document.id));
 
   return (
     <DetailScreen
@@ -49,7 +63,7 @@ function DocumentDetailScreen() {
       images={document.images}
       photoCaption={{
         title: `${typeLabel} · ${document.ownerName}`,
-        detail: expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry'),
+        detail: expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t(document.dateMissing ? 'badge.dateMissing' : 'badge.noExpiry'),
         code: document.notes?.trim() || undefined,
         fileName: [typeLabel, document.ownerName].filter(Boolean).join(' - '),
       }}
@@ -60,7 +74,18 @@ function DocumentDetailScreen() {
         deleteFromServer: () => deleteDocument(document.id),
       }}
     >
-      <HeroCard main={typeLabel} detail={document.ownerName} badge={expiryBadge(expirationDate, t)} />
+      {suggestsPhoto && (
+        <SuggestionCard
+          icon="camera-outline"
+          title={t('document.photo.title', { name: theDocument(document) })}
+          body={t('document.photo.body')}
+          action={t(canPickPdf ? 'document.photo.addFile' : 'document.photo.add')}
+          onPress={() => router.push(`/add-document?documentId=${document.id}&step=photo`)}
+          onDismiss={() => dismiss(photoKey(document.id))}
+        />
+      )}
+      <HeroCard main={typeLabel} detail={document.ownerName} badge={expiryBadge(expirationDate, t, document.dateMissing)} />
+      {document.dateMissing && <MissingDateCard target={{ kind: 'document', item: document }} />}
       {documentNeedsRenewal(document) && (
         <DocumentRenewalPrompt document={document} onResolved={() => exitScreen('/(tabs)/vault?show=documents')} />
       )}
@@ -80,6 +105,16 @@ function DocumentDetailScreen() {
             icon="calendar-outline"
             label={t(dateKind === 'start' ? 'addDocument.summary.contractEnd' : 'document.detail.expiration')}
             value={formatDate(expirationDate, dateFormat)}
+          />
+        )}
+        {nextReminder && remindersOn && (
+          <DetailRow
+            icon="alarm-outline"
+            label={t('document.detail.nextReminder')}
+            value={t('document.detail.nextReminderValue', {
+              date: formatDate(nextReminder.date, dateFormat),
+              time: formatTimeUntil(calendarDaysUntil(nextReminder.date), t),
+            })}
           />
         )}
         {!!document.notes && <NotesRow label={t('document.detail.notes')} notes={document.notes} />}

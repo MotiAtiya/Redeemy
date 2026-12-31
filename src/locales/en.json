@@ -402,7 +402,8 @@
   "badge": {
     "expired": "Expired",
     "noExpiry": "No expiry",
-    "today": "Last day"
+    "today": "Last day",
+    "dateMissing": "Date missing"
   },
   "timeLeft": {
     "today": "today",
@@ -587,7 +588,9 @@
     "photosDropHint": "Optional. Up to 3 photos; you can also drag them here or paste",
     "dropNotAdded": "Nothing was added",
     "dropKinds": "Photos can be added here, up to 3.",
-    "dropKindsFiles": "Photos and PDF files can be added here, up to 3 of each."
+    "dropKindsFiles": "Photos and PDF files can be added here, up to 3 of each.",
+    "unknown": "Not known",
+    "dontSuggest": "Don't suggest again"
   },
   "photoName": {
     "credit": "{{store}} credit {{amount}}",
@@ -729,19 +732,23 @@
       "inviteExpiresMinutes_one": "Valid for 1 more minute",
       "inviteExpiresMinutes_other": "Valid for {{count}} more minutes",
       "inviteSend": "Send invite",
-      "inviteMessage": "You're invited to join our family on Redeemy.\n\n1. Open the site and sign up:\n{{url}}\n2. Go to \"More\" and choose \"Join Family\"\n3. Enter the code:\n{{code}}\n\nThe code works for a limited time, up to 12 hours."
+      "inviteMessage": "You're invited to join our family on Redeemy.\n\n1. Open the site and sign up:\n{{url}}\n2. On the first screen choose \"I have a family code\". Already use the app? In Settings choose \"Join Family\"\n3. Paste this message there, or enter the code:\n{{code}}\n\nThe code works for a limited time, up to 12 hours."
     },
     "join": {
       "title": "Join Family",
-      "subtitle": "Enter the 10-character invite code shared by your family admin.",
+      "subtitle": "The code is in the message you got. You can paste the whole message.",
       "codeLabel": "Invite code",
       "button": "Join",
       "errors": {
         "invalidCode": "Invalid invite code. Please check and try again.",
         "expiredCode": "This invite code has expired. Ask your admin to generate a new one.",
         "familyFull": "This family is full (maximum 6 members).",
-        "networkError": "Couldn't join. Check your connection and try again."
-      }
+        "networkError": "Couldn't join. Check your connection and try again.",
+        "noCodeInText": "We couldn't find a code in this text. It looks like this: ABCDE-FGH23",
+        "pasteFailed": "Couldn't paste. Press and hold the field and paste there."
+      },
+      "paste": "Paste",
+      "noCode": "I don't have a code, start without"
     },
     "errors": {
       "createFailed": "Couldn't create family. Try again.",
@@ -752,8 +759,14 @@
       "transferAdminFailed": "Couldn't transfer admin. Try again.",
       "loadFailed": "Couldn't load your family. Check your connection and try again."
     },
-    "notFound": "You are not in a family right now. You can create or join one from the More screen.",
-    "visibilityNote": "Everything you have saved and will save in the app, including documents and photos, will be visible to the whole family."
+    "notFound": "You are not in a family right now. You can create or join one in Settings.",
+    "visibilityNote": "Everything you have saved and will save in the app, including documents and photos, will be visible to the whole family.",
+    "joined": {
+      "title": "You joined {{name}}",
+      "titleLoading": "You joined the family",
+      "subtitle": "From now on everyone sees the same items here, and each gets reminders on their own device.",
+      "you": "You"
+    }
   },
   "subscriptions": {
     "title": "Subscriptions",
@@ -887,45 +900,21 @@
       "confirmDeclineMessage": "The subscription will be marked as ended and moved to history. You can restore it from there.",
       "declineConfirm": "Move to history",
       "pickDateTitle": "Until when is it valid?"
+    },
+    "billingDay": {
+      "question": "Which day of the month are you charged?",
+      "other": "Another day",
+      "skip": "I don't mind",
+      "saved": "Billing day saved",
+      "error": "Couldn't save the billing day. Try again."
     }
   },
   "onboarding": {
-    "skip": "Skip",
-    "continue": "Continue",
-    "viewTour": "View Tour Again",
-    "welcome": {
-      "title": "Welcome to Redeemy",
-      "subtitle": "Credits, subscriptions, warranties, events and documents. Everything you need to remember, in one place"
-    },
-    "notifications": {
-      "title": "Reminders that arrive on time",
-      "subtitle": "We'll remind you before a credit expires, before a subscription renews, and more",
-      "allow": "Allow Notifications",
-      "later": "Later"
-    },
+    "start": "Start with what you have",
     "haveFamilyCode": "I have a family code",
-    "overview": {
-      "title": "What you keep here",
-      "credits": {
-        "title": "Credits",
-        "body": "Vouchers and gift cards — a reminder before they expire."
-      },
-      "subscriptions": {
-        "title": "Subscriptions",
-        "body": "What you pay each month, and a reminder before a renewal or a deal ends."
-      },
-      "vault": {
-        "title": "Vault",
-        "body": "Documents and warranties, with the receipts — and a reminder to renew."
-      },
-      "occasions": {
-        "title": "Occasions",
-        "body": "Birthdays and anniversaries, on the Hebrew date too."
-      },
-      "family": {
-        "title": "Family",
-        "body": "Everyone sees the same items, and everyone gets reminders."
-      }
+    "welcome": {
+      "title": "All that has a date,\nin one place",
+      "subtitle": "Documents and warranties, subscriptions and credits, birthdays and anniversaries. Add it once, and we'll remind you in time."
     }
   },
   "addSubscription": {
@@ -1333,6 +1322,13 @@
       "health": "Vaccinations, medical summaries, prescriptions",
       "career": "Diploma, degree, professional licence, employment contract, discharge",
       "other": "Any other document, named by you"
+    },
+    "the": {
+      "id_card": "the ID card",
+      "passport": "the passport",
+      "driving_license": "the driving licence",
+      "vehicle_license": "the vehicle registration",
+      "car_insurance": "the car insurance"
     }
   },
   "addDocument": {
@@ -1442,7 +1438,9 @@
       "notes": "Notes",
       "noExpiry": "No expiry",
       "renewal": "Renew on gov.il",
-      "link": "Online"
+      "link": "Online",
+      "nextReminder": "Next reminder",
+      "nextReminderValue": "{{date}}, {{time}}"
     },
     "delete": {
       "title": "Delete Document",
@@ -1464,6 +1462,12 @@
       "confirmDiscardTitle": "Delete document?",
       "confirmDiscardMessage": "The document and its photos will be permanently deleted.",
       "discardConfirm": "Delete"
+    },
+    "photo": {
+      "title": "No photo of {{name}} yet",
+      "body": "Add one, and you'll have the details with you even when it's at home.",
+      "add": "Add a photo",
+      "addFile": "Add a photo or PDF"
     }
   },
   "detail": {
@@ -1493,10 +1497,12 @@
     "value": "{{date}}\n{{timeLeft}}"
   },
   "reminderBanner": {
-    "text": "Reminders are off on this device",
+    "text": "Notifications are off, so we can't remind you",
     "turnOn": "Turn on",
-    "howTo": "How to turn on",
-    "turnedOn": "Reminders are on"
+    "howTo": "How?",
+    "turnedOn": "Reminders are on",
+    "notYet": "Notifications aren't on yet",
+    "install": "To get notifications on an iPhone, add the site to the Home Screen: the share button, then \"Add to Home Screen\". Open it from there and turn them on."
   },
   "photoViewer": {
     "roleDescription": "zoomable photo",
@@ -1621,7 +1627,8 @@
       "document": "Expires {{when}}",
       "documentExpired": "Expired — time to renew",
       "perk_birthday": "Birthday perk · until the end of the month",
-      "perk_anniversary": "Anniversary perk · until the end of the month"
+      "perk_anniversary": "Anniversary perk · until the end of the month",
+      "documentRemind": "Expires {{when}}, we'll remind you on {{date}}"
     },
     "action": {
       "open": "Open",
@@ -1647,7 +1654,9 @@
       "warranty": "Warranty",
       "warrantyHint": "Something you bought, with the receipt",
       "occasion": "Occasion",
-      "occasionHint": "Birthday, anniversary, yahrzeit"
+      "occasionHint": "Birthday, anniversary, yahrzeit",
+      "bulk": "Several things at once",
+      "bulkHint": "Tick them on a list and fill in a few details"
     },
     "quiet": {
       "title": "A quiet week",
@@ -1665,13 +1674,21 @@
     "nothingSoon": "No dates in the coming months. We'll remind you when something comes up.",
     "empty": {
       "title": "Everything coming up shows here",
-      "subtitle": "Credits about to expire, subscriptions renewing, documents to renew and birthdays — all in one place.",
-      "action": "Add the first one"
+      "subtitle": "Documents to renew, credits about to expire, subscriptions and birthdays.",
+      "action": "Add several things at once"
     },
     "calendar": {
       "prev": "Previous month",
       "next": "Next month"
-    }
+    },
+    "nudge": {
+      "dateBody": "Without a date we can't remind you in time.",
+      "addDate": "Add the date",
+      "addPhoto": "Add a photo",
+      "notNow": "Not now"
+    },
+    "footerOff": "That's everything for the coming months.",
+    "nothingSoonOff": "No dates in the coming months."
   },
   "privacy": {
     "title": "How your data is protected",
@@ -1763,43 +1780,141 @@
     "share": "Share",
     "openReceipt": "Digital receipt"
   },
-  "quickStart": {
-    "title": "What do you already have?",
-    "subtitle": "Tick them and we'll add them for you. The rest can be filled in later on each item.",
-    "documents": "Documents that expire",
-    "subscriptions": "Subscriptions",
-    "expires": "Valid until",
-    "expiresOf": "{{name}} expiry",
-    "perMonth": "How much a month?",
-    "priceOf": "{{name}} price per month",
-    "later": "The billing day, photos and other details can be added later.",
-    "add_one": "Add one item",
-    "add_other": "Add {{count}} items",
-    "nothing": "I don't have any yet — open the app",
-    "saved_one": "One item added",
-    "saved_other": "{{count}} items added",
-    "failed_one": "One item wasn't saved. Try again.",
-    "failed_other": "{{count}} items weren't saved. Try again.",
-    "provider": "Which provider?",
-    "providerOf": "Which provider for {{name}}?",
+  "quickAdd": {
+    "birthday": "Birthday",
+    "credit": "Credit or voucher",
+    "myCar": "My car",
+    "sections": {
+      "documents": "Documents",
+      "bills": "Bills and insurance",
+      "dates": "Don't miss",
+      "subscriptions": "Subscriptions"
+    },
     "groups": {
       "cell": {
         "label": "Mobile",
-        "name": "{{provider}}"
+        "name": "{{provider}}",
+        "the": "your mobile plan"
       },
       "internet": {
         "label": "Internet",
-        "name": "{{provider}} Internet"
-      },
-      "tv": {
-        "label": "TV",
-        "name": "{{provider}}"
+        "name": "{{provider}} Internet",
+        "the": "your internet plan"
       },
       "health": {
-        "label": "Health fund supplementary insurance",
-        "name": "{{provider}} supplementary insurance"
+        "label": "Health fund plus",
+        "name": "{{provider}} supplementary insurance",
+        "the": "your supplementary insurance"
       }
-    }
+    },
+    "pick": {
+      "title_new": "What do you already have?",
+      "subtitle_new": "Tick what applies, and then we'll ask just a few details.",
+      "title_again": "What to add?",
+      "subtitle_again": "Next to each item is what you already saved. You can add for the rest of the family too.",
+      "has": "Saved: {{names}}",
+      "hasIt": "{{name}}, saved",
+      "continue_one": "Continue with one item",
+      "continue_other": "Continue with {{count}} items",
+      "nothing": "I don't have any yet, open the app",
+      "pickOne": "Tick at least one item",
+      "later": "Warranties and everything else are added later, with the plus button."
+    },
+    "fill": {
+      "title": "Just a few details",
+      "subtitle": "No document numbers and no photos. Don't remember a date? It can be added later.",
+      "progress": "{{done}} of {{total}}",
+      "next": "Next: {{name}}",
+      "save_one": "Save one item",
+      "save_other": "Save {{count}} items",
+      "stop": "That's enough for now, save",
+      "whose": "Whose is it?",
+      "someoneElse": "Someone else",
+      "otherPlaceholder": "e.g. Grandma Rachel",
+      "car": "Which car?",
+      "carPlaceholder": "e.g. Mazda 3",
+      "validUntil": "Valid until",
+      "provider": "Which provider?",
+      "perMonth": "How much a month?",
+      "birthdayPlaceholder": "e.g. Dad, Noa",
+      "calendar": "How is it celebrated?",
+      "gregorian": "Regular date",
+      "hebrew": "Hebrew date",
+      "birthDate": "Date of birth",
+      "store": "Which store?",
+      "storePlaceholder": "e.g. Zara, IKEA",
+      "left": "How much is left?",
+      "until": "valid until {{date}}",
+      "monthly": "{{price}} a month"
+    },
+    "done": {
+      "title_one": "One item saved",
+      "title_other": "{{count}} items saved",
+      "sub": {
+        "ask": "Now turn on notifications, so we can remind you in time.",
+        "install": "One more step, and we'll be able to remind you in time.",
+        "on": "We'll remind you before every date.",
+        "blocked": "Everything is saved, but we can't remind you on this device.",
+        "missing": "Without a date we can't remind you. You can add it later too.",
+        "none": "Everything is saved. There is no date to remind you of right now.",
+        "partly": "Some items were not saved yet, because a detail is missing."
+      },
+      "review": "In {{month}} we'll ask if it's still worth it",
+      "yearly": "We'll remind you every year, on {{date}}",
+      "yearlyEvening": "We'll remind you every year, on the evening {{date}} begins",
+      "onDate": "On {{date}}",
+      "remindOn": "We'll remind you on {{date}}",
+      "expired": "Expired, time to renew",
+      "credit": "Credit, {{name}}",
+      "dateMissing": "Date missing, no reminder yet",
+      "addDate": "Add the date",
+      "complete": "Complete",
+      "notSaved": {
+        "provider": "Not saved, no provider was chosen",
+        "price": "Not saved, the amount is missing",
+        "name": "Not saved, the name is missing",
+        "date": "Not saved, the date is missing",
+        "failed": "Not saved, try again"
+      },
+      "later": "Photos, notes and other details are added later: open the item and choose edit.",
+      "finish": "Done",
+      "enter": "Open the app"
+    },
+    "ask": {
+      "turnOn": "Turn on notifications",
+      "later": "Later",
+      "continue": "Continue"
+    },
+    "ticket": {
+      "first": "The first reminder",
+      "next": "The next reminder",
+      "of": " ({{name}})",
+      "car": " ({{name}})",
+      "document": {
+        "id_card": "Renew the ID card{{owner}}",
+        "passport": "Renew the passport{{owner}}",
+        "driving_license": "Renew the driving licence{{owner}}",
+        "vehicle_license": "Renew the vehicle registration{{owner}}",
+        "car_insurance": "Renew the car insurance{{owner}}",
+        "other": "Renew: {{type}}{{owner}}"
+      },
+      "credit": "Use the credit at {{name}}",
+      "warranty": "The warranty on {{name}} ends",
+      "review": "Check if {{name}} is still worth it",
+      "subscription": "Check the {{name}} subscription",
+      "clubs": "This month's club benefits",
+      "passport": "{{time}}. Some countries require a passport valid for six more months.",
+      "validUntil": "{{time}}. Valid until {{date}}",
+      "evening": "{{time}}, on the evening {{date}} begins"
+    },
+    "dateSheet": {
+      "question": "Until when is {{name}} valid?",
+      "credit": "the credit at {{name}}",
+      "saved": "Date saved",
+      "error": "Couldn't save the date. Try again."
+    },
+    "failed_one": "One item wasn't saved. Try again.",
+    "failed_other": "{{count}} items weren't saved. Try again."
   },
   "occasionLists": {
     "title": "Shared lists",

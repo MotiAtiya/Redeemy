@@ -16,10 +16,12 @@ interface Props {
   label: string;
   /** Common periods for this kind of item, in months from today. None: no quick choices. */
   quickMonths: QuickMonths[];
+  /** It may turn out to have expired already (a document that is still kept). */
+  allowPast?: boolean;
 }
 
 /** Until when something is valid: a date, a common period from today, or no end at all. */
-export function ExpiryField({ value, onChange, label, quickMonths }: Props) {
+export function ExpiryField({ value, onChange, label, quickMonths, allowPast = false }: Props) {
   const { t } = useTranslation();
   const setNoExpiry = (noExpiry: boolean) => onChange({ ...value, noExpiry });
   return (
@@ -30,7 +32,7 @@ export function ExpiryField({ value, onChange, label, quickMonths }: Props) {
             value={value.date}
             onChange={(date) => onChange({ date, noExpiry: false })}
             label={label}
-            minimumDate={new Date()}
+            minimumDate={allowPast ? undefined : new Date()}
           />
           {quickMonths.length > 0 && (
             <>

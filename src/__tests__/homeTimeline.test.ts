@@ -74,7 +74,7 @@ describe('buildHomeEntries', () => {
   });
 
   it('leaves out what is more than four months away', () => {
-    expect(keys({ documents: [doc({ expirationDate: on(11, 1) })] })).toEqual([]);
+    expect(keys({ documents: [doc({ type: 'id_card', expirationDate: on(11, 1) })] })).toEqual([]);
   });
 
   it('shows a club benefit during its month only, until the month ends', () => {
@@ -82,6 +82,35 @@ describe('buildHomeEntries', () => {
       sub({ id: `club${perkMonth}`, category: 'loyalty', isFree: true, noReviewReminder: true, perkType: 'birthday', perkMonth });
     expect(keys({ subscriptions: [club(6), club(7)] })).toEqual(['subscription:club6:perk@15']);
     expect(keys({ subscriptions: [{ ...club(6), status: SubscriptionStatus.CANCELLED }] })).toEqual([]);
+  });
+});
+
+describe('a document to renew long before it ends', () => {
+  const NOW = new Date(2026, 5, 10, 9);
+  const passport = (id: string, expirationDate: Date) =>
+    ({ id, userId: 'u', type: 'passport', ownerName: id, expirationDate, createdAt: NOW, updatedAt: NOW }) as never;
+  const lists = (documents: never[], occasions: never[] = []) => ({ credits: [], subscriptions: [], warranties: [], documents, occasions });
+
+  it('shows when its reminder is near, and stays after it came', () => {
+    const near = passport('near', new Date(2027, 0, 20, 12));
+    const due = passport('due', new Date(2026, 10, 20, 12));
+    const far = passport('far', new Date(2030, 0, 1, 12));
+    const reminders = new Map([['near', new Date(2026, 6, 24, 9)], ['due', new Date(2026, 9, 21, 9)], ['far', new Date(2029, 6, 5, 9)]]);
+    const entries = buildHomeEntries(lists([near, due, far]), NOW, reminders);
+    expect(entries.map((e) => [e.key, 'remindOn' in e, 'isDue' in e]))
+      .toEqual([['document:due', false, true], ['document:near', true, false]]);
+  });
+
+  it('is not pushed out by six nearer dates that matter later', () => {
+    const birthdays = Array.from({ length: 6 }, (_, i) => ({
+      id: `b${i}`, userId: 'u', type: 'birthday', name: 'x', eventDate: new Date(2000, 8, i + 1, 12), afterSunset: false, useHebrewDate: false,
+      createdAt: NOW, updatedAt: NOW,
+    })) as never[];
+    const near = passport('near', new Date(2027, 0, 20, 12));
+    const entries = buildHomeEntries(lists([near], birthdays), NOW, new Map([['near', new Date(2026, 6, 24, 9)]]));
+    const [later] = groupHomeEntries(entries);
+    expect(later.entries).toHaveLength(6);
+    expect(later.entries[5].key).toBe('document:near');
   });
 });
 

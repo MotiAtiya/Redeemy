@@ -1,7 +1,7 @@
 import { Share } from 'react-native';
 
 // expo-clipboard uses a native module not available in Expo Go — guard it.
-let clipboardModule: { setStringAsync: (text: string) => Promise<void> } | null = null;
+let clipboardModule: { setStringAsync: (text: string) => Promise<void>; getStringAsync: () => Promise<string> } | null = null;
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   clipboardModule = require('expo-clipboard');
@@ -16,6 +16,15 @@ export async function copyText(text: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** The copied text, or null when it is empty or may not be read (the browser asks the user). */
+export async function pasteText(): Promise<string | null> {
+  try {
+    return (await clipboardModule!.getStringAsync()) || null;
+  } catch {
+    return null;
   }
 }
 

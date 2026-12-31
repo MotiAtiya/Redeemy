@@ -17,12 +17,17 @@ AppState.addEventListener('change', (state) => {
 /**
  * Shows its children only after Face ID / a fingerprint, when the vault lock is on.
  * Wraps the vault tab and the document and warranty screens, which can also be
- * opened from the home screen or a reminder.
+ * opened from the home screen or a reminder. `once`: an edit form, which is asked
+ * for on the way in only. Taking a photo sends the app to the background, and
+ * closing the form then would lose what was typed.
  */
-export function VaultGate({ children }: { children: ReactNode }) {
+export function VaultGate({ children, once = false }: { children: ReactNode; once?: boolean }) {
   const locked = useSettingsStore((s) => s.vaultLock);
   const open = useVaultOpen((s) => s.open);
-  if (!locked || open) return <>{children}</>;
+  const allowed = !locked || open;
+  const [entered, setEntered] = useState(false);
+  useEffect(() => { if (allowed) setEntered(true); }, [allowed]);
+  if (allowed || (once && entered)) return <>{children}</>;
   return <VaultLocked />;
 }
 

@@ -1,4 +1,5 @@
 import { CreditStatus, type Credit } from '@/types/creditTypes';
+import { documentTypeInfo } from '@/constants/documentTypes';
 import type { Document } from '@/types/documentTypes';
 import type { Occasion } from '@/types/occasionTypes';
 import { SubscriptionStatus, type Subscription } from '@/types/subscriptionTypes';
@@ -20,7 +21,11 @@ export type HomeEntry =
   /** 'perk': a club's benefit month is on, until its last day. */
   | (Base & { kind: 'subscription'; item: Subscription; reason: ReminderType | 'perk' })
   | (Base & { kind: 'warranty'; item: Warranty })
-  | (Base & { kind: 'document'; item: Document })
+  /**
+   * Ends further away than home looks, but matters sooner (a passport, half a year ahead):
+   * `remindOn`, its reminder is near; `isDue`, that reminder has come.
+   */
+  | (Base & { kind: 'document'; item: Document; remindOn?: Date; isDue?: boolean })
   | (Base & { kind: 'occasion'; item: Occasion });
 
 export type HomeKind = HomeEntry['kind'];
@@ -59,6 +64,8 @@ export const LATER_LIMIT = 6;
 /** An expired document still asks to be renewed for this long, then the vault keeps it. */
 export const OVERDUE_DAYS = 30;
 
+const NO_REMINDERS: ReadonlyMap<string, Date> = new Map();
+
 function day(date: Date, now: Date): Pick<Base, 'date' | 'days'> {
   return { date: startOfDay(date), days: calendarDaysUntil(date, now) };
 }
@@ -89,8 +96,16 @@ function subscriptionEntry(sub: Subscription, now: Date): HomeEntry | null {
   };
 }
 
-/** Every dated entry up to LATER_DAYS away, nearest first. */
-export function buildHomeEntries(lists: HomeLists, now: Date = new Date()): HomeEntry[] {
+/**
+ * Every dated entry up to LATER_DAYS away, nearest first. `documentReminders`:
+ * the next reminder of each document by its id, so that one whose reminder is
+ * near shows even when its expiry is not.
+ */
+export function buildHomeEntries(
+  lists: HomeLists,
+  now: Date = new Date(),
+  documentReminders: ReadonlyMap<string, Date> = NO_REMINDERS,
+): HomeEntry[] {
   const entries: HomeEntry[] = [];
 
   for (const credit of lists.credits) {
@@ -125,7 +140,11 @@ export function buildHomeEntries(lists: HomeLists, now: Date = new Date()): Home
     if (!expiry) continue;
     const d = day(expiry, now);
     if (d.days < -OVERDUE_DAYS) continue;
-    entries.push({ kind: 'document', key: `document:${doc.id}`, item: doc, ...d, tone: expiryTone(Math.max(d.days, 0)) });
+    // Some are to be renewed long before they end (a passport): from their first reminder on they stay here
+    const isDue = d.days > LATER_DAYS && d.days <= (documentTypeInfo(doc.type).earlyReminderDays ?? 0);
+    const reminder = d.days > LATER_DAYS && !isDue ? documentReminders.get(doc.id) : undefined;
+    const remindOn = reminder && calendarDaysUntil(reminder, now) <= LATER_DAYS ? reminder : undefined;
+    entries.push({ kind: 'document', key: `document:${doc.id}`, item: doc, ...d, tone: expiryTone(Math.max(d.days, 0)), ...(remindOn && { remindOn }), ...(isDue && { isDue }) });
   }
 
   for (const occasion of lists.occasions) {
@@ -141,18 +160,27 @@ export function buildHomeEntries(lists: HomeLists, now: Date = new Date()): Home
   }
 
   return entries
-    .filter((e) => e.days <= LATER_DAYS)
+    .filter((e) => e.days <= LATER_DAYS || (e.kind === 'document' && (!!e.remindOn || !!e.isDue)))
     .sort((a, b) => a.days - b.days || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
 }
 
 /** On the same day, money first. */
 const KIND_ORDER: Record<HomeKind, number> = { credit: 0, subscription: 1, document: 2, warranty: 3, occasion: 4 };
 
+function comesUp(e: HomeEntry): number {
+  if (e.kind !== 'document') return e.date.getTime();
+  return e.isDue ? 0 : startOfDay(e.remindOn ?? e.date).getTime();
+}
+
 /** This week (and anything overdue), the coming month, and a few beyond. Empty sections are left out. */
 export function groupHomeEntries(entries: HomeEntry[]): HomeSection[] {
   const week = entries.filter((e) => e.days < WEEK_DAYS);
   const month = entries.filter((e) => e.days >= WEEK_DAYS && e.days <= MONTH_DAYS);
-  const later = entries.filter((e) => e.days > MONTH_DAYS).slice(0, LATER_LIMIT);
+  // The nearest by when they come up (a passport by its reminder), shown by their dates
+  const later = entries.filter((e) => e.days > MONTH_DAYS)
+    .sort((a, b) => comesUp(a) - comesUp(b))
+    .slice(0, LATER_LIMIT)
+    .sort((a, b) => a.days - b.days);
   return ([
     { key: 'week', entries: week },
     { key: 'month', entries: month },

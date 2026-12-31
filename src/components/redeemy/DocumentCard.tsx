@@ -19,7 +19,7 @@ export function DocumentCard({ document, onPress }: Props) {
       photoUrl={document.images?.[0]?.thumbnailUrl ?? document.thumbnailUrl ?? document.files?.find((f) => f.thumbnailUrl)?.thumbnailUrl}
       title={getDocumentTypeLabel(document, t)}
       subtitle={getDocumentSubtitle(document)}
-      badge={expiryBadge(getDocumentExpirationDate(document), t)}
+      badge={expiryBadge(getDocumentExpirationDate(document), t, document.dateMissing)}
       onPress={onPress}
     />
   );

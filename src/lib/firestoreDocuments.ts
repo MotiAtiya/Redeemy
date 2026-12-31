@@ -43,6 +43,8 @@ export function subscribeToDocuments(userId: string, familyId?: string | null): 
           files: Array.isArray(data.files) ? data.files : undefined,
           documentDate: normalizeTimestamp(data.documentDate),
           expirationDate: normalizeTimestamp(data.expirationDate) ?? new Date(),
+          // An older app version gives the date without clearing the mark it doesn't know
+          dateMissing: (data.dateMissing && data.noExpiry) || undefined,
           createdAt: normalizeTimestamp(data.createdAt) ?? new Date(),
           updatedAt: normalizeTimestamp(data.updatedAt) ?? new Date(),
         } as Document;

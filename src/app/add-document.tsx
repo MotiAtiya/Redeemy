@@ -14,6 +14,7 @@ import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
 import { StepDatePicker } from '@/components/redeemy/StepDatePicker';
 import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { SummaryStep } from '@/components/redeemy/SummaryStep';
+import { VaultGate } from '@/components/redeemy/vault/VaultGate';
 import {
   DOCUMENT_CATEGORIES,
   documentTypeInfo,
@@ -43,14 +44,16 @@ const FALLBACK = '/(tabs)/vault?show=documents';
 
 export default function AddDocumentScreen() {
   const { t } = useTranslation();
-  const { documentId } = useLocalSearchParams<{ documentId?: string }>();
+  const { documentId, step } = useLocalSearchParams<{ documentId?: string; step?: string }>();
   const ready = useDocumentsStore((s) => !documentId || s.documents.some((item) => item.id === documentId));
   // The form is filled once, when it opens, so an edit must wait for its item
   if (!ready) return <MissingItem feature="documents" message={t('document.notFound')} />;
-  return <AddDocumentForm documentId={documentId} />;
+  const form = <AddDocumentForm documentId={documentId} startAt={step === 'photo' ? 'photo' : undefined} />;
+  // An existing document is behind the vault's lock here too: home suggests adding a photo to one
+  return documentId ? <VaultGate once>{form}</VaultGate> : form;
 }
 
-function AddDocumentForm({ documentId }: { documentId?: string }) {
+function AddDocumentForm({ documentId, startAt }: { documentId?: string; startAt?: StepId }) {
   const { t } = useTranslation();
   const colors = useAppTheme();
   const expiryText = useExpiryText();
@@ -67,7 +70,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
   const [insurer, setInsurer] = useState(existing?.insurer ?? '');
   const [documentDate, setDocumentDate] = useState<Date | null>(() => (existing && getDocumentDate(existing)) ?? null);
   const [expiry, setExpiry] = useState(() =>
-    initialExpiry(existing && { date: storedDate, noExpiry: !!existing.noExpiry }, { keepPast: true }),
+    initialExpiry(existing && { date: storedDate, noExpiry: !!existing.noExpiry && !existing.dateMissing }, { keepPast: true }),
   );
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [link, setLink] = useState(existing?.link ?? '');
@@ -104,6 +107,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
     values: [type, customTypeName, ownerName, typeDetail, insurer, documentDate, expiry, notes, link, photos.items, files.items],
     saving,
     fallback: FALLBACK,
+    startAt,
   });
 
   // Changing the type from the summary goes through the category, then on to what it needs
@@ -118,7 +122,9 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
 
   const hasTypeName = !isOther || customTypeName.trim().length > 0;
   const hasOwner = ownerName.trim().length > 0;
-  const hasExpiry = !asksExpiry || isExpiryAnswered(expiry, storedDate);
+  // Added without its date: it may stay so in an edit of something else
+  const stillMissing = asksExpiry && !!existing?.dateMissing && !expiry.date && !expiry.noExpiry;
+  const hasExpiry = !asksExpiry || stillMissing || isExpiryAnswered(expiry, storedDate);
   const answered: Record<StepId, boolean> = {
     category: true,
     type: true,
@@ -145,6 +151,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
           documentDate: (dateKind && documentDate) || undefined,
           expirationDate: noExpiry ? NO_EXPIRY_DATE : expiry.date!,
           noExpiry: noExpiry || undefined,
+          dateMissing: stillMissing || undefined,
           notes: notes.trim() || undefined,
           link: normalizeLink(link) ?? undefined,
         },
@@ -314,7 +321,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
               asksExpiry
                 ? {
                     label: t(`addDocument.summary.${expiryKind === 'contract' ? 'contractEnd' : 'expiration'}`),
-                    value: expiryText(expiry, storedDate),
+                    value: stillMissing ? t('badge.dateMissing') : expiryText(expiry, storedDate),
                     onEdit: () => form.openStep('expiration'),
                   }
                 : null,

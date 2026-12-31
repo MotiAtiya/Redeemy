@@ -15,12 +15,12 @@ import { StepFormScreen } from '@/components/redeemy/StepFormScreen';
 import { StoreAutocomplete } from '@/components/redeemy/StoreAutocomplete';
 import { SummaryStep } from '@/components/redeemy/SummaryStep';
 import { CATEGORIES, DEFAULT_CATEGORY_ID } from '@/constants/categories';
-import { getCategoryForStore } from '@/data/israeliStores';
 import { useExpiryText } from '@/hooks/useExpiryText';
 import { itemImages, useFormPhotos } from '@/hooks/useFormPhotos';
 import { useItemSave } from '@/hooks/useItemSave';
 import { useStepForm } from '@/hooks/useStepForm';
 import { initialExpiry, isExpiryAnswered } from '@/lib/expiryAnswer';
+import { guessCreditCategory } from '@/lib/creditUtils';
 import { createCredit, updateCredit } from '@/lib/firestoreCredits';
 import { agotToInput, formatCurrency, parseAmountToAgot } from '@/lib/formatCurrency';
 import { isLinkValid, linkSummary, normalizeLink } from '@/lib/links';
@@ -54,7 +54,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
   const [amountInput, setAmountInput] = useState(agotToInput(existing?.amount));
   // Credits from before currencies existed are in shekels, whatever the setting is now
   const [currency, setCurrency] = useState(() => (existing ? existing.currency ?? 'ILS' : useSettingsStore.getState().currency));
-  const [expiry, setExpiry] = useState(() => initialExpiry(existing && { date: existing.expirationDate, noExpiry: !existing.expirationDate }));
+  const [expiry, setExpiry] = useState(() => initialExpiry(existing && { date: existing.expirationDate, noExpiry: !existing.expirationDate && !existing.dateMissing }));
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [link, setLink] = useState(existing?.link ?? '');
   const photos = useFormPhotos(itemImages(existing));
@@ -64,7 +64,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
     if (chosenCategory === DEFAULT_CATEGORY_ID) setCategory(undefined); // Let the new name decide
   }
 
-  const category = chosenCategory ?? guessCategory(storeName);
+  const category = chosenCategory ?? guessCreditCategory(storeName, useCreditsStore.getState().credits);
   const categoryIcon = CATEGORIES.find((c) => c.id === category)?.icon;
   const amount = parseAmountToAgot(amountInput);
   const symbol = CURRENCY_SYMBOLS[currency];
@@ -78,13 +78,16 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
     fallback: FALLBACK,
   });
 
+  // Added without its date: it may stay so in an edit of something else
+  const stillMissing = !!existing?.dateMissing && !expiry.date && !expiry.noExpiry;
+  const hasExpiry = stillMissing || isExpiryAnswered(expiry);
   const answered: Record<StepId, boolean> = {
     storeName: storeName.trim().length > 0,
     category: true,
     amount: amount > 0,
-    expiryDate: isExpiryAnswered(expiry),
+    expiryDate: hasExpiry,
     photo: isLinkValid(link),
-    summary: storeName.trim().length > 0 && amount > 0 && isExpiryAnswered(expiry) && isLinkValid(link),
+    summary: storeName.trim().length > 0 && amount > 0 && hasExpiry && isLinkValid(link),
   };
 
   function handleSave() {
@@ -98,6 +101,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
           currency,
           category,
           expirationDate: expiry.noExpiry ? undefined : expiry.date ?? undefined,
+          dateMissing: stillMissing || undefined,
           reminderDays: useSettingsStore.getState().creditReminderDays,
           notes: notes.trim(),
           link: normalizeLink(link) ?? undefined,
@@ -165,7 +169,7 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
                 onEdit: () => form.openStep('amount'),
               },
               { label: t('common.category'), value: t(`category.${category}`), icon: categoryIcon, onEdit: () => form.openStep('category') },
-              { label: t('addCredit.summary.expiry'), value: expiryText(expiry), onEdit: () => form.openStep('expiryDate') },
+              { label: t('addCredit.summary.expiry'), value: stillMissing ? t('badge.dateMissing') : expiryText(expiry), onEdit: () => form.openStep('expiryDate') },
               { label: t('common.photos'), value: String(photos.items.length || t('common.none')), onEdit: () => form.openStep('photo') },
               { label: t('addCredit.codeOrNote'), value: notes.trim() || t('common.none'), onEdit: () => form.openStep('photo') },
               { label: t('common.link'), value: linkSummary(link, t('common.none')), onEdit: () => form.openStep('photo') },
@@ -190,15 +194,4 @@ function AddCreditForm({ creditId }: { creditId?: string }) {
       {renderStep()}
     </StepFormScreen>
   );
-}
-
-/** What this user chose for the store last time, or the usual category of a known store. */
-function guessCategory(storeName: string): string {
-  const name = storeName.trim().toLowerCase();
-  if (!name) return DEFAULT_CATEGORY_ID;
-  const [latest] = useCreditsStore
-    .getState()
-    .credits.filter((c) => c.storeName.trim().toLowerCase() === name)
-    .sort((a, b) => new Date(b.createdAt as Date).getTime() - new Date(a.createdAt as Date).getTime());
-  return latest?.category ?? getCategoryForStore(name) ?? DEFAULT_CATEGORY_ID;
 }

@@ -33,10 +33,15 @@ interface Options<T extends Item> {
   update: (id: string, changes: Partial<T>, options?: { silent?: boolean }) => Promise<void>;
 }
 
-/** Saves a form: on screen first, then on the server. Puts everything back and throws if that fails. */
-export async function saveItem<T extends Item>(options: Options<T>): Promise<void> {
-  await (options.existing ? saveChanges(options, options.existing) : saveNew(options));
+/** Saves a form: on screen first, then on the server. Puts everything back and throws if that fails. Returns the item's id. */
+export async function saveItem<T extends Item>(options: Options<T>): Promise<string> {
+  if (!options.existing) return saveNew(options);
+  await saveChanges(options, options.existing);
+  return options.existing.id;
 }
+
+/** Several items can be saved in the same millisecond (quick add). */
+let lastTempId = 0;
 
 async function saveChanges<T extends Item>({ details, photos, files, store, update }: Options<T>, existing: T) {
   const removed = photos ? removedImages(photos.before, photos.items) : [];
@@ -78,7 +83,7 @@ async function saveChanges<T extends Item>({ details, photos, files, store, upda
   void updateStoredNames(renamedPdfs);
 }
 
-async function saveNew<T extends Item>({ details, photos, files, store, create, update }: Options<T>) {
+async function saveNew<T extends Item>({ details, photos, files, store, create, update }: Options<T>): Promise<string> {
   const { currentUser } = useAuthStore.getState();
   if (!currentUser) throw new Error('Not signed in');
   const { familyId } = useSettingsStore.getState();
@@ -91,7 +96,7 @@ async function saveNew<T extends Item>({ details, photos, files, store, create, 
     ...(listId ? creator : familyId ? { familyId, ...creator } : {}),
   } as unknown as Omit<T, 'id' | 'createdAt' | 'updatedAt'>;
 
-  const tempId = `temp-${Date.now()}`;
+  const tempId = `temp-${Date.now()}-${++lastTempId}`;
   const now = new Date();
   store.add({ ...data, id: tempId, createdAt: now, updatedAt: now } as unknown as T);
   try {
@@ -110,11 +115,12 @@ async function saveNew<T extends Item>({ details, photos, files, store, create, 
         await update(id, attached as unknown as Partial<T>, { silent: true });
       } catch {
         Alert.alert(i18n.t('common.error'), i18n.t('common.photoUploadFailed'));
-        return;
+        return id;
       }
     }
     if (images.status === 'rejected') Alert.alert(i18n.t('common.error'), i18n.t('common.photoUploadFailed'));
     else if (uploadedFiles.status === 'rejected') Alert.alert(i18n.t('common.error'), i18n.t('files.uploadFailed'));
+    return id;
   } finally {
     store.remove(tempId);
   }

@@ -7,6 +7,7 @@ import { DetailScreen } from '@/components/redeemy/DetailScreen';
 import { HeroCard } from '@/components/redeemy/HeroCard';
 import { IconButton } from '@/components/redeemy/IconButton';
 import { LinkRow } from '@/components/redeemy/LinkRow';
+import { MissingDateCard } from '@/components/redeemy/SuggestionCard';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { NotesRow } from '@/components/redeemy/NotesRow';
 import { PrimaryButton } from '@/components/redeemy/PrimaryButton';
@@ -120,7 +121,7 @@ export default function CreditDetailScreen() {
         images={c.images}
         photoCaption={{
           title: c.storeName,
-          detail: [formatCurrency(c.amount, symbol), expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t('badge.noExpiry')].join(' · '),
+          detail: [formatCurrency(c.amount, symbol), expirationDate ? t('photoViewer.validUntil', { date: formatDate(expirationDate, dateFormat) }) : t(c.dateMissing ? 'badge.dateMissing' : 'badge.noExpiry')].join(' · '),
           code: c.notes?.trim() || undefined,
           fileName: t('photoName.credit', { store: c.storeName, amount: amountForName(c.amount, symbol) }),
         }}
@@ -146,13 +147,14 @@ export default function CreditDetailScreen() {
           name={c.storeName}
           main={formatCurrency(c.amount, symbol)}
           isAmount
-          badge={isRedeemed ? { text: t('credit.redeemed'), tone: 'neutral' } : expiryBadge(expirationDate, t)}
+          badge={isRedeemed ? { text: t('credit.redeemed'), tone: 'neutral' } : expiryBadge(expirationDate, t, c.dateMissing)}
         />
+        {c.dateMissing && !isRedeemed && <MissingDateCard target={{ kind: 'credit', item: c }} />}
         <DetailCard>
           <DetailRow
             icon="calendar-outline"
             label={t('credit.detail.expires')}
-            value={expirationDate ? formatDate(expirationDate, dateFormat) : t('credit.detail.noExpiry')}
+            value={expirationDate ? formatDate(expirationDate, dateFormat) : t(c.dateMissing ? 'badge.dateMissing' : 'credit.detail.noExpiry')}
           />
           {club && (
             <DetailRow
