@@ -7,6 +7,7 @@ import { ExpiryField } from '@/components/redeemy/ExpiryField';
 import { FilePickerSection } from '@/components/redeemy/FilePickerSection';
 import { FormField } from '@/components/redeemy/FormField';
 import { FieldLabel, FormStep } from '@/components/redeemy/FormStep';
+import { InsurerAutocomplete } from '@/components/redeemy/InsurerAutocomplete';
 import { LinkField } from '@/components/redeemy/LinkField';
 import { MissingItem } from '@/components/redeemy/MissingItem';
 import { PhotoPickerStep } from '@/components/redeemy/PhotoPickerStep';
@@ -63,6 +64,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
   const [customTypeName, setCustomTypeName] = useState(existing?.customTypeName ?? '');
   const [ownerName, setOwnerName] = useState(existing?.ownerName ?? '');
   const [typeDetail, setTypeDetail] = useState(existing?.typeDetail ?? '');
+  const [insurer, setInsurer] = useState(existing?.insurer ?? '');
   const [documentDate, setDocumentDate] = useState<Date | null>(() => (existing && getDocumentDate(existing)) ?? null);
   const [expiry, setExpiry] = useState(() =>
     initialExpiry(existing && { date: storedDate, noExpiry: !!existing.noExpiry }, { keepPast: true }),
@@ -99,7 +101,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
       'summary',
     ],
     isEditing: !!existing,
-    values: [type, customTypeName, ownerName, typeDetail, documentDate, expiry, notes, link, photos.items, files.items],
+    values: [type, customTypeName, ownerName, typeDetail, insurer, documentDate, expiry, notes, link, photos.items, files.items],
     saving,
     fallback: FALLBACK,
   });
@@ -138,6 +140,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
           type,
           customTypeName: isOther ? customTypeName.trim() : undefined,
           typeDetail: typeDetail.trim() || undefined,
+          insurer: (info.insurer && insurer.trim()) || undefined,
           ownerName: ownerName.trim(),
           documentDate: (dateKind && documentDate) || undefined,
           expirationDate: noExpiry ? NO_EXPIRY_DATE : expiry.date!,
@@ -155,6 +158,7 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
   }
 
   const detailLabel = t('common.optional', { label: t('addDocument.typeDetail.label') });
+  const insurerLabel = t('common.optional', { label: t('addDocument.insurer.label') });
   const typeTitle = isOther ? customTypeName.trim() || t('documents.types.other') : t(`documents.types.${type}`);
   const attachmentCount = photos.items.length + files.items.length;
 
@@ -219,6 +223,18 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
               returnKeyType="next"
               onSubmitEditing={hasOwner ? flow.goNext : undefined}
             />
+            {info.insurer && (
+              <>
+                <FieldLabel>{insurerLabel}</FieldLabel>
+                <InsurerAutocomplete
+                  type={type}
+                  value={insurer}
+                  onChange={setInsurer}
+                  label={insurerLabel}
+                  placeholder={t('addDocument.insurer.placeholder')}
+                />
+              </>
+            )}
             <FieldLabel>{detailLabel}</FieldLabel>
             <FormField
               value={typeDetail}
@@ -281,6 +297,13 @@ function AddDocumentForm({ documentId }: { documentId?: string }) {
                 value: hasOwner && typeDetail.trim() ? `${ownerName.trim()} (${typeDetail.trim()})` : ownerName.trim(),
                 onEdit: () => form.openStep('owner'),
               },
+              info.insurer
+                ? {
+                    label: t('addDocument.insurer.label'),
+                    value: insurer.trim() || t('common.none'),
+                    onEdit: () => form.openStep('owner'),
+                  }
+                : null,
               dateKind
                 ? {
                     label: t(`addDocument.date.${dateKind}.summary`),

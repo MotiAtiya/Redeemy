@@ -62,8 +62,8 @@ export function searchEverything(lists: HomeLists, query: string, t: TFunction, 
   }
   for (const d of lists.documents) {
     const type = getDocumentTypeLabel(d, t);
-    if (matchesSearch(query, [d.ownerName, type, d.typeDetail, d.notes, ...(d.files ?? []).map((f) => f.name)])) {
-      hits.push({ feature: 'documents', id: d.id, title: d.ownerName ? `${type} · ${d.ownerName}` : type, subtitle: '', href: `/document/${d.id}`, past: false });
+    if (matchesSearch(query, [d.ownerName, type, d.typeDetail, d.insurer, d.notes, ...(d.files ?? []).map((f) => f.name)])) {
+      hits.push({ feature: 'documents', id: d.id, title: d.ownerName ? `${type} · ${d.ownerName}` : type, subtitle: d.insurer ?? '', href: `/document/${d.id}`, past: false });
     }
   }
 

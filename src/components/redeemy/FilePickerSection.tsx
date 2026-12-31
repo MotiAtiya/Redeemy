@@ -17,7 +17,7 @@ export function FilePickerSection({ files }: { files: FormFiles }) {
   return (
     <View>
       <FieldLabel>{t('files.title')}</FieldLabel>
-      <FileList files={files.items} onRemove={files.remove} onUnlock={files.unlock} />
+      <FileList files={files.items} onRemove={files.remove} onRename={files.rename} onUnlock={files.unlock} />
       {files.canAdd && (
         <TouchableOpacity
           style={[styles.add, { borderColor: colors.border, backgroundColor: colors.surface }, files.items.length > 0 && styles.addAfterList]}

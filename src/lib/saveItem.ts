@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
 import i18n from '@/lib/i18n';
-import { deleteFiles, removedFiles, uploadFormFiles, type FormFile } from '@/lib/fileUpload';
+import { deleteFiles, removedFiles, renamedFiles, updateStoredNames, uploadFormFiles, type FormFile } from '@/lib/fileUpload';
 import { deleteImages, removedImages, uploadFormPhotos, type DocumentImage, type FormPhoto } from '@/lib/imageUpload';
 import type { DocumentFile } from '@/types/documentTypes';
 import { useAuthStore } from '@/stores/authStore';
@@ -42,7 +42,8 @@ async function saveChanges<T extends Item>({ details, photos, files, store, upda
   const removed = photos ? removedImages(photos.before, photos.items) : [];
   const photosChanged = removed.length > 0 || !!photos?.items.some((photo) => photo.type === 'local');
   const removedPdfs = files ? removedFiles(files.before, files.items) : [];
-  const filesChanged = removedPdfs.length > 0 || !!files?.items.some((file) => file.type === 'local');
+  const renamedPdfs = files ? renamedFiles(files.before, files.items) : [];
+  const filesChanged = removedPdfs.length > 0 || renamedPdfs.length > 0 || !!files?.items.some((file) => file.type === 'local');
   const [photoUpload, fileUpload] = await Promise.allSettled([
     photos && photosChanged ? uploadFormPhotos(photos.items, photos.folder, existing.id) : undefined,
     files && filesChanged ? uploadFormFiles(files.items, existing.id) : undefined,
@@ -74,6 +75,7 @@ async function saveChanges<T extends Item>({ details, photos, files, store, upda
   }
   void deleteImages(removed);
   void deleteFiles(removedPdfs);
+  void updateStoredNames(renamedPdfs);
 }
 
 async function saveNew<T extends Item>({ details, photos, files, store, create, update }: Options<T>) {

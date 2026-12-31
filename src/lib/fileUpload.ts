@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { deleteObject, getDownloadURL, ref } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, updateMetadata } from 'firebase/storage';
 import { storage } from './firebase';
 import { logEvent } from './eventLog';
 import { uploadFile } from './uploadFile';
@@ -102,6 +102,19 @@ export async function uploadFormFiles(files: FormFile[], itemId: string): Promis
 export function removedFiles(before: DocumentFile[], files: FormFile[]): DocumentFile[] {
   const kept = new Set(files.flatMap((f) => (f.type === 'existing' ? [f.file.url] : [])));
   return before.filter((file) => !kept.has(file.url));
+}
+
+/** Stored PDFs that got another name in the form. */
+export function renamedFiles(before: DocumentFile[], files: FormFile[]): DocumentFile[] {
+  const names = new Map(before.map((file) => [file.url, file.name]));
+  return files.flatMap((f) => (f.type === 'existing' && names.has(f.file.url) && names.get(f.file.url) !== f.file.name ? [f.file] : []));
+}
+
+/** Makes a download use the new names too. Best-effort: the item already shows them. */
+export async function updateStoredNames(files: DocumentFile[]): Promise<void> {
+  await Promise.allSettled(
+    files.map(async (file) => updateMetadata(ref(storage, file.url), { contentDisposition: inlineWithName(file.name) })),
+  );
 }
 
 /** "2.4 MB", "830 KB". */

@@ -1,4 +1,4 @@
-import { documentNeedsRenewal, getDocumentExpirationDate } from '@/lib/documentUtils';
+import { documentNeedsRenewal, getDocumentExpirationDate, getDocumentSubtitle } from '@/lib/documentUtils';
 import type { Document } from '@/types/documentTypes';
 
 function makeDoc(overrides: Partial<Document> = {}): Document {
@@ -70,4 +70,11 @@ it('a document without an expiry never expires, whatever date is stored', () => 
   const doc = { noExpiry: true, expirationDate: new Date(2000, 0, 1) } as Document;
   expect(getDocumentExpirationDate(doc)).toBeUndefined();
   expect(documentNeedsRenewal(doc)).toBe(false);
+});
+
+describe('getDocumentSubtitle', () => {
+  it('adds the insurance company to the owner', () => {
+    expect(getDocumentSubtitle({ ownerName: 'מאזדה 3', insurer: 'הראל' })).toBe('מאזדה 3 · הראל');
+    expect(getDocumentSubtitle({ ownerName: 'מאזדה 3' })).toBe('מאזדה 3');
+  });
 });

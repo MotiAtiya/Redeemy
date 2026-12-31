@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
 import { initialExpiry, isExpiryAnswered, matchingMonths } from '@/lib/expiryAnswer';
-import { deleteFiles, uploadFormFiles } from '@/lib/fileUpload';
+import { deleteFiles, updateStoredNames, uploadFormFiles } from '@/lib/fileUpload';
 import { deleteImages, uploadFormPhotos, type DocumentImage } from '@/lib/imageUpload';
 import { saveItem } from '@/lib/saveItem';
 import { useAuthStore } from '@/stores/authStore';
@@ -16,6 +16,9 @@ jest.mock('@/lib/imageUpload', () => ({
 jest.mock('@/lib/fileUpload', () => ({
   deleteFiles: jest.fn(),
   uploadFormFiles: jest.fn(),
+  updateStoredNames: jest.fn(),
+  renamedFiles: (before: { url: string; name: string }[], files: { file?: { url: string; name: string } }[]) =>
+    files.flatMap(({ file }) => (file && before.some((b) => b.url === file.url && b.name !== file.name) ? [file] : [])),
   removedFiles: (before: { url: string }[], files: { type: string; file?: { url: string } }[]) =>
     before.filter((file) => !files.some((f) => f.file?.url === file.url)),
 }));
@@ -124,6 +127,15 @@ describe('saving a form', () => {
     expect(uploadFormFiles).toHaveBeenCalledWith([picked], 'a');
     expect(update).toHaveBeenLastCalledWith('a', { name: 'New', note: undefined, files: [pdf] });
     expect(deleteFiles).toHaveBeenCalledWith([oldPdf]);
+  });
+
+  it('an edit that only renames a stored PDF saves the new name', async () => {
+    const renamed = { ...oldPdf, name: 'פוליסה.pdf' };
+    jest.mocked(uploadFormFiles).mockResolvedValueOnce([renamed]);
+    await save(stored, undefined, { before: [oldPdf], items: [{ type: 'existing', file: renamed }] });
+    expect(update).toHaveBeenLastCalledWith('a', { name: 'New', note: undefined, files: [renamed] });
+    expect(updateStoredNames).toHaveBeenCalledWith([renamed]);
+    expect(deleteFiles).toHaveBeenCalledWith([]);
   });
 
   it('removing the last PDF removes the field', async () => {

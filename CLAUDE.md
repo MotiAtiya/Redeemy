@@ -105,6 +105,8 @@ N = `subscriptionReminderDays` from settings (default: 3). A second reminder com
 
 **Critical rule:** a monthly subscription must NEVER remind before individual billing days. `billingDayOfMonth` never drives a reminder.
 
+The detail screen says when the next "still worth it?" comes, through `nextReviewReminder` (`lib/reminders/nextReview.ts`), which asks `computeReminders` itself.
+
 "No review" is `noReviewReminder: true` (never `freeReviewReminderMonths: 0`: the code takes at least 1, so that would remind every month).
 
 ### Customer clubs (מועדוני לקוחות)
@@ -150,10 +152,13 @@ The household family shares everything; a **list** shares only occasions, with a
 A document vault, not only things that expire. `src/constants/documentTypes.ts` is the catalog: 33 types in 8 categories (identity, vehicle, home, finance, insurance, health, career, other). Each type says whether expiry is asked (`expiry: 'ask' | 'none'`; `none` stores `noExpiry: true`), what the name is (`owner`: person / vehicle / property), whether it has its own date (`date`: contract `start` or `issued`, stored as `documentDate`), an optional `earlyReminderDays` (passport 180, rental contract 90) that `computeReminders` adds as `document:{id}:early`, and an optional `renewalUrl` (the gov.il page where it is renewed: ID card, passport, driving and vehicle licence), shown on the detail screen.
 
 - The form asks category → type (skipped when the category has one) → name → date → expiry → photos and PDFs → summary. From the summary, the type row goes through the category and on to the type (`useStepForm.continueTo`).
+- Insurance types (`insurer: true` in the catalog, car insurance included) also ask, optionally, for the company: `insurer`, suggested from `data/insurers.ts`. It shows beside the owner on the card (`getDocumentSubtitle`), and the search finds it.
 - The list filters by category. `license` is the old "licence of any kind": kept for stored items, offered only to an item that has it. A type the app doesn't know reads as "other" (`documentTypeInfo`, `getDocumentTypeLabel`).
 - New type → add it to the catalog and to `documents.types` + `addDocument.typeDetail.placeholder` in both locales (a test checks), and to `documentTypes` in the admin app's messages.
 
 **PDFs (documents only):** `files: DocumentFile[]` (url, name, size, pages, thumbnailUrl, encrypted), up to 3, 10 MB each, at `documents/{id}/{uuid}.pdf` with `{uuid}_pdfthumb.jpg`. Picked in the browser only for now (`pickPdf.web.ts`); `pdfPreview.web.ts` loads pdf.js on first use to count pages and draw page 1, and recognises password-locked files. Phones show and open PDFs (`openFile.ts`, in-app browser) but can't pick one yet: that needs `expo-document-picker`, so a new store build. Saved through `saveItem`'s `files` option; deleting the item deletes the whole folder.
+
+**Naming a PDF:** a PDF keeps its picked name, and the pencil on its row in the form changes it (`RenamePdfField`, `lib/pdfName.ts`, always ends in `.pdf`), before the upload or in a later edit. Renaming a stored one changes `files[].name` and the download name in Storage (`updateStoredNames`); nothing is uploaded again. Photos have no name: a shared photo is named after its item.
 
 **Unlocking a PDF:** for a locked file the form offers a password field (`UnlockPdfField`). `pdfUnlock.web.ts` first checks the password with pdf.js (`opensWithPassword`), then runs qpdf compiled to WebAssembly (`@neslinesli93/qpdf-wasm`, `--decrypt`) on the device and saves the result as an open file. The password is never stored or sent. Without a password the file is saved locked. The WASM file is served from `public/vendor/qpdf-{version}.wasm`: after upgrading the package, copy `node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm` there under the new version (a test checks the copy matches).
 

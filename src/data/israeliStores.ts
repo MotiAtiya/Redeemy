@@ -149,6 +149,22 @@ export const ISRAELI_STORES: string[] = [
   'מקס גיפט','תו הזהב','Gift Card Mall',
   'גיפט קארד','Giftaway','BuyMe Business',
 
+  // תווים וכרטיסים נטענים שמכובדים ברשתות רבות
+  'תמורה','תמורה פלוס','שלך','גיפטא','Gifta','התו המלא',
+  'תו פלוס','ויקטורי 100%','תו לאומי בונוס','תו ישראל','גולד קארד','Maximum Shopping',
+  'מקסימום שופינג','נדרים קארד','הייטקזון','KashCash','קשקאש','נופשונית',
+  'Swish','Xtra Giftcard','רעיונית','Love Card','לאב קארד','Power Gift',
+  'פאוור גיפט','Ofer Gift','עופר גיפט','עזריאלי גיפטקארד','הפי גיפט','Happy Gift',
+  'מולטיפאס','Multipass','פרקסל','Praxell','Win Card','אשל קארד',
+  'Fighter','פייטר',
+
+  // כרטיסי מתנה של חברות האשראי
+  'גיפט קארד ישראכרט','גיפט קארד מקס','גיפט קארד כאל',
+
+  // כרטיסים נטענים של מועדונים ומקומות עבודה
+  'מועדון חבר','מועדון טוב+','מועדון שווה','ביחד בשבילך','אשמורת','קרנות השוטרים',
+  'בהצדעה','סיבוס','Cibus','גודי','Goodi',
+
   // כלי בית, מתנות וסטוק
   'מעיין 2000','Max 20','הכל בדולר','סטוק אונליין',
   'Happy Lemon','H&O Home','Home Style',
@@ -798,6 +814,64 @@ export const STORE_CATEGORY_MAP: Record<string, string> = {
   'גיפט קארד': 'finance',
   'giftaway': 'finance',
   'buyme business': 'finance',
+
+  // ─── FINANCE: תווים וכרטיסים נטענים שמכובדים ברשתות רבות ───
+  'תמורה': 'finance',
+  'תמורה פלוס': 'finance',
+  'שלך': 'finance',
+  'גיפטא': 'finance',
+  'gifta': 'finance',
+  'התו המלא': 'finance',
+  'תו פלוס': 'finance',
+  'ויקטורי 100%': 'finance',
+  'תו לאומי בונוס': 'finance',
+  'תו ישראל': 'finance',
+  'גולד קארד': 'finance',
+  'maximum shopping': 'finance',
+  'מקסימום שופינג': 'finance',
+  'נדרים קארד': 'finance',
+  'הייטקזון': 'finance',
+  'kashcash': 'finance',
+  'קשקאש': 'finance',
+  'נופשונית': 'finance',
+  'swish': 'finance',
+  'xtra giftcard': 'finance',
+  'רעיונית': 'finance',
+  'love card': 'finance',
+  'לאב קארד': 'finance',
+  'power gift': 'finance',
+  'פאוור גיפט': 'finance',
+  'ofer gift': 'finance',
+  'עופר גיפט': 'finance',
+  'עזריאלי גיפטקארד': 'finance',
+  'הפי גיפט': 'finance',
+  'happy gift': 'finance',
+  'מולטיפאס': 'finance',
+  'multipass': 'finance',
+  'פרקסל': 'finance',
+  'praxell': 'finance',
+  'win card': 'finance',
+  'אשל קארד': 'finance',
+  'fighter': 'finance',
+  'פייטר': 'finance',
+
+  // ─── FINANCE: כרטיסי מתנה של חברות האשראי ───
+  'גיפט קארד ישראכרט': 'finance',
+  'גיפט קארד מקס': 'finance',
+  'גיפט קארד כאל': 'finance',
+
+  // ─── FINANCE: כרטיסים נטענים של מועדונים ומקומות עבודה ───
+  'מועדון חבר': 'finance',
+  'מועדון טוב+': 'finance',
+  'מועדון שווה': 'finance',
+  'ביחד בשבילך': 'finance',
+  'אשמורת': 'finance',
+  'קרנות השוטרים': 'finance',
+  'בהצדעה': 'finance',
+  'סיבוס': 'finance',
+  'cibus': 'finance',
+  'גודי': 'finance',
+  'goodi': 'finance',
 
   // ─── OTHER: קניונים ───
   'עזריאלי': 'other',
